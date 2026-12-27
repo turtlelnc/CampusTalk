@@ -121,8 +121,8 @@ test("MSH provisions independent schools and maps native sessions", async () => 
 		.expect(409);
 	const adminToken = "a".repeat(64),
 		teacherToken = "b".repeat(64);
-	actors.set(adminToken, admin);
-	actors.set(teacherToken, teacher);
+	actors.set(adminToken, { ...admin, schoolName: undefined });
+	actors.set(teacherToken, { ...teacher, schoolName: undefined });
 	expect(
 		(
 			await request(app)
@@ -164,9 +164,9 @@ test("MC provides school-scoped admins and blocks global backup controls", async
 	const rootToken = "a".repeat(64),
 		adminToken = "b".repeat(64),
 		teacherToken = "c".repeat(64);
-	actors.set(rootToken, root);
-	actors.set(adminToken, admin);
-	actors.set(teacherToken, teacher);
+	actors.set(rootToken, { ...root, schoolName: undefined });
+	actors.set(adminToken, { ...admin, schoolName: undefined });
+	actors.set(teacherToken, { ...teacher, schoolName: undefined });
 	await request(app)
 		.get("/api/admin/backups")
 		.set("Cookie", "ct=" + adminToken)
