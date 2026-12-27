@@ -1,3 +1,4 @@
+import { gradeDecision } from "./grading.js";
 import type { Document, User } from "@prisma/client";
 import {
 	db,
@@ -154,6 +155,8 @@ export async function decide(user: User, id: string, body: unknown) {
 	check(a.operation_hash === input.operation_hash);
 	if (a.status === "executed" && input.decision === "approve") return a;
 	check(a.status === "pending");
+	if (a.operation.tool_id === "grade_homework")
+		return gradeDecision(user, p, input.decision);
 	const row = await get(db, user.id, "task", p.parent),
 		s = state(row),
 		d = s.draft;
@@ -224,11 +227,6 @@ export async function decide(user: User, id: string, body: unknown) {
 		a.status = "executing";
 		await save(tx, p, a);
 		await transition(tx, row, "running");
-		await send(tx, row, "tool.started", {
-			tool_id: "publish_assignment",
-			call_id: id,
-			summary: "发布已确认的重练作业",
-		});
 	});
 	// Never retry an external write, including after process loss or local commit failure.
 	try {
@@ -246,11 +244,19 @@ export async function decide(user: User, id: string, body: unknown) {
 		});
 		state(row).receipt = a.receipt;
 		state(row).error = a.error;
-		await send(tx, row, a.error ? "tool.failed" : "tool.completed", {
-			call_id: id,
-			result: a.receipt,
-			error: a.error,
-		});
+		await create(
+			tx,
+			user.id,
+			"message",
+			{
+				task_id: row.id,
+				role: "assistant",
+				content: a.error
+					? "请在 MSH 核实发布状态，系统不会重复提交。"
+					: `重练作业已发布，回执编号 ${(a.receipt as { id: string }).id}`,
+			},
+			row.parent,
+		);
 		await send(tx, row, "approval.resolved", {
 			approval_id: id,
 			status: a.status,

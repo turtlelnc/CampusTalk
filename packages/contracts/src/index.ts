@@ -73,7 +73,7 @@ export const message = o({
 	content: z.string().trim().min(1).max(8000),
 	client_message_id: id,
 	model_id: id,
-	attachments: z.array(id).max(0).optional(),
+	attachments: z.array(id).max(5).optional(),
 	reasoning_effort: z.null().optional(),
 });
 export const decision = o({

@@ -57,6 +57,13 @@ const hw = ["homework:read"],
 	mc = ["moralscore:read"];
 export const registry = [
 	tool(
+		"grade_homework",
+		"把本条消息的所有作业附件提交给 MSH 并批改，必须由教师确认。学生和作业 ID 必须来自授权映射。",
+		assignment.extend({ studentId: c.id }),
+		["homework:read", "homework:publish"],
+		"write",
+	),
+	tool(
 		"list_assignments",
 		"查询已映射的作业，按最新优先，依据 subject 选择学科",
 		group,

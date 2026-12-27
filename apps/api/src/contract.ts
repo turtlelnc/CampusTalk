@@ -71,11 +71,23 @@ const approval = z.object({
 	expires_at: z.iso.datetime(),
 	operation: z.object({
 		summary: z.string(),
-		tool_id: z.literal("publish_assignment"),
-		arguments: draft,
+		tool_id: z.enum(["publish_assignment", "grade_homework"]),
+		arguments: z.union([
+			draft,
+			z.object({
+				classId: c.id,
+				assignmentId: c.id,
+				studentId: c.id,
+				files: z.array(c.id),
+				revision: z.string(),
+			}),
+		]),
 	}),
 	receipt: z
-		.object({ id: c.id, title: z.string(), questionCount: c.rev })
+		.union([
+			z.object({ id: c.id, title: z.string(), questionCount: c.rev }),
+			z.object({ submissionId: c.id, recognized: z.boolean() }),
+		])
 		.optional(),
 });
 const tool = z.object({

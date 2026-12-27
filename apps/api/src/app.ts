@@ -265,7 +265,7 @@ export function app() {
 		events: c.event.shape.type.options,
 		views: c.view.shape.type.options,
 		reasoning_effort: [],
-		attachments: false,
+		attachments: true,
 	}));
 	route("get", "/model-providers", () => ({ items: choices() }));
 	route("post", "/models", (u, _id, req) => configureModel(u.id, req.body));

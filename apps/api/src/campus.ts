@@ -75,10 +75,20 @@ export async function connect(
 				redirect: "error",
 				headers: {
 					cookie: (system === "MSH" ? "sc_session=" : "mse_session=") + token,
-					"Content-Type": "application/json",
+					...(body instanceof FormData
+						? {}
+						: { "Content-Type": "application/json" }),
 				},
-				body: body ? JSON.stringify(body) : undefined,
-				signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+				body:
+					body instanceof FormData
+						? body
+						: body
+							? JSON.stringify(body)
+							: undefined,
+				signal: AbortSignal.any([
+					signal,
+					AbortSignal.timeout(path.endsWith("/recognize") ? 100000 : 10000),
+				]),
 			});
 			check(
 				response.ok,
@@ -170,6 +180,52 @@ export async function connect(
 	}
 	return {
 		homework,
+		target(a: string, key: string) {
+			check(system === "MSH" && group.assignments.includes(a), 403);
+			return {
+				student: student(key),
+				teacher: actor.id,
+				school: actor.school_id,
+			};
+		},
+		async upload(
+			a: string,
+			key: string,
+			files: { bytes: Uint8Array; type: string; ext: string }[],
+		) {
+			check(
+				system === "MSH" && group.assignments.includes(a) && files.length > 0,
+				403,
+			);
+			const data = new FormData();
+			data.append("studentId", student(key));
+			files.forEach((file, i) => {
+				data.append(
+					"files",
+					new Blob([new Uint8Array(file.bytes)], { type: file.type }),
+					`page-${i + 1}.${file.ext}`,
+				);
+			});
+			const [receipt] = await request(
+				`assignments/${a}/submissions`,
+				z.array(z.object({ id, fileCount: rev })).length(1),
+				data,
+			);
+			check(receipt.fileCount === files.length, 502);
+			return receipt.id;
+		},
+		async recognize(submission: string) {
+			check(system === "MSH", 403);
+			return request(
+				`submissions/${id.parse(submission)}/recognize`,
+				z.object({
+					items: z.array(z.unknown()).min(1),
+					score: z.number().nullable(),
+					scoreTotal: z.number(),
+				}),
+				{},
+			);
+		},
 		async list() {
 			check(system === "MSH", 403);
 			const rows = await request(
