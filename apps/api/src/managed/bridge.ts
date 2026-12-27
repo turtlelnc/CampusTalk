@@ -11,7 +11,7 @@ type Actor = {
 	schoolId: string;
 	username: string;
 	role: string;
-	schoolName: string;
+	schoolName?: string;
 	name?: string;
 };
 
@@ -46,9 +46,11 @@ export function mountCampus(app: Express, { db, setSession }: Context) {
 			!/^[\w-]{1,100}$/.test(a.schoolId) ||
 			!/^[\w-]{1,100}$/.test(a.username) ||
 			!/^[\w-]{1,100}$/.test(a.id) ||
-			typeof a.schoolName !== "string" ||
-			a.schoolName.trim().length < 1 ||
-			a.schoolName.length > 120 ||
+			(a.schoolName !== undefined &&
+				(typeof a.schoolName !== "string" ||
+					a.schoolName.trim().length < 1 ||
+					a.schoolName.length > 120)) ||
+			(create && a.schoolName === undefined) ||
 			(a.name !== undefined &&
 				(typeof a.name !== "string" || a.name.length > 120))
 		)
@@ -63,10 +65,11 @@ export function mountCampus(app: Express, { db, setSession }: Context) {
 				const salt = randomBytes(16).toString("hex"),
 					hash = randomBytes(64).toString("hex");
 				const name = a.name || a.username;
+				const schoolName = a.schoolName ?? a.username;
 				if (msh) {
 					db.prepare(
 						"INSERT OR IGNORE INTO schools(id,name,created_at) VALUES(?,?,?)",
-					).run(a.schoolId, a.schoolName, now);
+					).run(a.schoolId, schoolName, now);
 					db.prepare(
 						"INSERT INTO users(id,school_id,role,name,username,password_hash,salt,created_at,is_school_admin) VALUES(?,?,?,?,?,?,?,?,?)",
 					).run(
@@ -83,7 +86,7 @@ export function mountCampus(app: Express, { db, setSession }: Context) {
 				} else {
 					db.prepare(
 						"INSERT OR IGNORE INTO schools(id,name,code,created_at) VALUES(?,?,?,?)",
-					).run(a.schoolId, a.schoolName, a.schoolId, now);
+					).run(a.schoolId, schoolName, a.schoolId, now);
 					db.prepare(
 						"INSERT INTO users(id,school_id,account,display_name,role,password_hash,salt,created_at) VALUES(?,?,?,?,?,?,?,?)",
 					).run(a.id, a.schoolId, a.username, name, role, hash, salt, now);
