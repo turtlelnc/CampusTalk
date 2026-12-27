@@ -27,7 +27,9 @@ export function Workbench({ msh }: { msh: boolean }) {
           </a>
         )}
       </header>
-      {url ? (
+      {url && !msh ? (
+        <p>德育工作台需要在独立窗口中使用，请点击右上角的「在新窗口打开」。</p>
+      ) : url ? (
         <iframe
           key={url}
           title={name}
