@@ -1,3 +1,4 @@
+import { clientId } from "./api";
 import { useState, useRef, type ComponentType } from "react";
 import Markdown from "react-markdown";
 import { z } from "zod";
@@ -84,7 +85,7 @@ function Action({
           run(async () => {
             const payload = JSON.stringify(args);
             if (last.current.payload !== payload)
-              last.current = { payload, client: crypto.randomUUID() };
+              last.current = { payload, client: clientId() };
             const result = await request(
               "/views/" + key(view.id) + "/actions",
               z.object({ task_id: id.optional() }),
