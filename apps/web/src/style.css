@@ -969,3 +969,37 @@ body {
     max-width: 39%;
   }
 }
+
+.thread .composer input[hidden] {
+  display: none;
+}
+.welcome h1 {
+  justify-content: center;
+}
+.thread .composer footer {
+  justify-content: flex-start;
+}
+.thread .composer footer button:first-child {
+  margin-left: 0;
+}
+.thread .composer select {
+  border: 0;
+  padding: 6px;
+}
+.thread .composer textarea {
+  margin-bottom: 0;
+}
+.welcome {
+  padding-top: clamp(40px, 18vh, 210px);
+}
+@media (max-width: 720px) {
+  .welcome {
+    padding-top: 3vh;
+  }
+  .thread .composer footer {
+    gap: 0;
+  }
+  .thread .composer select {
+    max-width: 31%;
+  }
+}
