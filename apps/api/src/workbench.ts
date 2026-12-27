@@ -8,9 +8,7 @@ const systems = z.enum(["MSH", "MC"]);
 export async function launch(user: User, system: string) {
 	systems.parse(system);
 	check(
-		user.active &&
-			["SCHOOL_ADMIN", "TEACHER"].includes(user.role) &&
-			user.schoolId === process.env.CT_SCHOOL_ID,
+		user.active && ["SCHOOL_ADMIN", "TEACHER"].includes(user.role),
 		403,
 		"SCHOOL_NOT_LINKED",
 	);
@@ -18,6 +16,7 @@ export async function launch(user: User, system: string) {
 	check(
 		school && (user.role === "SCHOOL_ADMIN") === (school.adminId === user.id),
 		403,
+		"SCHOOL_NOT_LINKED",
 	);
 	const key = process.env[system + "_BRIDGE_KEY"],
 		base = process.env[system + "_BASE_URL"];
@@ -111,12 +110,12 @@ export async function enroll(user: User) {
 	return systems.options.filter((_, i) => results[i].status === "rejected");
 }
 export async function reconcile() {
-	const schoolId = process.env.CT_SCHOOL_ID;
-	if (!schoolId) return;
+	const schools = await db.school.findMany({ select: { id: true } });
+	if (!schools.length) return;
 	const users = await db.user.findMany({
 		where: {
 			active: true,
-			schoolId,
+			schoolId: { in: schools.map((school) => school.id) },
 			role: { in: ["TEACHER", "SCHOOL_ADMIN"] },
 		},
 		orderBy: { role: "asc" },
