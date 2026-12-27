@@ -12,7 +12,7 @@ import {
 	permit,
 	type Tx,
 } from "./core.js";
-import { Chat } from "./provider.js";
+import { resolveModel } from "./personal-models.js";
 import { allowed, execute } from "./tools.js";
 import { scope } from "./campus.js";
 import { message } from "./shared.js";
@@ -41,11 +41,7 @@ export async function submit(
 	};
 	const prior = await replay();
 	if (prior) return prior;
-	check(
-		await db.modelConfig.findUnique({ where: { provider: body.model_id } }),
-		503,
-		"MODEL_UNAVAILABLE",
-	);
+	await resolveModel(owner, body.model_id);
 	const task_id = uid(),
 		message_id = uid();
 	try {
@@ -138,10 +134,7 @@ async function run(
 	try {
 		await update((tx, row) => transition(tx, row, "running"), "queued");
 		const row = await get(db, owner, "task", id);
-		const config = await db.modelConfig.findUniqueOrThrow({
-			where: { provider: state(row).model_id },
-		});
-		const provider = new Chat(config);
+		const provider = await resolveModel(owner, state(row).model_id);
 		const user = await db.user.findUniqueOrThrow({
 			where: { id: owner },
 			include: { links: true },

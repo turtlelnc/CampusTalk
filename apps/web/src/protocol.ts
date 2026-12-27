@@ -21,6 +21,13 @@ export const message = z.object({
   role: z.enum(["user", "assistant"]),
 });
 export const model = named.extend({
+  configured: z.boolean().default(true),
+  personal: z.boolean().optional(),
+  provider: id.optional(),
+  model: z.string().optional(),
+  baseURL: z.string().optional(),
+  revision: rev.optional(),
+  capabilities: z.object({ toolCalling: z.boolean() }).optional(),
   reasoning_efforts: z.array(z.string()).default([]),
 });
 export const integration = named.extend({ status: z.string() });

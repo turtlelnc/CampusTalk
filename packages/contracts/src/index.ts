@@ -177,8 +177,48 @@ export const answer = z.union([
 		client_message_id: id,
 	}),
 ]);
+export const account = login.extend({ password: z.string().min(12).max(256) });
+export const register = z.discriminatedUnion("kind", [
+	account.extend({ kind: z.literal("school"), schoolName: label }),
+	account.extend({ kind: z.literal("teacher") }),
+]);
+export const binding = o({
+	code: z
+		.string()
+		.trim()
+		.toUpperCase()
+		.regex(/^[A-F0-9]{16}$/),
+});
+export const modelRevision = o({ expected_revision: rev });
+export const modelInput = o({
+	id: id.optional(),
+	expected_revision: rev.optional(),
+	provider: z.enum(["openai", "deepseek", "qwen", "compatible"]),
+	baseURL: z.url(),
+	model: z
+		.string()
+		.trim()
+		.min(1)
+		.max(191)
+		.regex(/^[^\s<>]+$/),
+	apiKey: z
+		.string()
+		.trim()
+		.min(1)
+		.max(2048)
+		.regex(/^[!-~]+$/)
+		.optional(),
+	toolCalling: z.boolean(),
+});
 export const inputs: Record<string, z.ZodType> = {
 	"auth/login": login,
+	models: modelInput,
+	"models/{id}/test": o({}),
+	"models/{id}/remove": modelRevision,
+	"auth/register": register,
+	"school/teachers": account,
+	"school/invite": o({}),
+	"school/bind": binding,
 	sessions: titleBody,
 	"sessions/{id}": rename,
 	tasks: message,

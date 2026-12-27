@@ -26,7 +26,7 @@ export interface ModelProvider {
 		delta: (text: string) => Promise<void>,
 	): Promise<Turn>;
 }
-const defaults = {
+export const defaults = {
 	openai: "https://api.openai.com/v1",
 	deepseek: "https://api.deepseek.com",
 	qwen: "https://dashscope.aliyuncs.com/compatible-mode/v1",
@@ -52,7 +52,7 @@ export async function configure() {
 	for (const [provider, url] of Object.entries(defaults)) {
 		const p = provider.toUpperCase(),
 			key = process.env[`${p}_API_KEY`];
-		if (!key) continue;
+		if (!key || !process.env[`${p}_MODEL`]?.trim()) continue;
 		const model = z.string().min(1).parse(process.env[`${p}_MODEL`]);
 		const data = {
 			provider,
@@ -161,7 +161,10 @@ export async function decode(
 	return result;
 }
 export class Chat implements ModelProvider {
-	constructor(private config: ModelConfig) {}
+	constructor(
+		private config: ModelConfig,
+		private keyContext = config.provider,
+	) {}
 	async run(
 		messages: object[],
 		tools: object[],
@@ -178,7 +181,7 @@ export class Chat implements ModelProvider {
 				signal: combined,
 				redirect: "error",
 				headers: {
-					Authorization: `Bearer ${open(c.encryptedApiKey, c.provider)}`,
+					Authorization: `Bearer ${open(c.encryptedApiKey, this.keyContext)}`,
 					"Content-Type": "application/json",
 				},
 				body: JSON.stringify({

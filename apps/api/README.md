@@ -12,11 +12,17 @@ pnpm dev
 curl http://127.0.0.1:3001/api/v1/health
 ```
 
-创建用户前在当前终端安全注入 CT_USERNAME、CT_PASSWORD（至少 12 字符）、CT_SCHOOL、CT_ROLE（TEACHER、STUDENT、SCHOOL_ADMIN 或 SYSTEM_ADMIN）。执行 `pnpm --filter @campustalk/api provision`，完成后清除临时环境变量。无公开注册、默认管理员或预置密码。角色权限矩阵位于 src/core.ts。学生可操作自己的会话、任务及空间，上游 staff 接口对学生关闭。
+登录页可注册学校及其管理员。教师可以自行注册，学校管理员也可在校园集成中创建教师账号。管理员生成的学校邀请码有效期 24 小时，使用一次或重新生成后失效。教师登录后在校园集成中输入邀请码。已绑定学校或已有外部身份的教师不能通过邀请码转校。学校名称由注册人填写，不代表经过认证。MSH 和 MC 需按下节独立授权。
+
+通过命令行创建用户前在当前终端安全注入 CT_USERNAME、CT_PASSWORD（至少 12 字符）、CT_SCHOOL、CT_ROLE（TEACHER、STUDENT、SCHOOL_ADMIN 或 SYSTEM_ADMIN）。执行 `pnpm --filter @campustalk/api provision`，完成后清除临时环境变量。无默认管理员或预置密码。角色权限矩阵位于 src/core.ts。学生可操作自己的会话、任务及空间，上游 staff 接口对学生关闭。
 
 ## 接入上游
 
-在 .env 中设置对应服务的 API_KEY、MODEL、BASE_URL。Qwen 按账号地域选端点。启用的模型由管理员选择支持工具调用的流式 Chat Completions 模型。compatible 默认关闭工具调用，确认能力后再改 COMPATIBLE_CAPABILITIES。启动时密钥以 AES-256-GCM 加密写入 MySQL。移除环境变量不会清除已有数据库配置，停用时应撤销供应商凭证并由管理员移除对应配置。configured 表示已配置，不代表远端在线。超时或限流返回错误，无自动重试。
+登录后可从「模型提供商」添加个人模型，填写模型 ID 和 API Key，按实际能力选择工具调用。个人密钥以 AES-256-GCM 加密保存到所属用户的 Document。测试连接会提交一条简短的流式请求，可能产生费用。用户可自行移除个人配置。
+
+Gateway 使用服务端配置的提供商地址。部署者可通过 COMPATIBLE_BASE_URL 开放兼容服务，地址应指向可信的 API 根路径，服务端会追加 /chat/completions。更换服务地址后，用户需要重新输入对应密钥。
+
+如需提供系统共享模型，在 .env 中设置对应服务的 API_KEY、MODEL、BASE_URL。Qwen 按账号地域选端点。启用的模型由管理员选择支持工具调用的流式 Chat Completions 模型。compatible 默认关闭工具调用，确认能力后再改 COMPATIBLE_CAPABILITIES。启动时密钥以 AES-256-GCM 加密写入 MySQL。移除环境变量不会清除已有数据库配置，停用时应撤销供应商凭证并由管理员移除对应配置。configured 表示已配置，不代表远端在线。超时或限流返回错误，无自动重试。
 
 - [OpenAI Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) 使用 max_completion_tokens。
 - [DeepSeek](https://api-docs.deepseek.com/api/create-chat-completion/) 关闭 thinking，避免把推理内容再送入会话。

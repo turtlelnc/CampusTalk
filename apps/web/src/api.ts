@@ -57,6 +57,11 @@ export async function request<T>(
   auth(r.status);
   const json: unknown = await r.json().catch(() => null);
   if (!r.ok) {
+    if (
+      r.status === 409 &&
+      ["/auth/register", "/school/teachers"].includes(path)
+    )
+      throw new GatewayError(422, "该账号已被使用，请换一个账号。");
     if (r.status === 409) window.dispatchEvent(new Event("conflict"));
     const err = failure.safeParse(json);
     throw new GatewayError(

@@ -96,6 +96,15 @@ const outputs: Record<string, z.ZodType> = {
 		attachments: z.boolean(),
 	}),
 	"auth/login": profile,
+	"auth/register": profile,
+	school: z.object({
+		name: z.string().nullable(),
+		admin: z.boolean(),
+		canBind: z.boolean(),
+	}),
+	"school/teachers": z.object({ username: c.id }),
+	"school/invite": z.object({ code: z.string(), expiresAt: z.iso.datetime() }),
+	"school/bind": z.object({ name: z.string() }),
 	"auth/me": profile,
 	sessions: named,
 	"sessions/{id}": named,
@@ -109,7 +118,21 @@ const outputs: Record<string, z.ZodType> = {
 	"tasks/{id}/approvals": approval.extend({ id: c.id, revision: c.rev }),
 	"approvals/{id}": approval,
 	"approvals/{id}/decision": approval,
+	"model-providers": z.object({
+		items: z.array(
+			z.object({
+				provider: z.string(),
+				baseURL: z.string(),
+				toolCalling: z.boolean(),
+			}),
+		),
+	}),
+	"models/{id}/test": z.object({ connected: z.boolean() }),
 	models: z.object({
+		personal: z.boolean().optional(),
+		provider: z.string().optional(),
+		baseURL: z.string().optional(),
+		revision: c.rev.optional(),
 		id: c.id,
 		name: z.string(),
 		configured: z.boolean(),
@@ -146,9 +169,11 @@ const outputs: Record<string, z.ZodType> = {
 for (const [method, names] of Object.entries({
 	get: [
 		...lists,
+		"model-providers",
 		"health",
 		"capabilities",
 		"auth/me",
+		"school",
 		"sessions/{id}",
 		"tasks/{id}",
 		"tasks/{id}/events",
@@ -189,9 +214,11 @@ for (const [method, names] of Object.entries({
 				(p === "tasks" || p.endsWith("/messages") || p.endsWith("/answer"));
 		const body = ["post", "patch"].includes(method) && c.inputs[p];
 		const item =
-			method === "delete"
-				? obj
-				: (resources[p] ?? (outputs[p] ? json(outputs[p]) : obj));
+			method === "post" && p === "models"
+				? json(z.object({ id: c.id }))
+				: method === "delete"
+					? obj
+					: (resources[p] ?? (outputs[p] ? json(outputs[p]) : obj));
 		const data = submit
 			? ref("Accepted")
 			: list
@@ -222,7 +249,9 @@ for (const [method, names] of Object.entries({
 		const route = paths[`/${p}`];
 		route[method] = {
 			operationId: `${method}_${p.replaceAll(/[{}]/g, "").replaceAll("/", "_")}`,
-			security: ["health", "auth/login"].includes(p) ? [] : [{ session: [] }],
+			security: ["health", "auth/login", "auth/register"].includes(p)
+				? []
+				: [{ session: [] }],
 			parameters: [
 				...Array.from(p.matchAll(/\{(\w+)\}/g), (m) => ({
 					name: m[1],

@@ -1,0 +1,323 @@
+import { useState } from "react";
+import {
+  BookOpen,
+  School,
+  GraduationCap,
+  KeyRound,
+  Copy,
+  Check,
+} from "lucide-react";
+import { z } from "zod";
+import { request, GatewayError } from "./api";
+import { useData, useWrite, Load } from "./hooks";
+import { named } from "./protocol";
+type Mode = "login" | "school" | "teacher";
+export function Login({ refresh }: { refresh: () => void }) {
+  const [mode, change] = useState<Mode>("login");
+  return (
+    <div className="access">
+      <div className="blueprint">
+        <div className="wordmark">
+          <BookOpen /> CampusTalk
+        </div>
+        <div className="pitch">
+          <h1>
+            从课堂记录，
+            <br />
+            到下一次教学安排。
+          </h1>
+          <p>在个人空间整理作业、核对学习记录，和 AI 一起制定复习计划。</p>
+        </div>
+        <div className="campusLinks">
+          <button onClick={() => change("school")}>
+            <School />
+            注册学校
+          </button>
+          <button onClick={() => change("teacher")}>
+            <GraduationCap />
+            校园集成
+          </button>
+        </div>
+      </div>
+      <div className="accessBody">
+        <Credentials key={mode} mode={mode} change={change} refresh={refresh} />
+      </div>
+    </div>
+  );
+}
+function Credentials({
+  mode,
+  change,
+  refresh,
+}: {
+  mode: Mode;
+  change: (mode: Mode) => void;
+  refresh: () => void;
+}) {
+  const login = mode === "login",
+    school = mode === "school";
+  const { busy, error, run } = useWrite(refresh);
+  return (
+    <form
+      className="credentials"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fields = Object.fromEntries(new FormData(e.currentTarget));
+        void run(async () => {
+          try {
+            await request(
+              login ? "/auth/login" : "/auth/register",
+              named,
+              login ? fields : { ...fields, kind: mode },
+            );
+            if (!login) sessionStorage.setItem("openCampus", "1");
+          } catch (e) {
+            if (e instanceof GatewayError && e.status === 409)
+              throw new GatewayError(422, "账号已被使用，请换一个账号或登录。");
+            if (e instanceof GatewayError && e.status === 401)
+              throw new GatewayError(401, "账号或密码错误");
+            throw e;
+          }
+        });
+      }}
+    >
+      {mode === "teacher" && <strong>校园集成</strong>}
+      <h1>{login ? "登录工作空间" : school ? "注册学校" : "注册教师账号"}</h1>
+      <p>
+        {login
+          ? "使用你的校园账号继续。"
+          : school
+            ? "创建学校管理员账号，登录后可生成教师邀请码。"
+            : "注册后，在校园集成中输入学校管理员提供的邀请码。"}
+      </p>
+      {school && (
+        <label>
+          学校名称
+          <input
+            name="schoolName"
+            maxLength={120}
+            required
+            pattern="[^<>]*[^<>\s][^<>]*"
+            placeholder="学校全称"
+          />
+        </label>
+      )}
+      <label>
+        {school ? "管理员账号" : "校园账号"}
+        <input
+          required
+          name="username"
+          autoComplete="username"
+          pattern="[a-zA-Z0-9_\-]{1,100}"
+          title="使用字母、数字、下划线或短横线"
+          placeholder="字母、数字、下划线或短横线"
+        />
+      </label>
+      <label>
+        密码
+        <input
+          required
+          name="password"
+          type="password"
+          minLength={login ? 1 : 12}
+          maxLength={256}
+          autoComplete={login ? "current-password" : "new-password"}
+          placeholder={login ? "输入密码" : "至少 12 个字符"}
+        />
+      </label>
+      {error && <p role="alert">{error}</p>}
+      <button className="primary" disabled={busy}>
+        {login ? "登录" : school ? "创建学校" : "注册教师账号"}
+      </button>
+      <footer>
+        {login ? (
+          <>
+            <button type="button" onClick={() => change("school")}>
+              注册学校
+            </button>
+            <button type="button" onClick={() => change("teacher")}>
+              教师注册
+            </button>
+          </>
+        ) : (
+          <button type="button" onClick={() => change("login")}>
+            返回登录
+          </button>
+        )}
+      </footer>
+    </form>
+  );
+}
+const membership = z.object({
+  name: z.string().nullable(),
+  admin: z.boolean(),
+  canBind: z.boolean(),
+});
+const invitation = z.object({ code: z.string(), expiresAt: z.string() });
+export function SchoolPanel({
+  version,
+  refresh,
+}: {
+  version: number;
+  refresh: () => void;
+}) {
+  const { data, error } = useData("school", version, (signal) =>
+    request("/school", membership, undefined, "GET", signal),
+  );
+  const [invite, setInvite] = useState<z.infer<typeof invitation>>();
+  const [copy, setCopy] = useState("");
+  const { busy, error: failure, run } = useWrite(refresh);
+  return (
+    <Load error={error} retry={refresh}>
+      {data && (
+        <section className="panel schoolPanel">
+          <h2>
+            <School />
+            {data.name ?? (data.canBind ? "绑定学校" : "学校信息")}
+          </h2>
+          {data.admin && <TeacherRegistration />}
+          {data.admin && (
+            <>
+              <p>
+                将邀请码交给一名教师。有效期 24 小时，重新生成会使旧码失效。
+              </p>
+              {invite && (
+                <>
+                  <div className="invite">
+                    <code>{invite.code}</code>
+                    <button
+                      aria-label="复制邀请码"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(invite.code);
+                          setCopy("已复制");
+                        } catch {
+                          setCopy("请手动复制");
+                        }
+                      }}
+                    >
+                      {copy === "已复制" ? <Check /> : <Copy />}
+                      {copy}
+                    </button>
+                  </div>
+                  <p>有效至 {new Date(invite.expiresAt).toLocaleString()}</p>
+                </>
+              )}
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    setInvite(await request("/school/invite", invitation, {}));
+                    setCopy("");
+                  })
+                }
+              >
+                <KeyRound />
+                {invite ? "重新生成邀请码" : "生成邀请码"}
+              </button>
+              <p>教师也可以从登录页进入「校园集成」自行注册。</p>
+            </>
+          )}
+          {data.canBind ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const code = new FormData(e.currentTarget).get("code");
+                void run(async () => {
+                  await request(
+                    "/school/bind",
+                    z.object({ name: z.string() }),
+                    { code },
+                  );
+                });
+              }}
+            >
+              <label>
+                学校邀请码
+                <input
+                  required
+                  name="code"
+                  pattern="[a-fA-F0-9]{16}"
+                  maxLength={16}
+                  placeholder="输入学校管理员提供的 16 位邀请码"
+                />
+              </label>
+              <button className="primary" disabled={busy}>
+                绑定学校
+              </button>
+            </form>
+          ) : (
+            !data.admin && (
+              <p>
+                {data.name
+                  ? "已绑定学校"
+                  : "请联系学校管理员核对现有校园授权。"}
+              </p>
+            )
+          )}
+          {failure && <p role="alert">{failure}</p>}
+        </section>
+      )}
+    </Load>
+  );
+}
+
+function TeacherRegistration() {
+  const [created, setCreated] = useState("");
+  const { busy, error, run } = useWrite(() => {});
+  return (
+    <details className="teacherForm">
+      <summary>注册教师账号</summary>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const fields = Object.fromEntries(new FormData(form));
+          setCreated("");
+          void run(async () => {
+            const user = await request(
+              "/school/teachers",
+              z.object({ username: z.string() }),
+              fields,
+            );
+            form.reset();
+            setCreated(user.username);
+          });
+        }}
+      >
+        <label>
+          教师账号
+          <input
+            name="username"
+            autoComplete="off"
+            required
+            pattern="[a-zA-Z0-9_\-]{1,100}"
+            placeholder="字母、数字、下划线或短横线"
+          />
+        </label>
+        <label>
+          密码
+          <input
+            type="password"
+            autoComplete="new-password"
+            name="password"
+            required
+            minLength={12}
+            maxLength={256}
+            placeholder="至少 12 个字符"
+          />
+        </label>
+        <button disabled={busy} className="primary">
+          创建教师账号
+        </button>
+        {error && <p role="alert">{error}</p>}
+        {created && (
+          <p role="status">
+            已创建 {created}。请教师登录后输入邀请码绑定学校。
+          </p>
+        )}
+      </form>
+    </details>
+  );
+}

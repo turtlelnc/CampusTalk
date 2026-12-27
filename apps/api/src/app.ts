@@ -1,3 +1,11 @@
+import {
+	choices,
+	configureModel,
+	personalModels,
+	testModel,
+	removeModel,
+} from "./personal-models.js";
+import { createAccount, membership, invite, bind } from "./school.js";
 import express, {
 	type Request,
 	type Response,
@@ -52,7 +60,14 @@ function fail(res: Response, status: number, code: string) {
 	res.status(status).json({
 		ok: false,
 		...res.locals.ids,
-		error: { code, message: errors[status], retryable: status === 429 },
+		error: {
+			code,
+			message:
+				code === "INVALID_INVITE"
+					? "邀请码无效、已使用或已过期"
+					: errors[status],
+			retryable: status === 429,
+		},
 	});
 }
 function page(req: Request, items: object[]) {
@@ -164,17 +179,18 @@ export function app() {
 		await db.$queryRaw`SELECT 1`;
 		ok(res, { status: "ok" });
 	});
-	router.post(
-		"/auth/login",
-		rateLimit({
-			limit: 10,
-			windowMs: 60000,
-			handler: (_req, res) => fail(res, 429, "RATE_LIMITED"),
-		}),
-		async (req, res) => {
-			const b = c.login.parse(req.body),
-				user = await authenticate(b.username, b.password),
-				token = randomBytes(32).toString("hex");
+	const accessLimit = rateLimit({
+		limit: 10,
+		windowMs: 60000,
+		handler: (_req, res) => fail(res, 429, "RATE_LIMITED"),
+	});
+	for (const path of ["/auth/login", "/auth/register"])
+		router.post(path, accessLimit, async (req, res) => {
+			const user =
+				path === "/auth/register"
+					? await createAccount(req.body)
+					: await login(req.body);
+			const token = randomBytes(32).toString("hex");
 			await db.session.create({
 				data: {
 					owner: user.id,
@@ -184,7 +200,18 @@ export function app() {
 			});
 			res.cookie("ct", token, { ...cookie, maxAge: 28800000 });
 			ok(res, profile(user));
-		},
+		});
+	function login(body: unknown) {
+		const b = c.login.parse(body);
+		return authenticate(b.username, b.password);
+	}
+	router.post(
+		["/school/bind", "/school/teachers"],
+		rateLimit({
+			limit: 20,
+			windowMs: 60000,
+			handler: (_req, res) => fail(res, 429, "RATE_LIMITED"),
+		}),
 	);
 	router.use(async (req, res, next) => {
 		const hash = digest(parse(req.headers.cookie ?? "").ct ?? "");
@@ -220,6 +247,15 @@ export function app() {
 		});
 	}
 	route("get", "/auth/me", profile);
+	route("get", "/school", membership);
+	route("post", "/school/teachers", async (u, _id, req) => {
+		check((await membership(u)).admin, 403);
+		const fields = c.account.parse(req.body);
+		const teacher = await createAccount({ ...fields, kind: "teacher" }, u.id);
+		return { username: teacher.username };
+	});
+	route("post", "/school/invite", invite);
+	route("post", "/school/bind", (u, _id, req) => bind(u, req.body));
 	route("post", "/auth/logout", async (_u, _id, _req, res) => {
 		await db.session.deleteMany({ where: { hash: res.locals.hash } });
 		res.clearCookie("ct", cookie);
@@ -231,11 +267,25 @@ export function app() {
 		reasoning_effort: [],
 		attachments: false,
 	}));
-	route("get", "/models", async (_u, _id, req) => {
+	route("get", "/model-providers", () => ({ items: choices() }));
+	route("post", "/models", (u, _id, req) => configureModel(u.id, req.body));
+	router.post(
+		"/models/:id/test",
+		rateLimit({
+			limit: 10,
+			windowMs: 60000,
+			handler: (_req, res) => fail(res, 429, "RATE_LIMITED"),
+		}),
+	);
+	route("post", "/models/:id/test", (u, id) => testModel(u.id, id));
+	route("post", "/models/:id/remove", (u, id, req) =>
+		removeModel(u.id, id, req.body),
+	);
+	route("get", "/models", async (u, _id, req) => {
 		const configs = await db.modelConfig.findMany();
-		return page(
-			req,
-			[...providers]
+		return page(req, [
+			...(await personalModels(u.id)),
+			...[...providers]
 				.sort(
 					(a, b) =>
 						Number(configs.some((x) => x.provider === b)) -
@@ -251,7 +301,7 @@ export function app() {
 						capabilities: cfg?.capabilities,
 					};
 				}),
-		);
+		]);
 	});
 	route("get", "/integrations", async (u, _id, req) => {
 		const links = await db.identity.findMany({

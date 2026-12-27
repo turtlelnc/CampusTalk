@@ -17,7 +17,7 @@ GATEWAY 仅供 Vite 开发代理使用，填可信 Gateway 根地址。若已有
 
 ## 联调边界
 
-API-Documentation.md v0.1.0 是草案。仓库尚未提供 OpenAPI、Gateway 或校园认证实现。以下客户端约定需要后端确认，集中在 src/protocol.ts 与 src/api.ts，未修改共享契约。
+API-Documentation.md v0.1.0 是草案。当前 Gateway 的接口见根目录 contracts/openapi.yaml。学校和教师可在登录页注册，管理员在校园集成中创建教师账号和签发单次邀请码，教师登录后在该页绑定学校。
 
 - 同源 /api/v1，HttpOnly Session Cookie。登录暂发 username 与 password，auth/me 返回 id 和 name。JSON 写请求附带 X-Requested-With，若宿主页提供 csrf-token meta 则附带 X-CSRF-Token。上线前 Gateway 必须校验来源、CSRF、凭据、学校和班级权限，限制跨域访问，配置 Secure 和 SameSite。不要把凭据配置到前端环境变量。禁用 SSE 缓冲和身份相关响应的共享缓存。
 - 所有列表使用 items 和 next_cursor。空间、模型与集成使用 id 和 name，模型可返回 reasoning_efforts，集成返回 status。会话使用 id、title 和 revision，消息使用 id、role 和 content。澄清提交 answer。写操作返回对象，视图动作可返回 task_id。任务快照包含 id、status，可附 session_id、last_seq、clarification、result 和 error。建议冻结 410 快照游标语义与待审批列表，避免丢失事件。审批提交后以服务端结果为准。

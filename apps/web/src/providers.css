@@ -1,0 +1,67 @@
+.providerList {
+  max-width: 860px;
+  margin: 26px 0;
+}
+.providerList > header,
+.providerRow,
+.providerActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.providerList h2 {
+  margin: 0;
+}
+.providerList fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.providerList footer {
+  margin-top: 20px;
+  justify-content: flex-end;
+}
+.providerList small {
+  display: block;
+  margin: 5px 0;
+}
+.providerRow {
+  border-top: 1px solid var(--line);
+  padding: 20px 0;
+}
+.providerList > header {
+  margin-bottom: 20px;
+}
+.providerRow > header > svg {
+  width: 38px;
+  height: 38px;
+  padding: 9px;
+  background: #e8f1ff;
+  color: #075ec0;
+  border-radius: 10px;
+}
+.providerRow [role="alert"] {
+  width: 100%;
+}
+.providerActions {
+  gap: 4px;
+  color: #075ec0;
+}
+.providerActions [role="status"] {
+  color: var(--green);
+}
+.providerList .primary,
+.composer .setup {
+  background: #0867ce;
+  color: white;
+}
+.providerList .primary:hover,
+.composer .setup:hover {
+  background: #054eab;
+}
+.composer .setup {
+  margin: 0;
+}

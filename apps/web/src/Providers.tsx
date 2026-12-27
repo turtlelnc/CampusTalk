@@ -1,0 +1,287 @@
+import { useState } from "react";
+import { z } from "zod";
+import { Plus, Settings2, Radio, KeyRound } from "lucide-react";
+import { key, list, request } from "./api";
+import { Modal } from "./Editor";
+import { Load, useData, useWrite } from "./hooks";
+import { id, model } from "./protocol";
+import "./providers.css";
+
+const choice = z.object({
+  provider: id,
+  baseURL: z.string(),
+  toolCalling: z.boolean(),
+});
+type Choice = z.infer<typeof choice>;
+type Model = z.infer<typeof model>;
+const names = new Map([
+  ["openai", "OpenAI"],
+  ["deepseek", "DeepSeek"],
+  ["qwen", "通义千问"],
+  ["compatible", "OpenAI 兼容服务"],
+]);
+type Actions = { refresh: () => void };
+function Setup({
+  options,
+  current,
+  close,
+  refresh,
+}: { options: Choice[]; current?: Model; close: () => void } & Actions) {
+  const [provider, select] = useState(
+    current?.provider ?? options[0]?.provider,
+  );
+  const target = options.find((item) => item.provider === provider);
+  const { busy, error, run } = useWrite(refresh);
+  const retain =
+    current &&
+    current.provider === provider &&
+    current.baseURL === target?.baseURL;
+  return (
+    <Modal title={current ? "编辑模型" : "添加模型提供商"} close={close}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!target) return;
+          const fields = new FormData(event.currentTarget);
+          const apiKey = String(fields.get("apiKey") ?? "").trim();
+          void run(async () => {
+            await request("/models", z.object({ id }), {
+              provider,
+              baseURL: target.baseURL,
+              model: fields.get("model"),
+              apiKey: apiKey || undefined,
+              toolCalling: fields.has("tools"),
+              id: current?.id,
+              expected_revision: current?.revision,
+            });
+            close();
+          });
+        }}
+      >
+        <label>
+          提供商
+          <select
+            required
+            value={provider}
+            onChange={(e) => select(e.target.value)}
+          >
+            {options.map((o) => (
+              <option key={o.provider} value={o.provider}>
+                {names.get(o.provider) ?? o.provider}
+              </option>
+            ))}
+          </select>
+        </label>
+        {target && (
+          <fieldset key={provider} disabled={busy}>
+            <small>服务地址　{target.baseURL}</small>
+            <label>
+              模型 ID
+              <input
+                name="model"
+                required
+                maxLength={191}
+                pattern="[^\s<>]+"
+                defaultValue={retain ? current.model : ""}
+                placeholder="填写提供商控制台中的模型 ID"
+              />
+            </label>
+            <label>
+              API Key
+              <input
+                type="password"
+                name="apiKey"
+                maxLength={2048}
+                required={!retain}
+                autoComplete="new-password"
+                placeholder={retain ? "留空保留原密钥" : "输入提供商密钥"}
+              />
+            </label>
+            <label className="check">
+              <input
+                type="checkbox"
+                name="tools"
+                defaultChecked={
+                  retain
+                    ? current.capabilities?.toolCalling
+                    : target.toolCalling
+                }
+              />
+              启用工具调用
+            </label>
+            <small>
+              请选择支持流式对话的模型。密钥由服务器加密保存，仅供当前账号使用。
+            </small>
+          </fieldset>
+        )}
+        {error && <p role="alert">{error}</p>}
+        <footer>
+          <button type="button" onClick={close}>
+            取消
+          </button>
+          <button className="primary" disabled={busy || !target}>
+            保存模型
+          </button>
+        </footer>
+      </form>
+    </Modal>
+  );
+}
+function Row({
+  item,
+  edit,
+  refresh,
+}: { item: Model; edit: () => void } & Actions) {
+  const [confirm, ask] = useState(false);
+  const [tested, set] = useState(false);
+  const { busy, error, run } = useWrite(refresh);
+  return (
+    <div className="providerRow">
+      <header>
+        <KeyRound />
+        <div>
+          <strong>{item.name}</strong>
+          <small>
+            {names.get(item.provider ?? item.id) ?? item.id} ·{" "}
+            {item.personal ? "个人配置" : "系统配置"}
+          </small>
+        </div>
+      </header>
+      <div className="providerActions">
+        {tested && <span role="status">连接成功</span>}
+        <button
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              set(false);
+              await request(
+                "/models/" + key(item.id) + "/test",
+                z.object({ connected: z.literal(true) }),
+                {},
+              );
+              set(true);
+            })
+          }
+        >
+          <Radio />
+          {busy ? "请求中…" : "测试连接"}
+        </button>
+        {item.personal && (
+          <>
+            <button disabled={busy} onClick={edit}>
+              编辑
+            </button>
+            <button
+              disabled={busy}
+              className="danger"
+              onClick={() => ask(true)}
+            >
+              移除
+            </button>
+          </>
+        )}
+      </div>
+      {error && !confirm && <p role="alert">{error}</p>}
+      {confirm && (
+        <Modal title="移除模型" close={() => ask(false)}>
+          <p>将删除「{item.name}」及其个人密钥。已有会话记录会保留。</p>
+          {error && <p role="alert">{error}</p>}
+          <footer>
+            <button onClick={() => ask(false)}>取消</button>
+            <button
+              className="danger"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  await request(
+                    "/models/" + key(item.id) + "/remove",
+                    z.object({}),
+                    { expected_revision: item.revision },
+                  );
+                  ask(false);
+                })
+              }
+            >
+              确认移除
+            </button>
+          </footer>
+        </Modal>
+      )}
+    </div>
+  );
+}
+export function Providers({
+  version,
+  refresh,
+  onChat,
+}: { version: number; onChat: () => void } & Actions) {
+  const [editing, edit] = useState<Model | null>();
+  const { data, error } = useData(
+    "providerSettings",
+    version,
+    async (signal) => {
+      const [options, items] = await Promise.all([
+        request(
+          "/model-providers",
+          z.object({ items: z.array(choice) }),
+          undefined,
+          "GET",
+          signal,
+        ),
+        list("/models", model, signal),
+      ]);
+      return {
+        options: options.items,
+        items: items.filter((m) => m.configured),
+      };
+    },
+  );
+  return (
+    <Load error={error} retry={refresh}>
+      {data && (
+        <section className="panel providerList">
+          <header>
+            <h2>
+              <Settings2 />
+              可用模型
+            </h2>
+            <button className="primary" onClick={() => edit(null)}>
+              <Plus />
+              添加提供商
+            </button>
+          </header>
+          {!data.items.length ? (
+            <p>添加提供商和模型后，就可以在 AI 会话中发送消息。</p>
+          ) : (
+            <>
+              {data.items.map((item) => (
+                <Row
+                  key={item.id + ":" + item.revision}
+                  item={item}
+                  edit={() => edit(item)}
+                  refresh={refresh}
+                />
+              ))}
+              <small>
+                测试连接会向对应提供商发送一条简短请求，可能产生费用。
+              </small>
+              <footer>
+                <button className="primary" onClick={onChat}>
+                  开始会话
+                </button>
+              </footer>
+            </>
+          )}
+          {editing !== undefined && (
+            <Setup
+              current={editing ?? undefined}
+              options={data.options}
+              refresh={refresh}
+              close={() => edit(undefined)}
+            />
+          )}
+        </section>
+      )}
+    </Load>
+  );
+}

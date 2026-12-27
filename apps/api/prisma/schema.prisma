@@ -93,3 +93,11 @@ model Audit {
 
   @@index([owner, created])
 }
+
+model School {
+  id         String    @id
+  name       String
+  adminId    String    @unique
+  inviteHash String?   @unique
+  expiresAt  DateTime?
+}

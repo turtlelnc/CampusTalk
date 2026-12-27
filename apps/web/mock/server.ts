@@ -265,6 +265,8 @@ export function mock(): Plugin {
         let raw = "";
         for await (const chunk of req) raw += chunk;
         const b = JSON.parse(raw || "{}");
+        if (group === "school")
+          return send({ name: null, admin: false, canBind: false });
         if (group === "auth") return send({ id: "u", name: "林老师" });
         if (group === "models")
           return send(
@@ -281,7 +283,7 @@ export function mock(): Plugin {
           );
         if (group === "spaces") {
           if (post) {
-            const s = { id: crypto.randomUUID(), name: b.name };
+            const s = { id: crypto.randomUUID(), name: b.title };
             spaces.push(s);
             return send(s);
           }
@@ -355,13 +357,11 @@ export function mock(): Plugin {
             return send();
           }
           if (!post) return send(page(messages.get(id)!));
-          messages
-            .get(id)!
-            .push({
-              id: b.client_message_id,
-              role: "user",
-              content: b.content,
-            });
+          messages.get(id)!.push({
+            id: b.client_message_id,
+            role: "user",
+            content: b.content,
+          });
           const t: Task = {
             id: crypto.randomUUID(),
             session_id: id,

@@ -6,22 +6,31 @@ import { session, message, model, id, status } from "./protocol";
 import { Load, useData, useWrite } from "./hooks";
 import type { Live } from "./Space";
 export function Chat({
+  setup,
+  modelId,
+  choose,
   sid,
   version,
   refresh,
   track,
   open,
   seed,
-}: { sid?: string; open: (s: string) => void; seed: string } & Live) {
+}: {
+  setup: () => void;
+  modelId: string;
+  choose: (value: string) => void;
+  sid?: string;
+  open: (s: string) => void;
+  seed: string;
+} & Live) {
   const { data, error } = useData("chat" + sid, version, async (signal) => {
     const [messages, models] = await Promise.all([
       sid ? list("/sessions/" + key(sid) + "/messages", message, signal) : [],
       list("/models", model, signal),
     ]);
-    return { messages, models };
+    return { messages, models: models.filter((m) => m.configured) };
   });
   const [text, type] = useState(seed),
-    [modelId, choose] = useState(""),
     [effort, level] = useState("");
   const current = data?.models.find((m) => m.id === modelId) ?? data?.models[0];
   const write = useWrite(refresh);
@@ -87,9 +96,11 @@ export function Chat({
             {write.error && <p role="alert">{write.error}</p>}
             <textarea
               aria-label="消息"
-              placeholder="输入消息，Shift + Enter 换行"
+              disabled={!current || write.busy}
+              placeholder={
+                current ? "输入消息，Shift + Enter 换行" : "请先添加模型提供商"
+              }
               value={text}
-              disabled={write.busy}
               onChange={(e) => type(e.target.value)}
               onKeyDown={(e) => {
                 if (
@@ -103,6 +114,11 @@ export function Chat({
               }}
             />
             <footer>
+              {!current && (
+                <button type="button" className="setup" onClick={setup}>
+                  添加提供商
+                </button>
+              )}
               <select
                 aria-label="模型"
                 value={current?.id ?? ""}

@@ -676,6 +676,16 @@ paths:
                         items:
                           type: object
                           properties:
+                            personal:
+                              type: boolean
+                            provider:
+                              type: string
+                            baseURL:
+                              type: string
+                            revision:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
                             id:
                               type: string
                               pattern: ^[a-zA-Z0-9_-]{1,100}$
@@ -711,6 +721,101 @@ paths:
                         type:
                           - string
                           - "null"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      operationId: post_models
+      security:
+        - session: []
+      parameters:
+        - in: header
+          name: X-CampusTalk
+          description: "Require X-CampusTalk: 1 or X-Requested-With: CampusTalk and
+            trusted Origin"
+          required: false
+          schema:
+            const: "1"
+            type: string
+        - in: header
+          name: X-Requested-With
+          required: false
+          schema:
+            const: CampusTalk
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  pattern: ^[a-zA-Z0-9_-]{1,100}$
+                expected_revision:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 9007199254740991
+                provider:
+                  type: string
+                  enum:
+                    - openai
+                    - deepseek
+                    - qwen
+                    - compatible
+                baseURL:
+                  type: string
+                  format: uri
+                model:
+                  type: string
+                  minLength: 1
+                  maxLength: 191
+                  pattern: ^[^\s<>]+$
+                apiKey:
+                  type: string
+                  minLength: 1
+                  maxLength: 2048
+                  pattern: ^[!-~]+$
+                toolCalling:
+                  type: boolean
+              required:
+                - provider
+                - baseURL
+                - model
+                - toolCalling
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        pattern: ^[a-zA-Z0-9_-]{1,100}$
+                    required:
+                      - id
+                    additionalProperties: false
         default:
           description: Error
           content:
@@ -1840,6 +1945,59 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /model-providers:
+    get:
+      operationId: get_model-providers
+      security:
+        - session: []
+      parameters: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            provider:
+                              type: string
+                            baseURL:
+                              type: string
+                            toolCalling:
+                              type: boolean
+                          required:
+                            - provider
+                            - baseURL
+                            - toolCalling
+                          additionalProperties: false
+                    required:
+                      - items
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /health:
     get:
       operationId: get_health
@@ -1981,6 +2139,53 @@ paths:
                       - name
                       - username
                       - permissions
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /school:
+    get:
+      operationId: get_school
+      security:
+        - session: []
+      parameters: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      name:
+                        type:
+                          - string
+                          - "null"
+                      admin:
+                        type: boolean
+                      canBind:
+                        type: boolean
+                    required:
+                      - name
+                      - admin
+                      - canBind
                     additionalProperties: false
         default:
           description: Error
@@ -3016,6 +3221,463 @@ paths:
                       - name
                       - username
                       - permissions
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /models/{id}/test:
+    post:
+      operationId: post_models_id_test
+      security:
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-zA-Z0-9_-]{1,100}$
+        - in: header
+          name: X-CampusTalk
+          description: "Require X-CampusTalk: 1 or X-Requested-With: CampusTalk and
+            trusted Origin"
+          required: false
+          schema:
+            const: "1"
+            type: string
+        - in: header
+          name: X-Requested-With
+          required: false
+          schema:
+            const: CampusTalk
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {}
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      connected:
+                        type: boolean
+                    required:
+                      - connected
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /models/{id}/remove:
+    post:
+      operationId: post_models_id_remove
+      security:
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-zA-Z0-9_-]{1,100}$
+        - in: header
+          name: X-CampusTalk
+          description: "Require X-CampusTalk: 1 or X-Requested-With: CampusTalk and
+            trusted Origin"
+          required: false
+          schema:
+            const: "1"
+            type: string
+        - in: header
+          name: X-Requested-With
+          required: false
+          schema:
+            const: CampusTalk
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                expected_revision:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 9007199254740991
+              required:
+                - expected_revision
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /auth/register:
+    post:
+      operationId: post_auth_register
+      security: []
+      parameters:
+        - in: header
+          name: X-CampusTalk
+          description: "Require X-CampusTalk: 1 or X-Requested-With: CampusTalk and
+            trusted Origin"
+          required: false
+          schema:
+            const: "1"
+            type: string
+        - in: header
+          name: X-Requested-With
+          required: false
+          schema:
+            const: CampusTalk
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  properties:
+                    username:
+                      type: string
+                      pattern: ^[a-zA-Z0-9_-]{1,100}$
+                    password:
+                      type: string
+                      minLength: 12
+                      maxLength: 256
+                    kind:
+                      type: string
+                      const: school
+                    schoolName:
+                      type: string
+                      minLength: 1
+                      maxLength: 120
+                      pattern: ^[^<>]+$
+                  required:
+                    - username
+                    - password
+                    - kind
+                    - schoolName
+                  additionalProperties: false
+                - type: object
+                  properties:
+                    username:
+                      type: string
+                      pattern: ^[a-zA-Z0-9_-]{1,100}$
+                    password:
+                      type: string
+                      minLength: 12
+                      maxLength: 256
+                    kind:
+                      type: string
+                      const: teacher
+                  required:
+                    - username
+                    - password
+                    - kind
+                  additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        pattern: ^[a-zA-Z0-9_-]{1,100}$
+                      schoolId:
+                        type: string
+                        pattern: ^[a-zA-Z0-9_-]{1,100}$
+                      role:
+                        type: string
+                      name:
+                        type: string
+                        pattern: ^[a-zA-Z0-9_-]{1,100}$
+                      username:
+                        type: string
+                        pattern: ^[a-zA-Z0-9_-]{1,100}$
+                      permissions:
+                        type: array
+                        items:
+                          type: string
+                    required:
+                      - id
+                      - schoolId
+                      - role
+                      - name
+                      - username
+                      - permissions
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /school/teachers:
+    post:
+      operationId: post_school_teachers
+      security:
+        - session: []
+      parameters:
+        - in: header
+          name: X-CampusTalk
+          description: "Require X-CampusTalk: 1 or X-Requested-With: CampusTalk and
+            trusted Origin"
+          required: false
+          schema:
+            const: "1"
+            type: string
+        - in: header
+          name: X-Requested-With
+          required: false
+          schema:
+            const: CampusTalk
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                username:
+                  type: string
+                  pattern: ^[a-zA-Z0-9_-]{1,100}$
+                password:
+                  type: string
+                  minLength: 12
+                  maxLength: 256
+              required:
+                - username
+                - password
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      username:
+                        type: string
+                        pattern: ^[a-zA-Z0-9_-]{1,100}$
+                    required:
+                      - username
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /school/invite:
+    post:
+      operationId: post_school_invite
+      security:
+        - session: []
+      parameters:
+        - in: header
+          name: X-CampusTalk
+          description: "Require X-CampusTalk: 1 or X-Requested-With: CampusTalk and
+            trusted Origin"
+          required: false
+          schema:
+            const: "1"
+            type: string
+        - in: header
+          name: X-Requested-With
+          required: false
+          schema:
+            const: CampusTalk
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {}
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      expiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                    required:
+                      - code
+                      - expiresAt
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /school/bind:
+    post:
+      operationId: post_school_bind
+      security:
+        - session: []
+      parameters:
+        - in: header
+          name: X-CampusTalk
+          description: "Require X-CampusTalk: 1 or X-Requested-With: CampusTalk and
+            trusted Origin"
+          required: false
+          schema:
+            const: "1"
+            type: string
+        - in: header
+          name: X-Requested-With
+          required: false
+          schema:
+            const: CampusTalk
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  pattern: ^[A-F0-9]{16}$
+              required:
+                - code
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                    required:
+                      - name
                     additionalProperties: false
         default:
           description: Error

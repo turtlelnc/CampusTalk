@@ -1,0 +1,172 @@
+.access {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  min-height: 100%;
+  background: #f5f7fb;
+  overflow: auto;
+  color: #142944;
+}
+.blueprint {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(32px, 7vw, 120px);
+  color: white;
+  background:
+    radial-gradient(ellipse at bottom right, #096cc8, transparent 75%),
+    linear-gradient(145deg, #0b294d, #074581);
+}
+.wordmark,
+.campusLinks,
+.invite {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.wordmark {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+.wordmark svg.lucide {
+  background: white;
+  color: #075ec0;
+  width: 44px;
+  height: 44px;
+  padding: 9px;
+  border-radius: 12px;
+}
+.pitch h1 {
+  font-size: clamp(1.8rem, 3.15vw, 3.7rem);
+  letter-spacing: -0.04em;
+  line-height: 1.35;
+}
+.pitch p {
+  line-height: 1.9;
+  max-width: 26em;
+  color: #e0efff;
+  font-size: 1.07rem;
+}
+.campusLinks button {
+  padding: 10px 14px;
+  background: #ffffff12;
+  border: 1px solid #ffffff38;
+  backdrop-filter: blur(15px);
+}
+.campusLinks button:hover {
+  background: #ffffff27;
+}
+.accessBody {
+  display: grid;
+  place-items: center;
+  padding: 36px 20px;
+}
+.credentials {
+  width: min(100%, 420px);
+  padding: clamp(24px, 3vw, 42px);
+  border-radius: 19px;
+  border: 1px solid #e1e7ef;
+  box-shadow: 0 18px 64px #0d376610;
+  background: white;
+}
+.credentials h1 {
+  font-size: 1.7rem;
+}
+.credentials strong,
+.credentials footer {
+  color: #075ec0;
+}
+.credentials strong {
+  display: block;
+  margin-bottom: 8px;
+}
+.credentials p,
+.schoolPanel p {
+  color: #516681;
+  line-height: 1.75;
+}
+.credentials label {
+  font-size: 0.94rem;
+  font-weight: 550;
+  margin: 22px 0;
+}
+.credentials input,
+.schoolPanel input {
+  font-weight: 400;
+  border-color: #cdd8e6;
+  min-height: 45px;
+}
+.credentials input:focus,
+.schoolPanel input:focus {
+  outline: 3px solid #cde4ff;
+  border-color: #096acc;
+}
+.credentials .primary,
+.schoolPanel .primary {
+  background: #0867ce;
+  min-height: 44px;
+}
+.credentials .primary {
+  width: 100%;
+}
+.credentials .primary:hover,
+.schoolPanel .primary:hover {
+  background: #064fa8;
+}
+.credentials footer {
+  justify-content: space-between;
+  margin-top: 14px;
+}
+.campusGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  padding: 14px 0;
+}
+.schoolPanel {
+  grid-column: 1/-1;
+  background: linear-gradient(120deg, #f1f7ff, white);
+  border-color: #dae6f5;
+}
+.schoolPanel form {
+  max-width: 420px;
+}
+.invite {
+  flex-wrap: wrap;
+  color: #075ec0;
+}
+.invite code {
+  font-size: 1.27rem;
+  letter-spacing: 0.07em;
+  user-select: all;
+}
+@media (max-width: 760px) {
+  .access {
+    display: block;
+  }
+  .blueprint {
+    padding: 26px;
+  }
+  .pitch {
+    display: none;
+  }
+  .campusLinks {
+    margin-top: 18px;
+  }
+  .accessBody {
+    padding: 22px 15px;
+  }
+  .campusGrid {
+    grid-template-columns: 1fr;
+  }
+  .credentials {
+    padding: 24px;
+  }
+}
+.teacherForm {
+  border-bottom: 1px solid #dae6f5;
+  padding: 14px 0;
+}
+.teacherForm summary {
+  color: #075ec0;
+  font-weight: 600;
+}

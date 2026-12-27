@@ -545,3 +545,84 @@ test("registry rejects arbitrary tools and partial SSE", async () => {
 			status: 502,
 		});
 });
+
+test("school creates an unbound teacher and invitations are single-use", async () => {
+	const admin = (
+		await post(
+			"auth/register",
+			{ username: uid(), password: pw, kind: "school", schoolName: "测试学校" },
+			"",
+		).expect(200)
+	).headers["set-cookie"][0].split(";")[0];
+	const username = uid();
+	await post("school/teachers", { username, password: pw }, admin).expect(200);
+	const first = await login(username);
+	const second = (
+		await post(
+			"auth/register",
+			{ username: uid(), password: pw, kind: "teacher" },
+			"",
+		).expect(200)
+	).headers["set-cookie"][0].split(";")[0];
+	expect((await get("school", first)).body.data.canBind).toBe(true);
+	await post("school/invite", {}, first).expect(403);
+	const issue = async () =>
+		(await post("school/invite", {}, admin).expect(200)).body.data.code;
+	const old = await issue();
+	const code = await issue();
+	await post("school/bind", { code: old }, first).expect(422);
+	const results = await Promise.all(
+		[first, second].map((token) => post("school/bind", { code }, token)),
+	);
+	expect(results.map((r) => r.status).sort()).toEqual([200, 422]);
+	const winner = results[0].status === 200 ? first : second;
+	expect((await get("school", winner)).body.data.name).toBe("测试学校");
+	await post("school/bind", { code: await issue() }, winner).expect(403);
+});
+
+test("personal provider isolation, key redaction, chat, revision and removal", async () => {
+	const apiKey = randomBytes(24).toString("hex");
+	const input = {
+		provider: "compatible",
+		baseURL: url,
+		model: "private-chat",
+		toolCalling: false,
+	};
+	await post("models", {
+		...input,
+		apiKey,
+		baseURL: "https://invalid.example",
+	}).expect(422);
+	const { id } = (await post("models", { ...input, apiKey }).expect(200)).body
+		.data;
+	const models = await get("models").expect(200);
+	expect(models.text).not.toContain(apiKey);
+	expect(models.text).not.toContain("encryptedApiKey");
+	expect((await get("models", other)).text).not.toContain(id);
+	expect(
+		JSON.stringify(
+			(await db.document.findUniqueOrThrow({ where: { id } })).body,
+		),
+	).not.toContain(apiKey);
+	await post(`models/${id}/test`, {}, other).expect(404);
+	await post("tasks", { ...msg("hello"), model_id: id }, other).expect(404);
+	const expected_revision = models.body.data.items.find(
+		(item: { id: string }) => item.id === id,
+	).revision;
+	await post("models", {
+		...input,
+		id,
+		expected_revision,
+		model: "changed",
+	}).expect(200);
+	await post(`models/${id}/test`, {}).expect(200);
+	const task = await post("tasks", { ...msg("hello"), model_id: id }).expect(
+		202,
+	);
+	expect((await settled(task.body.data.task_id)).status).toBe("completed");
+	await post(`models/${id}/remove`, { expected_revision }).expect(409);
+	await post(`models/${id}/remove`, {
+		expected_revision: expected_revision + 1,
+	}).expect(200);
+	await post(`models/${id}/test`, {}).expect(404);
+});
