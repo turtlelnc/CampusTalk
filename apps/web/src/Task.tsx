@@ -4,7 +4,6 @@ import { Activity } from "lucide-react";
 import {
   approval,
   clarification,
-  id,
   states,
   status,
   task,
@@ -14,42 +13,71 @@ import { request, key, list, stream, GatewayError, type Packet } from "./api";
 import { useWrite, Load, useData } from "./hooks";
 const end = ["completed", "cancelled", "failed", "interrupted"];
 const terminal = new Map(end.map((s) => ["task." + s, s]));
-const names = new Map(
-  Object.entries({
-    "tool.started": "调用工具",
-    "tool.completed": "工具返回",
-    "tool.failed": "工具失败",
-    "plan.updated": "任务计划",
-    "schema.updated": "结构已更新",
-    "view.updated": "视图已更新",
-    "facts.updated": "信息已更新",
-    "task.failed": "任务失败",
-    "task.interrupted": "任务中断",
-    "task.cancelled": "任务停止",
-    "task.completed": "任务结果",
-  }),
-);
-const content = z.object({ message_id: id, content: z.string() });
-const delta = z.object({ message_id: id, delta: z.string() });
-function eventLabel(p: Packet) {
-  const x = p.payload;
-  const result = id.safeParse(
-    x.tool_id ?? x.view_id ?? x.space_id ?? x.call_id,
+const table = z.object({
+  columns: z.array(z.string()),
+  rows: z.array(z.array(z.union([z.string(), z.number(), z.boolean()]))),
+});
+const report = z.object({
+  sections: z.array(z.object({ heading: z.string(), body: z.string() })),
+});
+function Results({ task }: { task: Task }) {
+  return (
+    <>
+      {task.artifacts?.map((item) => {
+        const grid = table.safeParse(item.data),
+          doc = report.safeParse(item.data);
+        const text = z.object({ text: z.string() }).safeParse(item.data);
+        if (!grid.success && !doc.success && !text.success) return null;
+        return (
+          <section key={item.id} className="panel outcome">
+            <h3>{item.title}</h3>
+            {grid.success && (
+              <table>
+                <thead>
+                  <tr>
+                    {grid.data.columns.map((c, i) => (
+                      <th key={i}>{c}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {grid.data.rows.map((row, i) => (
+                    <tr key={i}>
+                      {row.map((v, j) => (
+                        <td key={j}>{String(v)}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {doc.success &&
+              doc.data.sections.map((s, i) => (
+                <div key={i}>
+                  <strong>{s.heading}</strong>
+                  <p>{s.body}</p>
+                </div>
+              ))}
+            {text.success && <p>{text.data.text}</p>}
+          </section>
+        );
+      })}
+    </>
   );
-  return result.success ? result.data : "";
 }
 function show(value: unknown) {
   return typeof value === "string" ? value : JSON.stringify(value, null, 2);
 }
 export function TaskPanel({
+  compact,
   initial,
   refresh,
 }: {
   initial: Task;
+  compact?: boolean;
   refresh: () => void;
 }) {
   const [snapshot, set] = useState(initial),
-    [events, add] = useState<Packet[]>([]),
     [connection, warn] = useState(""),
     [attempt, retry] = useState(0);
   const [submitted, mark] = useState<string[]>([]);
@@ -94,6 +122,7 @@ export function TaskPanel({
           refresh();
         }
       }
+      if (p.event === "approval.required") refresh();
       if (p.event === "approval.required" && approval.safeParse(x).success) {
         set((t) => ({ ...t, status: "waiting_approval" }));
         reloadApprovals((n) => n + 1);
@@ -110,29 +139,6 @@ export function TaskPanel({
         ].includes(p.event)
       )
         refresh();
-      if (p.event === "message.delta") {
-        const part = delta.safeParse(x);
-        if (part.success)
-          add((prev) => {
-            const tail = prev.at(-1);
-            if (
-              tail?.event !== p.event ||
-              tail.payload.message_id !== part.data.message_id
-            )
-              return [...prev, p];
-            return [
-              ...prev.slice(0, -1),
-              {
-                ...p,
-                payload: {
-                  ...x,
-                  delta: String(tail.payload.delta) + part.data.delta,
-                },
-              },
-            ];
-          });
-      } else if (names.has(p.event) || p.event === "message.completed")
-        add((prev) => [...prev, p]);
     }
     async function connect() {
       try {
@@ -145,7 +151,7 @@ export function TaskPanel({
             if (signal.aborted || next.id !== initial.id) return;
             cursor.current = next.last_seq ?? -1;
             set(next);
-            add([]);
+
             refresh();
             if (end.includes(next.status)) return;
           } catch {
@@ -170,27 +176,16 @@ export function TaskPanel({
       clearTimeout(timer);
     };
   }, [initial.id, done, refresh, attempt, path]);
-  const partial = new Map<string, string>();
-  for (const p of events) {
-    const d = delta.safeParse(p.payload),
-      m = content.safeParse(p.payload);
-    if (p.event === "message.delta" && d.success)
-      partial.set(
-        d.data.message_id,
-        (partial.get(d.data.message_id) ?? "") + d.data.delta,
-      );
-    if (p.event === "message.completed" && m.success)
-      partial.delete(m.data.message_id);
-  }
-
   const requests = approvals.data ?? [];
   const q = snapshot.clarification;
+  if (compact && done && snapshot.status === "completed")
+    return <Results task={snapshot} />;
   return (
     <section className="task">
       <header>
         <h3>
           <Activity />
-          {states[snapshot.status]} <small>{snapshot.id}</small>
+          {states[snapshot.status]}
         </h3>
         {!done && (
           <button
@@ -213,29 +208,22 @@ export function TaskPanel({
         </p>
       )}
       {error && <p role="alert">{error}</p>}
-      {events
-        .filter((p) => names.has(p.event))
-        .map((p) => (
-          <details key={p.seq} open={p.event.endsWith("failed")}>
-            <summary>
-              {names.get(p.event)} · {eventLabel(p)}
-            </summary>
-            <pre>{show(p.payload)}</pre>
-          </details>
-        ))}
-      {(snapshot.error != null || snapshot.result != null) && (
-        <pre>{show(snapshot.error ?? snapshot.result)}</pre>
+      {snapshot.status === "failed" && (
+        <p role="alert">
+          {snapshot.error === "VERIFY_IN_MSH"
+            ? "请在 MSH 核实执行结果。"
+            : "未能完成请求，请检查授权或模型配置。"}
+        </p>
       )}
+      {(snapshot.status === "completed" ||
+        snapshot.status === "waiting_approval") && <Results task={snapshot} />}
       {snapshot.status === "waiting_approval" && (
         <Load error={approvals.error} retry={() => retry((n) => n + 1)}>
           {requests.length ? (
             requests.map((a) => (
               <div key={a.approval_id}>
                 <strong>{a.operation.summary}</strong>
-                <p>
-                  {a.operation.tool_id} · 到期{" "}
-                  {new Date(a.expires_at).toLocaleString()}
-                </p>
+                <p>到期 {new Date(a.expires_at).toLocaleString()}</p>
                 <pre>{show(a.operation.arguments)}</pre>
                 {submitted.includes(a.approval_id) && (
                   <p role="status">已提交决定，等待执行结果。</p>
@@ -305,9 +293,6 @@ export function TaskPanel({
           <button disabled={busy || !answer.trim()}>提交补充</button>
         </form>
       )}
-      {[...partial.entries()].map(([k, v]) => (
-        <p key={k}>{v}</p>
-      ))}
     </section>
   );
 }

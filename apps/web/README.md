@@ -40,3 +40,7 @@ Playwright 自动启动独立 Vite 测试进程。pnpm dev:mock 仅用于本地�
 | turtlelnc/MES-MoralScore | bba4fd631f5e3cb79ccaf4f6df12760af1dcad7c |
 
 直接依赖的解析版本见 pnpm-lock.yaml。React、React DOM、Zod、eventsource-parser、react-markdown、Vite、Vitest、ESLint、typescript-eslint、eslint-plugin-react-hooks、Prettier 和 @types 包使用 MIT。lucide-react 包标注 ISC，部分图标同时适用其 LICENSE 中的 MIT 条款。TypeScript 和 @playwright/test 使用 Apache-2.0。
+
+## 原业务工作台与附件
+
+构建前设置 VITE_MSH_URL 和 VITE_MC_URL 为可信工作台 HTTPS 首页，不能含用户凭据。保留原系统会话及界面。若上游 CSP 或第三方 Cookie 限制内嵌，点击新窗口打开。跨域工作台只统一外框，内部样式由业务系统管理。默认打开对话，#spaces 可直达信息空间。文件按钮和拖放支持最多 5 个 2 MiB 以内的 JPG、PNG、PDF。AI 批改需在 MSH 配置可用模型并在网关绑定教师、班级、作业和学生身份。

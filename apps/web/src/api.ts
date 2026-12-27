@@ -42,8 +42,11 @@ export async function request<T>(
     redirect: "error",
     cache: "no-store",
     signal: signal
-      ? AbortSignal.any([signal, AbortSignal.timeout(20000)])
-      : AbortSignal.timeout(20000),
+      ? AbortSignal.any([
+          signal,
+          AbortSignal.timeout(path.startsWith("/approvals/") ? 135000 : 20000),
+        ])
+      : AbortSignal.timeout(path.startsWith("/approvals/") ? 135000 : 20000),
     headers:
       body === undefined
         ? {}

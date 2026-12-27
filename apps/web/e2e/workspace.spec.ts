@@ -8,7 +8,7 @@ const success = (data: unknown) => ({
 test("space, chart, form, table, revision conflict and fact lifecycle", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/#spaces");
   await expect(page.locator(".point")).toHaveCount(8);
   await page.locator(".point span").last().focus();
   await expect(page.getByText("92%", { exact: true })).toBeVisible();
@@ -76,7 +76,7 @@ test("sessions, approvals, tools, clarification, cancellation and campus systems
     await button(page, "发送").click();
   };
   await send("审批");
-  await expect(page.getByText(/调用工具 · msh.analytics.query/)).toBeVisible();
+  await expect(page.getByText(/调用工具 · msh.analytics.query/)).toHaveCount(0);
   await expect(page.getByText(/rule_version/)).toBeVisible();
   await button(page, "批准操作").click();
   await expect(page.locator(".assistant")).toHaveCount(1);
@@ -98,7 +98,7 @@ test("mobile navigation, reduced motion, keyboard, network recovery, empty space
 }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await page.goto("/#spaces");
   await expect(page.getByText("知识点复习跟踪")).toBeVisible();
   expect(
     await page
@@ -143,7 +143,7 @@ test("loading, invalid payload retry, safe unknown component", async ({
     body.data.items[1].title = "<script>alert(1)</script>";
     await route.fulfill({ json: body });
   });
-  await page.goto("/");
+  await page.goto("/#spaces");
   await expect(page.getByText("加载中…")).toBeVisible();
   release();
   await expect(page.getByRole("alert")).toContainText("不符合约定");
@@ -191,7 +191,7 @@ test("expired event history restores snapshot and resumes with cursor", async ({
   await page.getByText("任务中心").click();
   await expect(page.getByText(/已完成/)).toBeVisible();
   expect(cursor).toBe("8");
-  await expect(page.getByText(/调用工具/)).toHaveCount(1);
+  await expect(page.getByText(/调用工具/)).toHaveCount(0);
 });
 test("view action retries keep a stable id only for unchanged arguments", async ({
   page,
@@ -209,7 +209,7 @@ test("view action retries keep a stable id only for unchanged arguments", async 
       },
     });
   });
-  await page.goto("/");
+  await page.goto("/#spaces");
   const input = page.getByLabel("复习内容");
   await input.fill("第一次");
   await page.getByLabel("日期").last().fill("2027-01-01");
@@ -269,7 +269,7 @@ test("live schema, fact and view events refetch the workspace independently", as
       }),
     ),
   );
-  await page.goto("/");
+  await page.goto("/#spaces");
   for (const value of [101, 102, 103])
     await expect(page.locator(".metric strong").first()).toContainText(
       String(value),
@@ -336,11 +336,38 @@ test("validated chart variants and inert markdown", async ({ page }) => {
       }),
     ),
   );
-  await page.goto("/");
+  await page.goto("/#spaces");
   await expect(page.locator(".plot rect")).toHaveCount(8);
   await expect(page.locator(".text strong")).toHaveText("内容");
   await expect(page.locator(".text img,.text a,.text script")).toHaveCount(0);
   type = "pie";
   await button(page, "刷新").click();
   await expect(page.locator(".pie circle")).toHaveCount(8);
+});
+test("chat uploads an attachment and submits only its server id", async ({
+  page,
+}) => {
+  let attached: string[] = [];
+  await page.route("**/api/v1/files", (route) =>
+    route.fulfill(success({ id: "uploaded" })),
+  );
+  await page.route("**/sessions/*/messages", async (route) => {
+    if (route.request().method() === "POST")
+      attached = route.request().postDataJSON().attachments;
+    await route.continue();
+  });
+  await page.goto("/");
+  await page.locator("input[type=file]").setInputFiles({
+    name: "homework.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("fixture"),
+  });
+  await expect(page.getByText("homework.png")).toBeVisible();
+  await page.getByLabel("消息", { exact: true }).fill("批改");
+  await button(page, "发送").click();
+  await expect.poll(() => attached).toEqual(["uploaded"]);
+  await button(page, "MSH 作业").click();
+  await expect(page.getByText("MES-Homework", { exact: true })).toBeVisible();
+  await button(page, "MC 德育").click();
+  await expect(page.getByText("MES-MoralScore", { exact: true })).toBeVisible();
 });

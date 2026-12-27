@@ -34,6 +34,7 @@ export const integration = named.extend({ status: z.string() });
 export const states = {
   queued: "排队中",
   running: "执行中",
+  awaiting_approval: "等待审批",
   waiting_approval: "等待审批",
   waiting_input: "等待补充",
   cancelling: "停止中",
@@ -65,6 +66,11 @@ export const task = z.object({
   session_id: id.optional(),
   status,
   last_seq: rev.optional(),
+  artifacts: z
+    .array(
+      z.object({ id, title: z.string(), type: z.string(), data: z.unknown() }),
+    )
+    .optional(),
   clarification: clarification.optional(),
   result: z.unknown().optional(),
   error: z.unknown().optional(),
