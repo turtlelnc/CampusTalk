@@ -84,6 +84,51 @@ const fixture = createServer(async (req, res) => {
 			],
 			forbidden: [["get_common_mistakes", { ...args, classId: "B" }]],
 		};
+		const mixed = "小松错3题，可能粗心，明天复习";
+		if (command === mixed || command === "只有13题") {
+			const bad = command !== mixed;
+			const values = bad
+				? { count: 3 }
+				: { count: 3, estimate: "可能粗心", next: "明天复习" };
+			const fields = Object.keys(values).map((id) => ({
+				id,
+				key: id,
+				label: id,
+				type: id === "count" ? "integer" : "string",
+				required: true,
+				kind:
+					id === "count" ? "fact" : id === "estimate" ? "inference" : "plan",
+			}));
+			plan[command] = Array.from({ length: bad ? 6 : 1 }, () => [
+				"create_space",
+				{
+					title: "教师核对",
+					viewType: "table",
+					schema: { name: "跟踪", fields },
+					rows: [values],
+				},
+			]);
+		}
+		if (command === "甲生3乙生5") {
+			const field = (id: string, label: string) => ({
+				id,
+				key: id,
+				label,
+				kind: "fact",
+				required: true,
+				type: "integer",
+			});
+			const args = (label: string) => ({
+				title: "共享列",
+				viewType: "table",
+				schema: { name: "成绩", fields: [field("score", label)] },
+				rows: [{ score: 3 }, { score: 5 }],
+			});
+			plan[command] = [
+				["create_space", args("错词数（课代表报，待复核）")],
+				["create_space", args("错词数")],
+			];
+		}
 		const call = plan[command]?.[step];
 		res.setHeader("Content-Type", "text/event-stream");
 		const delta = call
@@ -96,7 +141,10 @@ const fixture = createServer(async (req, res) => {
 						},
 					],
 				}
-			: { content: "完成", reasoning_content: "PRIVATE" };
+			: {
+					content: command === "伪工具" ? "<｜｜DSML｜｜ calls>" : "完成",
+					reasoning_content: "PRIVATE",
+				};
 		res.end(
 			`data: ${JSON.stringify({ choices: [{ delta, finish_reason: call ? "tool_calls" : "stop" }], usage: { prompt_tokens: 4, completion_tokens: 2 } })}\n\ndata: [DONE]\n\n`,
 		);
@@ -400,6 +448,48 @@ test("lost receipt never retries", async () => {
 	} finally {
 		unknown = false;
 	}
+});
+test("review status in a column title must be corrected before committing", async () => {
+	const t = await settled(await start("甲生3乙生5"));
+	expect(t.status).toBe("completed");
+	expect(t.usage).toHaveLength(3);
+	expect(t.artifacts).toHaveLength(1);
+	const v = (await get(`spaces/${t.artifacts[0].id}/views`)).body.data.items[0];
+	expect(v.columns).toEqual([{ field_id: "score", label: "错词数" }]);
+});
+test("tool markup and exhausted retries are not success", async () => {
+	const invalid = await settled(await start("伪工具"));
+	expect(invalid.status).toBe("failed");
+	expect(invalid.error).toBe("INVALID_TOOL_RESPONSE");
+	const t = await settled(await start("只有13题"));
+	expect(t.status).toBe("failed");
+	expect(t.error).toBe("SPACE_NOT_CREATED");
+	expect(t.usage).toHaveLength(3);
+	expect(t.artifacts).toHaveLength(0);
+});
+test("generated columns remain distinct and pending through decisions", async () => {
+	const t = await settled(await start("小松错3题，可能粗心，明天复习"));
+	expect(t.status).toBe("completed");
+	const sid = t.artifacts[0].id;
+	const pending = (await get(`spaces/${sid}/pending`)).body.data.items;
+	expect(pending.map((f: { kind: string }) => f.kind)).toEqual([
+		"fact",
+		"inference",
+		"plan",
+	]);
+	const events = await get(`tasks/${t.id}/events`);
+	expect(events.text).toContain("tool.completed");
+	for (const [index, decision] of ["correct", "reject", "confirm"].entries()) {
+		await post(`facts/${pending[index].id}/resolve`, {
+			decision,
+			expected_revision: 1,
+			...(index === 0 ? { value: 4, reason: "复核" } : {}),
+		}).expect(200);
+	}
+	const record = (await get(`spaces/${sid}/records`)).body.data.items[0];
+	expect(record.values).toEqual({ count: 4, next: "明天复习" });
+	expect(record.facts[0].evidence[1].reason).toBe("复核");
+	expect((await get(`spaces/${sid}/pending`)).body.data.items).toHaveLength(0);
 });
 test("agent space persists, evidence and inference survive correction", async () => {
 	const t = await settled(await start("复习数学"));

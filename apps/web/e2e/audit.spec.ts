@@ -33,13 +33,11 @@ test("configure a model in place with an unsent homework draft", async ({
   await page.goto("/");
   const message = page.getByLabel("消息", { exact: true });
   await message.fill("测试草稿");
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "test.png",
-      mimeType: "image/png",
-      buffer: Buffer.from("test"),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "test.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("test"),
+  });
   await expect(page.locator(".fileChip")).toBeVisible();
   await page.getByText("添加提供商", { exact: true }).click();
   await page.getByLabel("模型 ID").fill("test");
@@ -112,4 +110,67 @@ test("don't copy a consumed invitation even before polling", async ({
   await page.getByLabel("复制邀请码").click();
   await expect(page.getByText("邀请码已使用")).toBeVisible();
   await expect(page.locator(".invite")).toHaveCount(0);
+});
+test("generated required values remain reviewable while unconfirmed", async ({
+  page,
+}) => {
+  await page.route("**/views/table/data", (r) =>
+    r.fulfill(
+      pageOf([
+        {
+          id: "row1",
+          values: { table0: "练习", table2: 80, table3: "2027-01-02" },
+          facts: [
+            {
+              id: "pending1",
+              subject_id: "row1",
+              field_id: "table1",
+              value: 5,
+              kind: "fact",
+              status: "pending",
+              schema_version: 1,
+              revision: 1,
+              dependencies: [],
+              evidence: [{ source_type: "user_message", source_id: "m1" }],
+            },
+          ],
+        },
+      ]),
+    ),
+  );
+  await page.goto("/#spaces");
+  const cell = page.locator("tbody tr").first().locator("td").nth(1);
+  await expect(cell).toContainText("5");
+  await expect(cell).toContainText("事实 · 待确认");
+});
+test("chat reload keeps the session and renders only inert markdown", async ({
+  page,
+}) => {
+  await page.route("**/sessions", (r) =>
+    r.fulfill(pageOf([{ id: "qa", title: "记录核对" }])),
+  );
+  await page.route("**/sessions/qa/messages", (r) =>
+    r.fulfill(
+      pageOf([
+        {
+          id: "a",
+          role: "assistant",
+          content: `|内容|
+|---|
+|**张同学**|
+
+<img src=x onerror=alert(1)>`,
+        },
+        { id: "b", role: "assistant", content: "<｜｜DSML｜｜ calls>" },
+      ]),
+    ),
+  );
+  await page.goto("/");
+  await page.getByText("记录核对", { exact: true }).click();
+  await page.reload();
+  await expect(page.locator(".assistant tbody strong")).toHaveText("张同学");
+  await expect(page.locator(".assistant img")).toHaveCount(0);
+  await expect(page.locator(".assistant").last()).toContainText(
+    "工具指令未执行",
+  );
 });

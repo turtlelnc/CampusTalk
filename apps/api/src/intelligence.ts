@@ -224,6 +224,7 @@ export function applyAction(
 	id: string,
 	a: z.infer<typeof c.action>,
 	messageId?: string,
+	fieldKinds?: ReadonlyMap<string, Fact["kind"]>,
 ) {
 	const v = find(s.views, id),
 		schema = find(s.schemas, v.schema_id);
@@ -259,7 +260,7 @@ export function applyAction(
 			s.versions.push(structuredClone(old));
 			invalidate(s, old.id);
 		}
-		const kind = old?.kind ?? a.kind ?? "fact";
+		const kind = old?.kind ?? fieldKinds?.get(field_id) ?? a.kind ?? "fact";
 		const next: Fact = {
 			id: old?.id ?? uid(),
 			field_id,

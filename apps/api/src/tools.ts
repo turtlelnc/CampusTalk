@@ -28,7 +28,12 @@ const selection = assignment.extend({
 });
 const pi = c.o({
 	title: c.label,
-	schema: c.schema,
+	schema: c.schema.extend({
+		fields: z
+			.array(c.field.extend({ kind: c.fact.shape.kind.optional() }))
+			.min(1)
+			.max(64),
+	}),
 	viewType: c.view.shape.type,
 	rows: z.array(z.record(c.id, c.value)).max(16),
 });
@@ -115,7 +120,7 @@ export const registry = [
 	),
 	tool(
 		"create_space",
-		"创建个人信息空间，rows 使用字段 ID，仅录入用户原文中明确提供的值，待用户核实",
+		"创建个人信息空间和跟踪表。不同学生的同一指标只用一个共享字段，字段名不能包含来源、姓名、已核卷、待复核等注释。每列设置 kind，客观记录用 fact，推测用 inference，安排用 plan。不同类别分列，缺值字段 required=false，缺值直接省略。rows 用字段 id 作键。字符串只能逐字摘录当前用户输入的连续原文，数字用原文数字。不要生成状态、类别、来源列，系统自动绑定消息来源并全部待审核。",
 		pi,
 		["tasks:create"],
 		"draft",
@@ -186,18 +191,73 @@ export async function execute(
 		const data = pi.parse(input),
 			id = uid(),
 			s = blank(data.title);
-		const schema = register(s, id, data.schema);
+		const identity = data.schema.fields.find((field) =>
+			/^(学生|学生姓名|姓名|学生代号|学号)$/.test(field.label),
+		);
+		const names = identity
+			? data.rows
+					.map((row) => row[identity.id])
+					.filter(
+						(value): value is string =>
+							typeof value === "string" && value.length >= 2,
+					)
+			: [];
+		const labels = new Set<string>();
+		const invalidLabels: z.core.$ZodIssue[] = [];
+		for (const [index, field] of data.schema.fields.entries()) {
+			const label = field.label.normalize("NFKC");
+			const tagged =
+				/\([^()]*(?:[待未已](?:核实|核对|核卷|确认|审核|复核|批改|核查))[^()]*\)/.test(
+					label,
+				);
+			if (
+				tagged ||
+				labels.has(label) ||
+				names.some((name) => label.includes(name))
+			)
+				invalidLabels.push({
+					code: "custom",
+					path: ["schema", "fields", index, "label"],
+					message: "同一指标共用一列，姓名、来源和审核状态不能放在列名中",
+				});
+			labels.add(label);
+		}
+		if (invalidLabels.length) throw new z.ZodError(invalidLabels);
+		const kinds = new Map(
+			data.schema.fields.map((f) => [f.id, f.kind ?? "inference"]),
+		);
+		const schema = register(s, id, {
+			...data.schema,
+			fields: data.schema.fields.map(({ kind: _, ...field }) => field),
+		});
 		const view = defineView(s, id, {
 			title: data.title,
 			type: data.viewType,
 			schema_id: schema.id,
 			columns: schema.fields.map((f) => ({ field_id: f.id, label: f.label })),
 		});
-		for (const values of data.rows) {
-			check(
-				Object.values(values).every((x) => content.includes(String(x))),
-				422,
-			);
+		for (const [index, values] of data.rows.entries()) {
+			const issues: z.core.$ZodIssue[] = [];
+			for (const [key, value] of Object.entries(values)) {
+				const exact =
+					typeof value === "number"
+						? content.match(/-?\d+(?:\.\d+)?/g)?.includes(String(value))
+						: String(value).trim() && content.includes(String(value));
+				if (!kinds.has(key) || !exact)
+					issues.push({
+						code: "custom",
+						path: ["rows", index, key],
+						message: "仅使用已定义列和当前消息中逐字出现的值",
+					});
+			}
+			for (const field of schema.fields)
+				if (field.required && !Object.hasOwn(values, field.id))
+					issues.push({
+						code: "custom",
+						path: ["rows", index, field.id],
+						message: "缺少必填值",
+					});
+			if (issues.length) throw new z.ZodError(issues);
 			applyAction(
 				s,
 				view.id,
@@ -206,11 +266,26 @@ export async function execute(
 					client_action_id: uid(),
 					expected_revision: 1,
 					arguments: values,
-					kind: "inference",
 				},
 				messageId,
+				kinds,
 			);
 		}
+		// A space receipt uses the persisted space ID, so navigation survives SSE replay.
+		artifacts.push(
+			c.artifact.parse({
+				type: "text",
+				id,
+				title: data.title,
+				version: 1,
+				sources: [],
+				data: {
+					text: s.records.length
+						? `已创建 ${s.records.length} 条记录，请在空间内逐项审核。`
+						: "已创建空表，尚未录入记录。",
+				},
+			}),
+		);
 		commit = async (tx, row) => {
 			s.task_id = row.id;
 			const space = await create(tx, user.id, "space", s, "", id);
@@ -233,7 +308,17 @@ export async function execute(
 			await send(tx, row, "view.updated", { view_id: view.id, revision: 1 });
 			await send(tx, row, "facts.updated", { space_id: id, revision: 1 });
 		};
-		return { commit, artifacts, result: { space_id: id, view_id: view.id } };
+		return {
+			commit,
+			artifacts,
+			result: {
+				space_id: id,
+				view_id: view.id,
+				rows: s.records.length,
+				pending: s.records.reduce((n, r) => n + r.facts.length, 0),
+				status: "待教师逐项确认，尚未确认任何记录",
+			},
+		};
 	}
 	if (name === "create_view" || name === "update_view") {
 		const { space_id, view_id, expected_revision, ...v } = c.view

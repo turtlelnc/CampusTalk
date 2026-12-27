@@ -12,24 +12,25 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "eventsource-parser": "^3.0.6",
+    "lucide-react": "^0.562.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "lucide-react": "^0.562.0",
-    "zod": "^4.2.0",
-    "eventsource-parser": "^3.0.6",
-    "react-markdown": "^10.1.0"
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "zod": "^4.2.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.57.0",
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "vite": "^7.3.0",
-    "vitest": "^4.0.0",
-    "typescript": "~5.9.3",
     "eslint": "^9",
-    "typescript-eslint": "^8.50.0",
     "eslint-plugin-react-hooks": "^5.2.0",
-    "prettier": "^3"
+    "prettier": "^3",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.50.0",
+    "vite": "^7.3.0",
+    "vitest": "^4.0.0"
   }
 }

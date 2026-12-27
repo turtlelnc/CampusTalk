@@ -1,3 +1,5 @@
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { clientId } from "./api";
 import { useState, useRef, useEffect } from "react";
 import { ArrowUp, Plus, X, FileText } from "lucide-react";
@@ -170,7 +172,48 @@ export function Chat({
             {data.messages.map((m) => (
               <div key={m.id} className={m.role}>
                 <strong>{m.role === "user" ? "我" : "CampusTalk"}</strong>
-                <p>{m.content}</p>
+                {m.role === "user" ? (
+                  <p>{m.content}</p>
+                ) : /<[｜|]{2}DSML[｜|]{2}/i.test(m.content) ? (
+                  <p>模型返回的工具指令未执行，请核对任务结果。</p>
+                ) : (
+                  <Markdown
+                    skipHtml
+                    remarkPlugins={[remarkGfm]}
+                    allowedElements={[
+                      "p",
+                      "strong",
+                      "em",
+                      "del",
+                      "ul",
+                      "ol",
+                      "li",
+                      "blockquote",
+                      "code",
+                      "pre",
+                      "h2",
+                      "h3",
+                      "h4",
+                      "table",
+                      "thead",
+                      "tr",
+                      "th",
+                      "tbody",
+                      "td",
+                      "br",
+                    ]}
+                    unwrapDisallowed
+                    components={{
+                      table: ({ children }) => (
+                        <div className="scroll">
+                          <table>{children}</table>
+                        </div>
+                      ),
+                    }}
+                  >
+                    {m.content}
+                  </Markdown>
+                )}
               </div>
             ))}
           </div>

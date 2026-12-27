@@ -34,6 +34,17 @@ type Route = {
   id?: string;
   sourceId?: string;
 };
+function initialRoute(): Route {
+  if (sessionStorage.getItem("openCampus")) return { page: "校园集成" };
+  if (location.hash === "#tasks") return { page: "任务中心" };
+  if (location.hash === "#spaces") return { page: "空间" };
+  const target = /^#(spaces|sessions)\/([a-zA-Z0-9_-]{1,100})$/.exec(
+    location.hash,
+  );
+  return target
+    ? { page: target[1] === "spaces" ? "空间" : "AI 会话", id: target[2] }
+    : { page: "AI 会话" };
+}
 function App() {
   const [online, connect] = useState(navigator.onLine),
     [epoch, bump] = useState(0);
@@ -76,20 +87,14 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
     sessionStorage.removeItem("openCampus");
   }, []);
   const [drafts] = useState(() => new Map<string, Draft>());
-  const [lastChat, remember] = useState<Route>({ page: "AI 会话" });
+  const [lastChat, remember] = useState<Route>(() =>
+    initialRoute().page === "AI 会话" ? initialRoute() : { page: "AI 会话" },
+  );
   const [conflict, notify] = useState(false);
   const menuRef = useRef<HTMLElement>(null);
   const [version, update] = useState(0);
   const refresh = useCallback(() => update((n) => n + 1), []);
-  const [route, select] = useState<Route>(() => ({
-      page: sessionStorage.getItem("openCampus")
-        ? "校园集成"
-        : location.hash === "#tasks"
-          ? "任务中心"
-          : location.hash === "#spaces"
-            ? "空间"
-            : "AI 会话",
-    })),
+  const [route, select] = useState<Route>(initialRoute),
     [menu, toggle] = useState(false),
     [dialog, prompt] = useState(""),
     [newTask, follow] = useState<Task>();
@@ -131,7 +136,14 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
       "",
       location.pathname +
         location.search +
-        (r.page === "任务中心" ? "#tasks" : ""),
+        (r.page === "任务中心"
+          ? "#tasks"
+          : r.id && (r.page === "空间" || r.page === "AI 会话")
+            ? "#" +
+              (r.page === "空间" ? "spaces" : "sessions") +
+              "/" +
+              key(r.id)
+            : ""),
     );
     select(r);
     toggle(false);
@@ -344,7 +356,19 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
           </header>
           {problem && !dialog && <p role="alert">{problem}</p>}
           {space ? (
-            <Space key={space.id} id={space.id} ask={ask} {...live} />
+            <Space
+              sessionId={
+                queue.find((t) =>
+                  t.artifacts?.some(
+                    (a) => a.type === "text" && a.id === space.id,
+                  ),
+                )?.session_id
+              }
+              key={space.id}
+              id={space.id}
+              ask={ask}
+              {...live}
+            />
           ) : route.page === "空间" ? (
             <button className="primary" onClick={() => prompt("创建空间")}>
               创建第一个空间
@@ -401,6 +425,22 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
               }
             >
               <TaskPanel compact={chat} initial={t} refresh={refresh} />
+              {data.spaces
+                .filter((s) =>
+                  t.artifacts?.some(
+                    (item) => item.type === "text" && item.id === s.id,
+                  ),
+                )
+                .map((s) => (
+                  <button
+                    className="outlined"
+                    key={s.id}
+                    onClick={() => go({ page: "空间", id: s.id })}
+                  >
+                    <Folder />
+                    打开空间 · {spaceLabel(s)}
+                  </button>
+                ))}
             </div>
           ))}
         </div>
