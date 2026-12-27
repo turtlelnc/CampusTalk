@@ -366,8 +366,8 @@ test("chat uploads an attachment and submits only its server id", async ({
   await page.getByLabel("消息", { exact: true }).fill("批改");
   await button(page, "发送").click();
   await expect.poll(() => attached).toEqual(["uploaded"]);
-  await expect(button(page, "MSH 作业")).toHaveCount(0);
-  await expect(button(page, "MC 德育")).toHaveCount(0);
+  await expect(button(page, "MSH 作业")).toHaveCount(1);
+  await expect(button(page, "MC 德育")).toHaveCount(1);
 });
 
 test("voice transcription leaves an editable unsent draft", async ({
@@ -391,4 +391,41 @@ test("voice transcription leaves an editable unsent draft", async ({
   await expect(page.getByLabel("消息", { exact: true })).toHaveValue(
     "分析作业",
   );
+});
+
+test("embedded MSH and MC workbenches remain reachable from the sidebar", async ({
+  page,
+}) => {
+  await page.route("**/api/v1/workbenches/MSH", (route) =>
+    route.fulfill(success({ url: "http://127.0.0.1:5999" })),
+  );
+  await page.route("**/api/v1/workbenches/MC", (route) =>
+    route.fulfill(success({ url: "http://127.0.0.1:5999" })),
+  );
+  await page.route("http://127.0.0.1:5999/**", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<!doctype html><main>embedded workbench</main>",
+    }),
+  );
+  await page.goto("/");
+  await button(page, "MSH 作业").click();
+  await expect(page).toHaveURL(/#msh$/);
+  await expect(page.getByTitle("MES-Homework")).toBeVisible();
+  await expect(
+    page
+      .frameLocator('iframe[title="MES-Homework"]')
+      .getByText("embedded workbench"),
+  ).toBeVisible();
+  await button(page, "MC 德育").click();
+  await expect(page).toHaveURL(/#mc$/);
+  await expect(page.getByTitle("MES-MoralScore")).toBeVisible();
+  await expect(
+    page
+      .frameLocator('iframe[title="MES-MoralScore"]')
+      .getByText("embedded workbench"),
+  ).toBeVisible();
+  await page.reload();
+  await expect(page).toHaveURL(/#mc$/);
+  await expect(page.getByTitle("MES-MoralScore")).toBeVisible();
 });
