@@ -1,45 +1,53 @@
-import { ExternalLink } from "lucide-react";
+import { useState } from "react";
+import { z } from "zod";
+import { request } from "./api";
+import { Load, useData } from "./hooks";
 export function Workbench({ msh }: { msh: boolean }) {
-  const raw = msh ? import.meta.env.VITE_MSH_URL : import.meta.env.VITE_MC_URL;
-  const name = msh ? "MES-Homework" : "MES-MoralScore";
-  let url = "";
-  try {
-    const u = new URL(raw);
-    if (
-      !u.username &&
-      !u.password &&
-      (u.protocol === "https:" ||
-        (import.meta.env.DEV &&
-          ["localhost", "127.0.0.1"].includes(u.hostname) &&
-          u.protocol === "http:"))
-    )
-      url = u.href;
-  } catch {
-    url = "";
-  }
+  const system = msh ? "MSH" : "MC",
+    name = msh ? "MES-Homework" : "MES-MoralScore";
+  const [version, retry] = useState(0);
+  const { data, error } = useData(system, version, (signal) =>
+    request(
+      "/workbenches/" + system,
+      z.object({
+        url: z.url().refine((raw) => {
+          const u = new URL(raw);
+          return (
+            u.origin === raw &&
+            u.hostname === location.hostname &&
+            u.protocol === location.protocol &&
+            u.origin !== location.origin
+          );
+        }),
+      }),
+      {},
+      "POST",
+      signal,
+    ),
+  );
   return (
     <section className="panel workbench">
       <header>
         <strong>{name}</strong>
-        {url && (
-          <a href={url} target="_blank" rel="noreferrer">
-            在新窗口打开 <ExternalLink size={15} />
+        {data && (
+          <a href={data.url} target="_blank" rel="noreferrer">
+            在新窗口打开 ↗
           </a>
         )}
       </header>
-      {url && !msh ? (
-        <p>德育工作台需要在独立窗口中使用，请点击右上角的「在新窗口打开」。</p>
-      ) : url ? (
-        <iframe
-          key={url}
-          title={name}
-          src={url}
-          referrerPolicy="no-referrer"
-          allow="camera 'none'; microphone 'none'"
-        />
-      ) : (
-        <p>尚未配置工作台地址，请联系学校管理员。</p>
-      )}
+      <Load error={error} retry={() => retry(version + 1)}>
+        {data ? (
+          <iframe
+            key={system}
+            title={name}
+            src={data.url}
+            referrerPolicy="no-referrer"
+            allow="camera 'none'; microphone 'none'"
+          />
+        ) : (
+          <p>正在验证校园账号…</p>
+        )}
+      </Load>
     </section>
   );
 }

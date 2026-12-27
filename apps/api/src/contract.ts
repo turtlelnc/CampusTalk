@@ -115,6 +115,22 @@ const outputs: Record<string, z.ZodType> = {
 		canBind: z.boolean(),
 	}),
 	"school/teachers": z.object({ username: c.id }),
+	"workbenches/{id}": z.object({ url: z.url() }),
+	"school/imports": z.object({
+		id: c.id,
+		ai: z.boolean(),
+		expiresAt: z.iso.datetime(),
+		items: z.array(z.object({ username: c.id, name: c.label })),
+	}),
+	"school/imports/{id}/confirm": z.object({
+		items: z.array(
+			z.object({
+				username: c.id,
+				password: z.string(),
+				pending: z.array(z.enum(["MSH", "MC"])),
+			}),
+		),
+	}),
 	"school/invite": z.object({ code: z.string(), expiresAt: z.iso.datetime() }),
 	"school/bind": z.object({ name: z.string() }),
 	"auth/me": profile,
@@ -206,6 +222,7 @@ for (const [method, names] of Object.entries({
 					"tasks/{id}/drafts/{draftId}",
 				].includes(p),
 		),
+		"school/imports",
 		"auth/logout",
 		"tasks/{id}/cancel",
 		"files",
@@ -308,7 +325,7 @@ for (const [method, names] of Object.entries({
 			],
 			requestBody: body
 				? { required: true, content: media(json(body)) }
-				: p === "files"
+				: p === "files" || p === "school/imports"
 					? {
 							required: true,
 							content: {
@@ -316,7 +333,10 @@ for (const [method, names] of Object.entries({
 									schema: {
 										type: "object",
 										required: ["file"],
-										properties: { file: { type: "string", format: "binary" } },
+										properties: {
+											file: { type: "string", format: "binary" },
+											...(p === "school/imports" ? { model: json(c.id) } : {}),
+										},
 									},
 								},
 							},

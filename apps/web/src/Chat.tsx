@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { Dictate, ReadAloud } from "./Voice";
 import { ArrowUp, Plus, X, FileText } from "lucide-react";
 import { z } from "zod";
 import { GatewayError, request, key, list } from "./api";
@@ -144,6 +145,7 @@ export function Chat({
               <div key={m.id} className={m.role}>
                 <strong>{m.role === "user" ? "我" : "CampusTalk"}</strong>
                 <p>{m.content}</p>
+                {m.role === "assistant" && <ReadAloud text={m.content} />}
               </div>
             ))}
           </div>
@@ -213,6 +215,11 @@ export function Chat({
               >
                 <Plus />
               </button>
+              <Dictate
+                key={sid}
+                append={(value) => type((old) => old + value)}
+                disabled={write.busy}
+              />
               {!current && (
                 <button type="button" className="setup" onClick={setup}>
                   添加提供商

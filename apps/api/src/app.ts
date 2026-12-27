@@ -41,6 +41,8 @@ import { allowed } from "./tools.js";
 import { submit, cancel } from "./runtime.js";
 import { send, state, stream, terminal } from "./events.js";
 import { decide, revise } from "./approval.js";
+import { preview, confirm } from "./teachers.js";
+import { launch, enroll } from "./workbench.js";
 const errors: Record<number, string> = {
 	400: "请求格式错误",
 	401: "请重新登录",
@@ -63,9 +65,15 @@ function fail(res: Response, status: number, code: string) {
 		error: {
 			code,
 			message:
-				code === "INVALID_INVITE"
-					? "邀请码无效、已使用或已过期"
-					: errors[status],
+				code === "INVALID_WORKBOOK"
+					? "请上传含账号列的 .xlsx 表格，最多 50 名教师，不含公式"
+					: code === "DUPLICATE_TEACHER"
+						? "表中账号重复或已被注册，请核对"
+						: code === "SCHOOL_NOT_LINKED"
+							? "请先绑定已接入工作台的学校"
+							: code === "INVALID_INVITE"
+								? "邀请码无效、已使用或已过期"
+								: errors[status],
 			retryable: status === 429,
 		},
 	});
@@ -206,7 +214,12 @@ export function app() {
 		return authenticate(b.username, b.password);
 	}
 	router.post(
-		["/school/bind", "/school/teachers"],
+		[
+			"/school/bind",
+			"/school/teachers",
+			"/school/imports",
+			"/school/imports/:id/confirm",
+		],
 		rateLimit({
 			limit: 20,
 			windowMs: 60000,
@@ -248,14 +261,45 @@ export function app() {
 	}
 	route("get", "/auth/me", profile);
 	route("get", "/school", membership);
+	router.post(
+		"/school/imports",
+		multer({
+			limits: { fileSize: 1048576, files: 1, fields: 1, fieldSize: 100 },
+		}).single("file"),
+		async (req, res) => {
+			check(req.file, 422, "INVALID_WORKBOOK");
+			check(
+				req.file.originalname.toLowerCase().endsWith(".xlsx"),
+				422,
+				"INVALID_WORKBOOK",
+			);
+			const { model } = z
+				.strictObject({ model: c.id.optional() })
+				.parse(req.body);
+			ok(res, await preview(res.locals.user, req.file.buffer, model));
+		},
+	);
+	route("post", "/school/imports/:id/confirm", confirmImport);
+	function confirmImport(user: User, id: string, req: Request) {
+		return confirm(user, id, req.body);
+	}
 	route("post", "/school/teachers", async (u, _id, req) => {
 		check((await membership(u)).admin, 403);
 		const fields = c.account.parse(req.body);
-		const teacher = await createAccount({ ...fields, kind: "teacher" }, u.id);
+		const teacher = await createAccount({ ...fields, kind: "teacher" }, u);
+		await enroll(teacher);
 		return { username: teacher.username };
 	});
 	route("post", "/school/invite", invite);
-	route("post", "/school/bind", (u, _id, req) => bind(u, req.body));
+	route("post", "/school/bind", async (u, _id, req) => {
+		const result = await bind(u, req.body);
+		await enroll(await db.user.findUniqueOrThrow({ where: { id: u.id } }));
+		return result;
+	});
+	route("post", "/workbenches/:id", (u, id, req) => {
+		z.strictObject({}).parse(req.body);
+		return launch(u, id);
+	});
 	route("post", "/auth/logout", async (_u, _id, _req, res) => {
 		await db.session.deleteMany({ where: { hash: res.locals.hash } });
 		res.clearCookie("ct", cookie);

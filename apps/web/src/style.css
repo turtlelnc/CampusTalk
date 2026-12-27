@@ -1003,3 +1003,28 @@ body {
     max-width: 31%;
   }
 }
+
+.teacherImport {
+  margin-block: 16px;
+}
+.teacherImport summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.teacherImport form {
+  display: grid;
+  gap: 12px;
+}
+.teacherImport > div {
+  max-height: 240px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.composer [aria-pressed="true"] {
+  color: #bc3232;
+  background: #ffe6e6;
+}
+.composer footer small {
+  font-size: 12px;
+  color: #9e3127;
+}
