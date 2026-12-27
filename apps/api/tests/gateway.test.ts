@@ -1,3 +1,4 @@
+import { zipSync, strToU8 } from "fflate";
 let recovered = false,
 	uploads = 0,
 	recognitions = 0;
@@ -142,7 +143,12 @@ const fixture = createServer(async (req, res) => {
 					],
 				}
 			: {
-					content: command === "伪工具" ? "<｜｜DSML｜｜ calls>" : "完成",
+					content:
+						command === "伪工具"
+							? "<｜｜DSML｜｜ calls>"
+							: command === JSON.stringify(["账号", "姓名"])
+								? JSON.stringify({ account: 0, name: 1 })
+								: "完成",
 					reasoning_content: "PRIVATE",
 				};
 		res.end(
@@ -656,7 +662,7 @@ test("registry rejects arbitrary tools and partial SSE", async () => {
 		});
 });
 
-test("school creates an unbound teacher and invitations are single-use", async () => {
+test("school creates a bound teacher and invitations are single-use", async () => {
 	const admin = (
 		await post(
 			"auth/register",
@@ -666,7 +672,19 @@ test("school creates an unbound teacher and invitations are single-use", async (
 	).headers["set-cookie"][0].split(";")[0];
 	const username = uid();
 	await post("school/teachers", { username, password: pw }, admin).expect(200);
-	const first = await login(username);
+	const bound = await login(username);
+	expect((await get("school", bound)).body.data).toMatchObject({
+		canBind: false,
+		name: "测试学校",
+	});
+	await post("workbenches/MC", {}, bound).expect(403);
+	const first = (
+		await post(
+			"auth/register",
+			{ username: uid(), password: pw, kind: "teacher" },
+			"",
+		).expect(200)
+	).headers["set-cookie"][0].split(";")[0];
 	const second = (
 		await post(
 			"auth/register",
@@ -795,4 +813,54 @@ test("closing an SSE client does not cancel execution", async () => {
 		server.closeAllConnections();
 		server.close();
 	}
+});
+
+test("Excel import requires school admin confirmation, binds and rejects replay", async () => {
+	const admin = (
+		await post(
+			"auth/register",
+			{
+				username: uid(),
+				password: pw,
+				kind: "school",
+				schoolName: "Excel School",
+			},
+			"",
+		).expect(200)
+	).headers["set-cookie"][0].split(";")[0];
+	const username = uid();
+	const file = Buffer.from(
+		zipSync({
+			"[Content_Types].xml": strToU8("<Types/>"),
+			"xl/workbook.xml": strToU8(
+				'<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Teachers" sheetId="1" r:id="rId1"/></sheets></workbook>',
+			),
+			"xl/_rels/workbook.xml.rels": strToU8(
+				'<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+			),
+			"xl/worksheets/sheet1.xml": strToU8(
+				'<worksheet><dimension ref="A1:B2"/><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>账号</t></is></c><c r="B1" t="inlineStr"><is><t>姓名</t></is></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>' +
+					username +
+					'</t></is></c><c r="B2" t="inlineStr"><is><t>测试教师</t></is></c></row></sheetData></worksheet>',
+			),
+		}),
+	);
+	const upload = (session: string) =>
+		request(api)
+			.post("/api/v1/school/imports")
+			.set(headers)
+			.set("Cookie", session)
+			.field("model", "compatible")
+			.attach("file", file, "teachers.xlsx");
+	await upload(cookie).expect(403);
+	const res = await upload(admin);
+	expect(res.body.data?.items).toEqual([{ username, name: "测试教师" }]);
+	expect(res.body.data.ai).toBe(true);
+	const path = "school/imports/" + res.body.data.id + "/confirm";
+	expect(await db.user.count({ where: { username } })).toBe(0);
+	await post(path, { confirm: false }, admin).expect(422);
+	const done = await post(path, { confirm: true }, admin).expect(200);
+	expect(done.body.data.items[0].password.length).toBeGreaterThanOrEqual(12);
+	await post(path, { confirm: true }, admin).expect(409);
+	await upload(admin).expect(422);
 });

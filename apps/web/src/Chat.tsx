@@ -1,10 +1,10 @@
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { clientId } from "./api";
 import { useState, useRef, useEffect } from "react";
+import { Dictate, ReadAloud } from "./Voice";
 import { ArrowUp, Plus, X, FileText } from "lucide-react";
 import { z } from "zod";
-import { GatewayError, request, key, list } from "./api";
+import { clientId, GatewayError, request, key, list } from "./api";
 import { session, message, model, id, status } from "./protocol";
 import { Load, useData, useWrite } from "./hooks";
 import type { Live } from "./Space";
@@ -214,6 +214,15 @@ export function Chat({
                     {m.content}
                   </Markdown>
                 )}
+                {m.role === "assistant" && (
+                  <ReadAloud
+                    text={
+                      /<[｜|]{2}DSML[｜|]{2}/i.test(m.content)
+                        ? "模型返回的工具指令未执行，请核对任务结果。"
+                        : m.content
+                    }
+                  />
+                )}
               </div>
             ))}
           </div>
@@ -306,6 +315,11 @@ export function Chat({
               >
                 <Plus />
               </button>
+              <Dictate
+                key={sid}
+                append={(value) => type((old) => old + value)}
+                disabled={write.busy}
+              />
               {!current && (
                 <button
                   type="button"

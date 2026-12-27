@@ -3,10 +3,11 @@ import type { User } from "@prisma/client";
 import { audit, check, db, digest, password, uid } from "./core.js";
 import { register, binding } from "./shared.js";
 
-export async function createAccount(body: unknown, actor?: string) {
+export async function createAccount(body: unknown, actor?: User) {
 	const input = register.parse(body);
 	const id = uid();
-	const schoolId = input.kind === "school" ? uid() : `pending:${id}`;
+	const schoolId =
+		input.kind === "school" ? uid() : (actor?.schoolId ?? `pending:${id}`);
 	const hashed = await password(input.password);
 	return db.$transaction(async (tx) => {
 		const user = await tx.user.create({
@@ -22,7 +23,7 @@ export async function createAccount(body: unknown, actor?: string) {
 			await tx.school.create({
 				data: { id: schoolId, adminId: id, name: input.schoolName },
 			});
-		await audit(tx, actor ?? id, id, "account.registered", {
+		await audit(tx, actor?.id ?? id, id, "account.registered", {
 			kind: input.kind,
 		});
 		return user;

@@ -217,6 +217,8 @@ export const inputs: Record<string, z.ZodType> = {
 	"models/{id}/remove": modelRevision,
 	"auth/register": register,
 	"school/teachers": account,
+	"workbenches/{id}": o({}),
+	"school/imports/{id}/confirm": o({ confirm: z.literal(true) }),
 	"school/invite": o({}),
 	"school/bind": binding,
 	sessions: titleBody,

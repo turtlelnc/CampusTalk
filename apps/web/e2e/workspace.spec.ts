@@ -369,3 +369,26 @@ test("chat uploads an attachment and submits only its server id", async ({
   await expect(button(page, "MSH 作业")).toHaveCount(0);
   await expect(button(page, "MC 德育")).toHaveCount(0);
 });
+
+test("voice transcription leaves an editable unsent draft", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    class Dictation {
+      onresult = (event: unknown) => {
+        void event;
+      };
+      onend = () => {};
+      start() {
+        this.onresult({ results: [[{ transcript: "分析作业" }]] });
+        this.onend();
+      }
+    }
+    Object.defineProperty(window, "SpeechRecognition", { value: Dictation });
+  });
+  await page.goto("/");
+  await button(page, "语音输入").click();
+  await expect(page.getByLabel("消息", { exact: true })).toHaveValue(
+    "分析作业",
+  );
+});

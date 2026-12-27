@@ -52,11 +52,13 @@ export async function request<T>(
       body === undefined
         ? {}
         : {
-            "Content-Type": "application/json",
+            ...(body instanceof FormData
+              ? {}
+              : { "Content-Type": "application/json" }),
             "X-Requested-With": "CampusTalk",
             ...(token ? { "X-CSRF-Token": token } : {}),
           },
-    body: JSON.stringify(body),
+    body: body instanceof FormData ? body : JSON.stringify(body),
   });
   auth(r.status);
   const json: unknown = await r.json().catch(() => null);
