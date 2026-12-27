@@ -115,7 +115,13 @@ const outputs: Record<string, z.ZodType> = {
 		canBind: z.boolean(),
 	}),
 	"school/teachers": z.object({ username: c.id }),
-	"workbenches/{id}": z.object({ url: z.url() }),
+	"workbenches/{id}": z.object({
+		url: z
+			.url()
+			.describe(
+				"Launch from the signed-in CampusTalk origin. HTTPS deployments use a same-origin /_open/{id} redirect.",
+			),
+	}),
 	"school/imports": z.object({
 		id: c.id,
 		ai: z.boolean(),

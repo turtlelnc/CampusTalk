@@ -3652,6 +3652,8 @@ paths:
                       url:
                         type: string
                         format: uri
+                        description: Launch from the signed-in CampusTalk origin. HTTPS deployments use
+                          a same-origin /_open/{id} redirect.
                     required:
                       - url
                     additionalProperties: false

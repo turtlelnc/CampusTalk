@@ -153,6 +153,8 @@ export function app() {
 		path: "/",
 	};
 	api.disable("x-powered-by");
+	// Only accept forwarded client addresses from the local HTTPS gateway.
+	api.set("trust proxy", "loopback");
 	api.use(helmet());
 	api.use((req, res, next) => {
 		const requestId = uid();

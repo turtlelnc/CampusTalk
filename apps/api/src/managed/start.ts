@@ -95,6 +95,7 @@ const child = spawn(process.execPath, ["server/index.mjs"], {
 		CT_API:
 			"http://127.0.0.1:" + z.coerce.number().int().positive().parse(cfg.PORT),
 		CT_ORIGIN: origin.origin,
+		CT_PUBLIC_ORIGIN: cfg.CT_PUBLIC_ORIGIN,
 		CT_KEY: cfg[system + "_BRIDGE_KEY"],
 		APP_SECRET: cfg[system + "_APP_SECRET"],
 		DATA_DIR: join(target, "data"),

@@ -27,6 +27,11 @@ export function mountCampus(app: Express, { db, setSession }: Context) {
 		!["MSH", "MC"].includes(CT_SYSTEM ?? "")
 	)
 		throw Error("Missing integration configuration");
+	const parents =
+		new URL(CT_ORIGIN).origin +
+		(process.env.CT_PUBLIC_ORIGIN === "https://campustalk.cc.cd"
+			? " https://campustalk.cc.cd"
+			: "");
 	const msh = CT_SYSTEM === "MSH";
 	const cookie = msh ? "sc_session" : "mse_session";
 	function trusted(value = "") {
@@ -126,15 +131,11 @@ export function mountCampus(app: Express, { db, setSession }: Context) {
 				"Content-Security-Policy",
 				String(res.get("Content-Security-Policy")).replace(
 					"frame-ancestors 'none'",
-					"frame-ancestors " + new URL(CT_ORIGIN).origin,
+					"frame-ancestors " + parents,
 				),
 			);
 		}
-		if (msh)
-			res.set(
-				"Content-Security-Policy",
-				"frame-ancestors " + new URL(CT_ORIGIN).origin,
-			);
+		if (msh) res.set("Content-Security-Policy", "frame-ancestors " + parents);
 		next();
 	});
 	app.use("/api", async (req, res, next) => {

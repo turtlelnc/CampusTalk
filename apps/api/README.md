@@ -78,3 +78,19 @@ GitHub Actions 校验 PR 和镜像构建，不自动推送生产。生产目标�
 2. MSH_SOURCE 指向已安装依赖及构建的 MSH 0.2.4-rc1 根目录，MC_SOURCE 指向 MC 0.1.0-rc1 根目录。仅使用可信源码。启动器复制服务和前端构建，挂接原依赖目录，在副本注册身份桥、限制内嵌来源并禁用首位教师自动升权。升级前核查源码标记。保护并备份 .campus-services 下各自的 data。
 3. 在 apps/api 用 Node 24 执行 pnpm build，分别运行 pnpm workbench MSH、pnpm workbench MC 和 pnpm dev。apps/web 设置 GATEWAY=http://127.0.0.1:3011 后运行 pnpm dev --host 127.0.0.1 --port 5183。
 4. 校管理员映射为 MSH 学校管理员与本实例 MC 系统管理员。教师映射为 MSH 普通教师和 MC 值日教师，初始班级范围为空，由管理员授权。Agent 仍需单独配置可验证的班级等映射。已有同名冲突须人工核对。启动及进入工作台时重试开通。退出 CampusTalk 后内嵌服务拒绝后续请求。
+
+## Cloudflare Tunnel 入口
+
+campustalk.cc.cd 使用单独的命名隧道。cloudflared 将请求交给仅监听 127.0.0.1:38081 的 edge。它只提供 apps/web/dist 与受控 API 转发，不对外提供 Vite、数据库、工作台内部开通接口或本地凭据。主机名白名单固定。不要对登录、API、跳转和工作台设置强制缓存。
+
+在本机配置 CT_PUBLIC_ORIGIN=https://campustalk.cc.cd，保留 FRONTEND_ORIGIN 指向本机。构建 apps/web 和 apps/api。恢复服务时先启动专用 MySQL 与工作台，随后在 apps/api 运行以下各进程。无需启动 Vite。
+
+~~~sh
+node --env-file=.env dist/apps/api/src/managed/start.js MSH
+node --env-file=.env dist/apps/api/src/managed/start.js MC
+node --env-file=.env dist/apps/api/src/server.js
+pnpm edge
+cloudflared tunnel --config .campus-services/cloudflare/config.yml run
+~~~
+
+工作台子域名需独立取得 DNS 发布许可，配置两条 DNS 记录后设置 CT_PUBLIC_WORKBENCHES=1 并重启 edge。开启后，主站和子域名使用各自的 Secure、HttpOnly、SameSite=Strict 主机 Cookie。一次性跳转码限定目标域且 15 秒失效。不要在日志中记录跳转路径和 Cookie。账号授权证书、单隧道凭据、配置和日志放在 Git 与 Docker 排除目录，运行隧道只需单隧道凭据。保持本机在线。该模式依赖本机数据库与服务，未配置跨主机容灾。

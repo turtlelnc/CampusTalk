@@ -13,10 +13,13 @@ export function Workbench({ msh }: { msh: boolean }) {
         url: z.url().refine((raw) => {
           const u = new URL(raw);
           return (
-            u.origin === raw &&
-            u.hostname === location.hostname &&
-            u.protocol === location.protocol &&
-            u.origin !== location.origin
+            (location.protocol === "https:" &&
+              location.hostname === "campustalk.cc.cd" &&
+              raw === location.origin + "/_open/" + system) ||
+            (u.origin === raw &&
+              u.hostname === location.hostname &&
+              u.protocol === location.protocol &&
+              u.origin !== location.origin)
           );
         }),
       }),

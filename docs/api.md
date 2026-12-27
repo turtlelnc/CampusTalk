@@ -14,7 +14,7 @@ GET /tasks/{id}/approvals 只返回当前 pending 请求。选题、标题或数
 
 ## 教师注册与内嵌授权
 
-- POST /api/v1/workbenches/{id} 接受空对象。id 为 MSH 或 MC，返回同主机的工作台 URL。仅限绑定学校的教师和管理员。浏览器不接收业务令牌。内部 POST /api/campus/provision 仅供本机专用服务使用，要求系统独立密钥及匹配的学校 ID。
+- POST /api/v1/workbenches/{id} 接受空对象。id 为 MSH 或 MC，本机返回同主机的工作台 URL。HTTPS 网关返回同源 /_open/{id} 跳转地址，必须从已登录的主站打开。仅限绑定学校的教师和管理员。浏览器不接收业务令牌。内部 POST /api/campus/provision 仅供本机专用服务使用，要求系统独立密钥及匹配的学校 ID。
 - POST /api/v1/school/teachers 创建的教师直接归属当前管理员的学校。自行注册仍需邀请码。
 - POST /api/v1/school/imports 使用 multipart 的 file 和可选 model 字段。第一张表最多 50 人、26 列、1 MiB，使用账号和姓名列，不含公式。AI 仅分析表头。返回预览 id、ai、items 和 expiresAt。
 - POST /api/v1/school/imports/{id}/confirm 需原管理员在十分钟内提交 {"confirm":true}。事务创建后返回 items 中每人的 username、仅显示一次的 password 及未开通系统 pending。重复提交返回 409。
