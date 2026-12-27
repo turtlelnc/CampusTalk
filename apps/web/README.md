@@ -1,10 +1,10 @@
 # CampusTalk Web
 
-从本目录运行，使用 Node.js 22.23 和 pnpm 12。生产构建输出到 dist，静态文件和 Gateway 应由同一 HTTPS 域名提供。生产没有本地数据回退。
+从本目录运行，使用 Node.js 24 LTS 和 pnpm 10.34.10。生产构建输出到 dist，静态文件和 Gateway 应由同一 HTTPS 域名提供。生产没有本地数据回退。
 
 ```sh
 pnpm install --frozen-lockfile
-GATEWAY=http://127.0.0.1:3000 pnpm dev
+GATEWAY=http://127.0.0.1:3001 pnpm dev
 pnpm typecheck
 pnpm lint
 pnpm test
@@ -23,7 +23,7 @@ API-Documentation.md v0.1.0 是草案。当前 Gateway 的接口见根目录 con
 - 所有列表使用 items 和 next_cursor。空间、模型与集成使用 id 和 name，模型可返回 reasoning_efforts，集成返回 status。会话使用 id、title 和 revision，消息使用 id、role 和 content。澄清提交 answer。写操作返回对象，视图动作可返回 task_id。任务快照包含 id、status，可附 session_id、last_seq、clarification、result 和 error。建议冻结 410 快照游标语义与待审批列表，避免丢失事件。审批提交后以服务端结果为准。
 - 视图列表与详情使用完整 View。records 和视图 data 使用 {id, values, facts?}，values 按 field_id 索引，facts 为含证据的事实版本，历史版本由服务端提供。pending 直接列出 Fact。字段 ID 应在空间内唯一。枚举 options 使用字符串数组，reference 使用不透明 ID，datetime 编辑按 UTC。表单读取首行或空记录。chart_type 为 line、bar 或 pie，前两列是标签和值，unit 表示单位。metric 读取首行首列。表格列可带 unit。网关应明确聚合范围、提供依据并排除待确认值。前端不自行推断确定性或生成业务数据。
 - 渲染入口在 src/Views.tsx。仅使用本地 Map 注册的组件，Markdown 禁止原始 HTML、外链和图片。更新事件会刷新当前资源。写入遇到 409 时重新取数，禁止自动重放写请求。网络中断且外部操作结果未知时，先核查任务及业务系统结果。可靠幂等、审批参数绑定、历史持久化及审计由后端负责。
-- 当前主动读取所有分页并为活动任务分别订阅 SSE。大规模历史应再加按需分页和订阅上限。文件管理、定时任务和对真实模型或业务适配器的验证不在当前实现中。
+- 当前主动读取所有分页并为活动任务分别订阅 SSE。大规模历史应再加按需分页和订阅上限。附件上传、个人模型和校园工作台集成已经实现，定时任务调度和跨副本任务租约仍待建设。
 
 ## 测试隔离
 
