@@ -24,13 +24,21 @@ import { named, session, task, integration, type Task } from "./protocol";
 import { Load, useData, useWrite } from "./hooks";
 import { Modal } from "./Editor";
 import { Space } from "./Space";
+import { Workbench } from "./Workbench";
 import { Chat } from "./Chat";
 import { TaskPanel } from "./Task";
 import "./style.css";
 import { Login, SchoolPanel } from "./School";
 import "./school.css";
 type Route = {
-  page: "空间" | "AI 会话" | "任务中心" | "校园集成" | "模型提供商";
+  page:
+    | "空间"
+    | "AI 会话"
+    | "任务中心"
+    | "校园集成"
+    | "模型提供商"
+    | "MSH 作业"
+    | "MC 德育";
   id?: string;
   seed?: string;
 };
@@ -80,7 +88,11 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
   const [version, update] = useState(0);
   const refresh = useCallback(() => update((n) => n + 1), []);
   const [route, select] = useState<Route>(() => ({
-      page: sessionStorage.getItem("openCampus") ? "校园集成" : "空间",
+      page: sessionStorage.getItem("openCampus")
+        ? "校园集成"
+        : location.hash === "#spaces"
+          ? "空间"
+          : "AI 会话",
     })),
     [menu, toggle] = useState(false),
     [dialog, prompt] = useState(""),
@@ -182,6 +194,16 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
           新会话
         </button>
         <nav>
+          {(["MSH 作业", "MC 德育"] as const).map((page) => (
+            <button
+              key={page}
+              className={route.page === page ? "on" : ""}
+              onClick={() => go({ page })}
+            >
+              <Plug />
+              {page}
+            </button>
+          ))}
           <button
             className={chat ? "on" : ""}
             onClick={() => go({ page: "AI 会话", id: data.sessions[0]?.id })}
@@ -278,7 +300,10 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
             <button onClick={() => notify(false)}>关闭</button>
           </div>
         )}
-        <article key={route.page + String(route.id)}>
+        <article
+          className={chat ? "thread" : ""}
+          key={route.page + String(route.id)}
+        >
           <header className="heading">
             <h1>
               {space && <Layers />}
@@ -329,6 +354,8 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
               }}
               {...live}
             />
+          ) : route.page === "MSH 作业" || route.page === "MC 德育" ? (
+            <Workbench msh={route.page === "MSH 作业"} />
           ) : route.page === "模型提供商" ? (
             <Providers {...live} onChat={() => go({ page: "AI 会话" })} />
           ) : route.page === "校园集成" ? (
@@ -352,7 +379,7 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
                 !(chat && route.id && route.id === t.session_id)
               }
             >
-              <TaskPanel initial={t} refresh={refresh} />
+              <TaskPanel compact={chat} initial={t} refresh={refresh} />
             </div>
           ))}
         </div>

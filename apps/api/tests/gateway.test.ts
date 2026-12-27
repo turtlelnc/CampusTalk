@@ -1,3 +1,6 @@
+let recovered = false,
+	uploads = 0,
+	recognitions = 0;
 import { existsSync } from "node:fs";
 import { createServer } from "node:http";
 import { once } from "node:events";
@@ -40,7 +43,10 @@ const fixture = createServer(async (req, res) => {
 		).length;
 		if (command === "slow") await wait(1000);
 		const args = { classId: "A", assignmentId: "hw" };
+		if (command === "forbidden" && step === 1)
+			recovered = messages.at(-1).content.includes("PERMISSION_DENIED");
 		const plan: Record<string, [string, object][]> = {
+			grade: [["grade_homework", { ...args, studentId: "stu" }]],
 			report: [
 				["get_class_behavior", { classId: "A" }],
 				["create_class_report", args],
@@ -102,6 +108,19 @@ const fixture = createServer(async (req, res) => {
 		return;
 	}
 	const msh = req.headers.cookie === "sc_session=teacher";
+	if (
+		msh &&
+		path === "/api/assignments/hw/submissions" &&
+		raw.includes("student") &&
+		raw.includes("page-1.png")
+	) {
+		uploads++;
+		return send([{ id: "submission", fileCount: 1 }]);
+	}
+	if (msh && path === "/api/submissions/submission/recognize") {
+		recognitions++;
+		return send({ items: [{ score: 2 }], score: 2, scoreTotal: 3 });
+	}
 	if (path === "/api/me")
 		return send(
 			msh
@@ -232,6 +251,7 @@ beforeAll(async () => {
 						{
 							id: "A",
 							externalId: "external",
+							students: [{ id: "stu", externalId: "student" }],
 							assignments: ["hw"],
 							label: "二班",
 						},
@@ -286,7 +306,8 @@ test("message replay, conflict, real SSE cursor and ownership", async () => {
 	await get(`tasks/${id}/events`, other).expect(404);
 	const path = `tasks/${id}/events`,
 		stream = await get(path).expect(200);
-	expect(stream.text).toContain("message.delta");
+	expect(stream.text).not.toContain("message.delta");
+	expect(stream.text).toContain("message.completed");
 	expect(stream.text).not.toContain("PRIVATE");
 	expect(stream.text).toContain("task.completed");
 	const resumed = await get(path).set("Last-Event-ID", "2").expect(200);
@@ -304,9 +325,8 @@ test("abort and startup recovery", async () => {
 	expect((await settled(row.id)).status).toBe("interrupted");
 });
 test("class scope, unmapped system and unavailability", async () => {
-	expect((await settled(await start("forbidden"))).error).toBe(
-		"PERMISSION_DENIED",
-	);
+	expect((await settled(await start("forbidden"))).status).toBe("completed");
+	expect(recovered).toBe(true);
 	await expect(
 		connect(student, "MC", "A", AbortSignal.timeout(1000)),
 	).rejects.toMatchObject({ status: 403 });
@@ -625,4 +645,55 @@ test("personal provider isolation, key redaction, chat, revision and removal", a
 		expected_revision: expected_revision + 1,
 	}).expect(200);
 	await post(`models/${id}/test`, {}).expect(404);
+});
+
+test("approved scoped MSH multipart grading survives client disconnect", async () => {
+	const file = (
+		await request(api)
+			.post("/api/v1/files")
+			.set(headers)
+			.set("Cookie", cookie)
+			.attach("file", Buffer.from("89504e470d0a1a0a", "hex"), "a.png")
+			.expect(200)
+	).body.data.id;
+	const body = { ...msg("grade"), attachments: [file] };
+	await post("tasks", body, other).expect(404);
+	const t = await settled(
+		(await post("tasks", body).expect(202)).body.data.task_id,
+	);
+	expect(t.status).toBe("awaiting_approval");
+	const a = (await get(`tasks/${t.id}/approvals`)).body.data.items[0];
+	expect(uploads).toBe(0);
+	const path = `approvals/${a.id}`,
+		b = { decision: "approve", operation_hash: a.operation_hash };
+	await post(path, b).expect(200);
+	await post(path, b).expect(200);
+	expect([uploads, recognitions]).toEqual([1, 1]);
+	expect((await settled(t.id)).receipt.recognized).toBe(true);
+	const replay = await get(`tasks/${t.id}/events`);
+	expect(replay.text).not.toContain("tool.started");
+});
+
+test("closing an SSE client does not cancel execution", async () => {
+	const server = api.listen(0, "127.0.0.1");
+	await once(server, "listening");
+	try {
+		const id = await start("slow");
+		const path = `tasks/${id}/events`;
+		const reply = await fetch(
+			`http://127.0.0.1:${(server.address() as { port: number }).port}/api/v1/${path}`,
+			{ headers: { cookie }, signal: AbortSignal.timeout(3000) },
+		);
+		const reader = reply.body?.getReader();
+		const data = new TextDecoder().decode((await reader?.read())?.value);
+		expect(data).toContain("id: 1");
+		await reader?.cancel();
+		expect((await settled(id)).status).toBe("completed");
+		const replay = await get(path).set("Last-Event-ID", "1").expect(200);
+		expect(replay.text).toContain("message.completed");
+		expect(replay.text).not.toContain("id: 1\n");
+	} finally {
+		server.closeAllConnections();
+		server.close();
+	}
 });

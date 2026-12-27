@@ -137,11 +137,23 @@ try {
 		{ id: fixture.teacherId, role: "teacher", school_id: fixture.schoolId },
 		"test",
 		[fixture.assignmentId],
+		[{ id: "stu", externalId: fixture.students[0].id }],
 	);
 	const api = await connect(actor, "MSH", "A", signal);
 	assert((await api.list()).items.length);
 	assert((await api.homework(fixture.assignmentId)).questions.length);
-	console.log("MSH list and reviewed statistics OK");
+	const submission = await api.upload(fixture.assignmentId, "stu", [
+		{
+			bytes: Buffer.from(
+				"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+				"base64",
+			),
+			type: "image/png",
+			ext: "png",
+		},
+	]);
+	assert(submission);
+	console.log("MSH list, reviewed statistics and isolated upload OK");
 } finally {
 	child.kill();
 	await db.$disconnect();

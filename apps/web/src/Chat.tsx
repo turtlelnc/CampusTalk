@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, Plus, X, FileText } from "lucide-react";
 import { z } from "zod";
-import { request, key, list } from "./api";
+import { GatewayError, request, key, list } from "./api";
 import { session, message, model, id, status } from "./protocol";
 import { Load, useData, useWrite } from "./hooks";
 import type { Live } from "./Space";
@@ -39,12 +39,49 @@ export function Chat({
   useEffect(() => {
     if (count) bottom.current?.scrollIntoView({ block: "nearest" });
   }, [count]);
+  const [files, setFiles] = useState<{ id: string; name: string }[]>([]);
+  const picker = useRef<HTMLInputElement>(null);
+  function upload(list: FileList | null) {
+    const selected = Array.from(list ?? []);
+    if (!selected.length) return;
+    void write.run(async () => {
+      if (
+        files.length + selected.length > 5 ||
+        selected.some(
+          (f) =>
+            f.size > 2097152 ||
+            !["image/jpeg", "image/png", "application/pdf"].includes(f.type),
+        )
+      )
+        throw new GatewayError(
+          422,
+          "最多 5 个 JPG、PNG 或 PDF 文件，每个不超过 2 MB。",
+        );
+      for (const f of selected) {
+        const body = new FormData();
+        body.append("file", f);
+        const res = await fetch("/api/v1/files", {
+          method: "POST",
+          headers: { "X-Requested-With": "CampusTalk" },
+          body,
+          credentials: "same-origin",
+          redirect: "error",
+        });
+        if (!res.ok)
+          throw new GatewayError(res.status, "上传失败，请重新选择文件。");
+        const file = z
+          .object({ data: z.object({ id }) })
+          .parse(await res.json());
+        setFiles((prev) => [...prev, { id: file.data.id, name: f.name }]);
+      }
+    });
+  }
   const previous = useRef({ payload: "", id: "", session: sid });
   function send() {
     if (!current || !text.trim() || write.busy) return;
     const body = {
       content: text,
-      attachments: [],
+      attachments: files.map((x) => x.id),
       model_id: current.id,
       reasoning_effort: current.reasoning_efforts.includes(effort)
         ? effort
@@ -66,6 +103,7 @@ export function Chat({
         { ...body, client_message_id: last.id },
       );
       last.payload = "";
+      setFiles([]);
       type("");
       open(last.session);
       track(result.task_id);
@@ -77,7 +115,30 @@ export function Chat({
         <>
           <div className="messages">
             {!data.messages.length && (
-              <p>描述需要整理的信息、要查询的作业或想建立的跟踪计划。</p>
+              <section className="welcome">
+                <span className="orb" />
+                <h1>今天想完成什么？</h1>
+                <div>
+                  {["分析最近一次作业", "批改学生作业", "查看班级德育概况"].map(
+                    (x) => (
+                      <button
+                        type="button"
+                        key={x}
+                        onClick={() => {
+                          type(
+                            x === "批改学生作业"
+                              ? "请批改附件中的作业，班级、作业和学生 ID 为："
+                              : x,
+                          );
+                          if (x === "批改学生作业") picker.current?.click();
+                        }}
+                      >
+                        {x}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </section>
             )}
             {data.messages.map((m) => (
               <div key={m.id} className={m.role}>
@@ -88,12 +149,41 @@ export function Chat({
           </div>
           <form
             className="composer"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              upload(e.dataTransfer.files);
+            }}
             onSubmit={(e) => {
               e.preventDefault();
               send();
             }}
           >
             {write.error && <p role="alert">{write.error}</p>}
+            <input
+              ref={picker}
+              type="file"
+              hidden
+              multiple
+              accept=".png,.jpg,.jpeg,.pdf"
+              onChange={(e) => {
+                upload(e.target.files);
+                e.target.value = "";
+              }}
+            />
+            {files.map((f) => (
+              <button
+                type="button"
+                disabled={write.busy}
+                className="fileChip"
+                key={f.id}
+                onClick={() => setFiles(files.filter((x) => x.id !== f.id))}
+              >
+                <FileText size={16} />
+                {f.name}
+                <X size={14} />
+              </button>
+            ))}
             <textarea
               aria-label="消息"
               disabled={!current || write.busy}
@@ -114,6 +204,15 @@ export function Chat({
               }}
             />
             <footer>
+              <button
+                type="button"
+                title="添加作业附件"
+                aria-label="上传附件"
+                disabled={write.busy}
+                onClick={() => picker.current?.click()}
+              >
+                <Plus />
+              </button>
               {!current && (
                 <button type="button" className="setup" onClick={setup}>
                   添加提供商
