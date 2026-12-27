@@ -119,7 +119,7 @@ const outputs: Record<string, z.ZodType> = {
 		url: z
 			.url()
 			.describe(
-				"Launch from the signed-in CampusTalk origin. HTTPS deployments use a same-origin /_open/{id} redirect.",
+				"Launch from the signed-in CampusTalk origin. HTTPS deployments use a same-origin /_open/{id} redirect. Every registered school is provisioned independently.",
 			),
 	}),
 	"school/imports": z.object({

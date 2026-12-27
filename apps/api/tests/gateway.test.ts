@@ -18,7 +18,7 @@ import { connect } from "../src/campus.js";
 import { registry } from "../src/tools.js";
 import { numbers } from "../src/shared.js";
 import type { User } from "@prisma/client";
-const origin = "http://localhost:5173",
+const origin = "http://127.0.0.1:5173",
 	headers = { Origin: origin, "X-CampusTalk": "1" };
 const pw = randomBytes(24).toString("hex");
 let url = "",
@@ -161,6 +161,19 @@ const fixture = createServer(async (req, res) => {
 		res.end();
 		return;
 	}
+	if (path === "/api/campus/provision") {
+		const actor = JSON.parse(raw) as { id: string; role: string };
+		const isMsh = req.headers["x-campus-key"] === process.env.MSH_BRIDGE_KEY;
+		return send({
+			id: actor.id,
+			role: isMsh
+				? "teacher"
+				: actor.role === "TEACHER"
+					? "DUTY_TEACHER"
+					: "SYSTEM_ADMIN",
+			token: "a".repeat(64),
+		});
+	}
 	const msh = req.headers.cookie === "sc_session=teacher";
 	if (
 		msh &&
@@ -278,6 +291,8 @@ beforeAll(async () => {
 		MSH_BASE_URL: url,
 		MC_BASE_URL: url,
 		MSH_PUBLISH: "true",
+		MSH_BRIDGE_KEY: randomBytes(32).toString("hex"),
+		MC_BRIDGE_KEY: randomBytes(32).toString("hex"),
 	});
 	for (const key of ["OPENAI", "DEEPSEEK", "QWEN"])
 		delete process.env[`${key}_API_KEY`];
@@ -663,13 +678,13 @@ test("registry rejects arbitrary tools and partial SSE", async () => {
 });
 
 test("school creates a bound teacher and invitations are single-use", async () => {
-	const admin = (
-		await post(
-			"auth/register",
-			{ username: uid(), password: pw, kind: "school", schoolName: "测试学校" },
-			"",
-		).expect(200)
-	).headers["set-cookie"][0].split(";")[0];
+	const registered = await post(
+		"auth/register",
+		{ username: uid(), password: pw, kind: "school", schoolName: "测试学校" },
+		"",
+	).expect(200);
+	const admin = registered.headers["set-cookie"][0].split(";")[0];
+	const adminId = registered.body.data.id as string;
 	const username = uid();
 	await post("school/teachers", { username, password: pw }, admin).expect(200);
 	const bound = await login(username);
@@ -677,7 +692,33 @@ test("school creates a bound teacher and invitations are single-use", async () =
 		canBind: false,
 		name: "测试学校",
 	});
-	await post("workbenches/MC", {}, bound).expect(403);
+	expect(
+		(await post("workbenches/MC", {}, bound).expect(200)).body.data.url,
+	).toBe(url);
+	const teacherId = (await get("auth/me", bound)).body.data.id as string;
+	await post("workbenches/MSH", {}, admin).expect(200);
+	await post("workbenches/MC", {}, admin).expect(200);
+	const identities = await db.identity.findMany({
+		where: { owner: { in: [adminId, teacherId] } },
+		orderBy: [{ owner: "asc" }, { system: "asc" }],
+	});
+	expect(identities).toHaveLength(4);
+	expect(
+		identities
+			.filter((link) => link.owner === adminId)
+			.map((link) => [link.system, link.externalRole]),
+	).toEqual([
+		["MC", "SYSTEM_ADMIN"],
+		["MSH", "teacher"],
+	]);
+	expect(
+		identities
+			.filter((link) => link.owner === teacherId)
+			.map((link) => [link.system, link.externalRole]),
+	).toEqual([
+		["MC", "DUTY_TEACHER"],
+		["MSH", "teacher"],
+	]);
 	const first = (
 		await post(
 			"auth/register",

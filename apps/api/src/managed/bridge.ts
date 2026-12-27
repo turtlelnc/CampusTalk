@@ -42,10 +42,15 @@ export function mountCampus(app: Express, { db, setSession }: Context) {
 	function authorize(a: Actor, create = false) {
 		if (
 			!a ||
-			a.schoolId !== CT_SCHOOL_ID ||
 			!["SCHOOL_ADMIN", "TEACHER"].includes(a.role) ||
+			!/^[\w-]{1,100}$/.test(a.schoolId) ||
 			!/^[\w-]{1,100}$/.test(a.username) ||
-			!/^[\w-]{1,100}$/.test(a.id)
+			!/^[\w-]{1,100}$/.test(a.id) ||
+			typeof a.schoolName !== "string" ||
+			a.schoolName.trim().length < 1 ||
+			a.schoolName.length > 120 ||
+			(a.name !== undefined &&
+				(typeof a.name !== "string" || a.name.length > 120))
 		)
 			throw Error("Identity mismatch");
 		const admin = a.role === "SCHOOL_ADMIN",
@@ -158,6 +163,14 @@ export function mountCampus(app: Express, { db, setSession }: Context) {
 			if (!auth.ok) return res.sendStatus(auth.status === 401 ? 401 : 503);
 			const { data } = (await auth.json()) as { data: Actor };
 			authorize(data);
+			// MC backup jobs are database-wide. Other schools keep their own scoped admin features.
+			if (
+				!msh &&
+				data.role === "SCHOOL_ADMIN" &&
+				data.schoolId !== CT_SCHOOL_ID &&
+				/^\/admin\/backups(?:\/|$)/i.test(req.path)
+			)
+				return res.sendStatus(403);
 			const sid = session(data.id);
 			if (!sid) return res.sendStatus(401);
 			req.headers.cookie = cookie + "=" + sid;

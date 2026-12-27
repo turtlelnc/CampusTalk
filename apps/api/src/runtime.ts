@@ -18,6 +18,7 @@ import { resolveModel } from "./personal-models.js";
 import { allowed, execute } from "./tools.js";
 import { scope } from "./campus.js";
 import { message } from "./shared.js";
+import { containsToolMarkup, safeAssistantText } from "./public-content.js";
 import { expire } from "./approval.js";
 import { send, state, transition, terminal } from "./events.js";
 const running = new Map<string, AbortController>();
@@ -205,7 +206,13 @@ async function run(
 			},
 			...history.reverse().map((x) => {
 				const m = x.body as { role: string; content: string };
-				return { role: m.role, content: m.content.slice(0, 2500) };
+				return {
+					role: m.role,
+					content: (m.role === "assistant"
+						? safeAssistantText(m.content)
+						: m.content
+					).slice(0, 2500),
+				};
 			}),
 			{ role: "user", content },
 		];
@@ -234,11 +241,7 @@ async function run(
 			});
 			if (!turn.calls.length) {
 				check(!spaceFailures || createdSpace, 422, "SPACE_NOT_CREATED");
-				check(
-					!/<[｜|]{2}DSML[｜|]{2}/i.test(turn.text),
-					502,
-					"INVALID_TOOL_RESPONSE",
-				);
+				check(!containsToolMarkup(turn.text), 502, "INVALID_TOOL_RESPONSE");
 			}
 			await update(async (tx, r) => {
 				const s = state(r);
@@ -264,7 +267,7 @@ async function run(
 			check(turn.calls.length <= remaining, 409, "TOOL_LIMIT");
 			messages.push({
 				role: "assistant",
-				content: turn.text || null,
+				content: turn.text ? safeAssistantText(turn.text) : null,
 				tool_calls: turn.calls,
 			});
 			for (const call of turn.calls) {

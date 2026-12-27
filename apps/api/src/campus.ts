@@ -74,8 +74,7 @@ export async function connect(
 				method: body ? "POST" : "GET",
 				redirect: "error",
 				headers: {
-					...(process.env[system + "_BRIDGE_KEY"] &&
-					user.schoolId === process.env.CT_SCHOOL_ID
+					...(process.env[system + "_BRIDGE_KEY"]
 						? { "X-Campus-Key": process.env[system + "_BRIDGE_KEY"] as string }
 						: {}),
 					cookie: (system === "MSH" ? "sc_session=" : "mse_session=") + token,
