@@ -21,6 +21,31 @@ const names = new Map([
   ["compatible", "OpenAI 兼容服务"],
 ]);
 type Actions = { refresh: () => void };
+function providerOptions(signal: AbortSignal) {
+  return request(
+    "/model-providers",
+    z.object({ items: z.array(choice) }),
+    undefined,
+    "GET",
+    signal,
+  );
+}
+export function QuickSetup({
+  close,
+  refresh,
+}: { close: () => void } & Actions) {
+  const { data, error } = useData("quickSetup", 0, providerOptions);
+  if (!data || !data.items.length)
+    return (
+      <Modal title="添加模型提供商" close={close}>
+        <p role={error || data ? "alert" : "status"}>
+          {error ??
+            (data ? "网关未提供可选服务，请联系管理员。" : "正在加载提供商…")}
+        </p>
+      </Modal>
+    );
+  return <Setup options={data.items} refresh={refresh} close={close} />;
+}
 function Setup({
   options,
   current,
@@ -221,13 +246,7 @@ export function Providers({
     version,
     async (signal) => {
       const [options, items] = await Promise.all([
-        request(
-          "/model-providers",
-          z.object({ items: z.array(choice) }),
-          undefined,
-          "GET",
-          signal,
-        ),
+        providerOptions(signal),
         list("/models", model, signal),
       ]);
       return {

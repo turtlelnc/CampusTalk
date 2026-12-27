@@ -590,11 +590,20 @@ test("school creates an unbound teacher and invitations are single-use", async (
 		(await post("school/invite", {}, admin).expect(200)).body.data.code;
 	const old = await issue();
 	const code = await issue();
+	expect((await get("school", admin)).headers["x-invite-expires"]).toMatch(
+		/Z$/,
+	);
+	expect(
+		(await get("school", first)).headers["x-invite-expires"],
+	).toBeUndefined();
 	await post("school/bind", { code: old }, first).expect(422);
 	const results = await Promise.all(
 		[first, second].map((token) => post("school/bind", { code }, token)),
 	);
 	expect(results.map((r) => r.status).sort()).toEqual([200, 422]);
+	expect((await get("school", admin)).headers["x-invite-expires"]).toBe(
+		"inactive",
+	);
 	const winner = results[0].status === 200 ? first : second;
 	expect((await get("school", winner)).body.data.name).toBe("测试学校");
 	await post("school/bind", { code: await issue() }, winner).expect(403);

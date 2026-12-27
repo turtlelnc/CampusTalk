@@ -32,6 +32,7 @@ export async function request<T>(
   body?: unknown,
   method = body === undefined ? "GET" : "POST",
   signal?: AbortSignal,
+  readHeaders?: (headers: Headers) => void,
 ) {
   const token = globalThis.document?.querySelector<HTMLMetaElement>(
     'meta[name="csrf-token"]',
@@ -77,6 +78,7 @@ export async function request<T>(
       err.success && err.data.error.retryable,
     );
   }
+  readHeaders?.(r.headers);
   return z
     .object({ ok: z.literal(true), request_id: id, data: shape })
     .parse(json).data as T;

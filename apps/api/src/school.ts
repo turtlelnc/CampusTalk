@@ -29,8 +29,17 @@ export async function createAccount(body: unknown, actor?: string) {
 	});
 }
 
-export async function membership(user: User) {
+export async function membership(
+	user: User,
+	reportInvite?: (expiry: string) => void,
+) {
 	const school = await db.school.findUnique({ where: { id: user.schoolId } });
+	if (user.role === "SCHOOL_ADMIN" && school?.adminId === user.id)
+		reportInvite?.(
+			school.inviteHash && school.expiresAt && school.expiresAt > new Date()
+				? school.expiresAt.toISOString()
+				: "inactive",
+		);
 	// Provisioned accounts may already have a school identifier and live credentials.
 	const canBind =
 		user.role === "TEACHER" &&

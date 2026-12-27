@@ -47,7 +47,7 @@ export function useWrite(refresh: () => void) {
       lock.current = false;
     }
   }
-  return { run, busy, error };
+  return { run, busy, error, clearError: () => fail("") };
 }
 export function Load({
   error,

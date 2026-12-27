@@ -24,7 +24,7 @@ import { named, session, task, type Task } from "./protocol";
 import { Load, useData, useWrite } from "./hooks";
 import { Modal } from "./Editor";
 import { Space } from "./Space";
-import { Chat } from "./Chat";
+import { Chat, type Draft } from "./Chat";
 import { TaskPanel } from "./Task";
 import "./style.css";
 import { Login, SchoolPanel } from "./School";
@@ -32,7 +32,7 @@ import "./school.css";
 type Route = {
   page: "空间" | "AI 会话" | "任务中心" | "校园集成" | "模型提供商";
   id?: string;
-  seed?: string;
+  sourceId?: string;
 };
 function App() {
   const [online, connect] = useState(navigator.onLine),
@@ -75,6 +75,8 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
   useEffect(() => {
     sessionStorage.removeItem("openCampus");
   }, []);
+  const [drafts] = useState(() => new Map<string, Draft>());
+  const [lastChat, remember] = useState<Route>({ page: "AI 会话" });
   const [conflict, notify] = useState(false);
   const menuRef = useRef<HTMLElement>(null);
   const [version, update] = useState(0);
@@ -82,9 +84,11 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
   const [route, select] = useState<Route>(() => ({
       page: sessionStorage.getItem("openCampus")
         ? "校园集成"
-        : location.hash === "#spaces"
-          ? "空间"
-          : "AI 会话",
+        : location.hash === "#tasks"
+          ? "任务中心"
+          : location.hash === "#spaces"
+            ? "空间"
+            : "AI 会话",
     })),
     [menu, toggle] = useState(false),
     [dialog, prompt] = useState(""),
@@ -110,7 +114,7 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
   const tasks = useData("tasks", version, (signal) =>
     list("/tasks", task, signal),
   );
-  const { run, error: problem, busy } = useWrite(refresh);
+  const { run, error: problem, busy, clearError } = useWrite(refresh);
   useEffect(() => {
     window.addEventListener("expired", reset);
     window.addEventListener("online", refresh);
@@ -121,6 +125,14 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
   }, [refresh, reset]);
   function go(r: Route) {
     notify(false);
+    if (r.page === "AI 会话") remember(r);
+    history.replaceState(
+      null,
+      "",
+      location.pathname +
+        location.search +
+        (r.page === "任务中心" ? "#tasks" : ""),
+    );
     select(r);
     toggle(false);
     next((n) => n + 1);
@@ -132,7 +144,24 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
       : undefined;
   const chat = route.page === "AI 会话",
     current = chat ? data.sessions.find((s) => s.id === route.id) : undefined;
-  const title = space?.name ?? current?.title ?? (chat ? "新会话" : route.page);
+  const normalized = (name: string) =>
+    name.trim().normalize("NFKC").toLowerCase();
+  const spaceLabel = (s: { name: string; id: string }) => {
+    const matches = data.spaces.filter(
+      (item) => normalized(item.name) === normalized(s.name),
+    );
+    if (matches.length < 2) return s.name;
+    const ids = matches.map((item) => item.id).sort();
+    return s.name + " · " + (ids.indexOf(s.id) + 1);
+  };
+  const source = data.spaces.find((s) => s.id === route.sourceId);
+  const ask = () => {
+    if (space) go({ page: "AI 会话", sourceId: space.id });
+  };
+  const title =
+    (space ? spaceLabel(space) : undefined) ??
+    current?.title ??
+    (chat ? "新会话" : route.page);
   const live = {
     version,
     refresh,
@@ -186,10 +215,7 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
           新会话
         </button>
         <nav>
-          <button
-            className={chat ? "on" : ""}
-            onClick={() => go({ page: "AI 会话", id: data.sessions[0]?.id })}
-          >
+          <button className={chat ? "on" : ""} onClick={() => go(lastChat)}>
             <MessagesSquare />
             AI 会话
           </button>
@@ -227,7 +253,7 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
               onClick={() => go({ page: "空间", id: s.id })}
             >
               <Folder />
-              <span>{s.name}</span>
+              <span>{spaceLabel(s)}</span>
             </button>
           ))}
           {!data.spaces.length && (
@@ -252,6 +278,11 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
             onClick={() =>
               run(async () => {
                 await request("/auth/logout", z.object({}), {});
+                history.replaceState(
+                  null,
+                  "",
+                  location.pathname + location.search,
+                );
                 reset();
               })
             }
@@ -292,12 +323,7 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
               {title}
             </h1>
             {space && (
-              <button
-                className="outlined"
-                onClick={() =>
-                  go({ page: "AI 会话", seed: "关于「" + space.name + "」，" })
-                }
-              >
+              <button className="outlined" onClick={ask}>
                 <Sparkles />
                 询问 AI
               </button>
@@ -318,7 +344,7 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
           </header>
           {problem && !dialog && <p role="alert">{problem}</p>}
           {space ? (
-            <Space key={space.id} id={space.id} {...live} />
+            <Space key={space.id} id={space.id} ask={ask} {...live} />
           ) : route.page === "空间" ? (
             <button className="primary" onClick={() => prompt("创建空间")}>
               创建第一个空间
@@ -327,17 +353,24 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
             <Chat
               modelId={modelId}
               choose={choose}
-              setup={() => go({ page: "模型提供商" })}
+              drafts={drafts}
+              source={
+                source && {
+                  id: source.id,
+                  name: spaceLabel(source),
+                  back: () => go({ page: "空间", id: source.id }),
+                }
+              }
               key={nonce}
               sid={route.id}
-              seed={route.seed ?? ""}
+              seed={source ? "关于「" + spaceLabel(source) + "」，" : ""}
               open={(id) => {
                 if (id !== route.id) go({ page: "AI 会话", id });
               }}
               {...live}
             />
           ) : route.page === "模型提供商" ? (
-            <Providers {...live} onChat={() => go({ page: "AI 会话" })} />
+            <Providers {...live} onChat={() => go(lastChat)} />
           ) : route.page === "校园集成" ? (
             <div className="campusGrid">
               <SchoolPanel {...live} />
@@ -345,7 +378,16 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
           ) : !tasks.data && !tasks.error ? (
             <p>正在加载任务…</p>
           ) : !queue.length && tasks.data ? (
-            <p>暂无任务</p>
+            <section className="panel">
+              <h2>暂无任务</h2>
+              <p>
+                在 AI
+                会话中发送消息后，可以在这里跟踪执行进度、审批工具调用和补充信息。
+              </p>
+              <button className="outlined" onClick={() => go(lastChat)}>
+                前往 AI 会话
+              </button>
+            </section>
           ) : null}
         </article>
         <div className="tasks">
@@ -364,7 +406,13 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
         </div>
       </main>
       {dialog && (
-        <Modal title={dialog} close={() => prompt("")}>
+        <Modal
+          title={dialog}
+          close={() => {
+            clearError();
+            prompt("");
+          }}
+        >
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -372,7 +420,18 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
                 new FormData(e.currentTarget).get("name") ?? "",
               ).trim();
               void run(async () => {
+                if (dialog === "创建空间" && !name)
+                  throw new GatewayError(422, "请输入空间名称");
                 if (dialog === "创建空间" && name) {
+                  if (
+                    data.spaces.some(
+                      (s) => normalized(s.name) === normalized(name),
+                    )
+                  )
+                    throw new GatewayError(
+                      422,
+                      "已有同名空间，请更换名称或从侧栏打开已有空间。",
+                    );
                   const s = await request(
                     "/spaces",
                     z.object({ id: named.shape.id }),
@@ -403,6 +462,7 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
                 名称
                 <input
                   name="name"
+                  onChange={clearError}
                   required
                   pattern=".*\S.*"
                   defaultValue={dialog === "重命名" ? current?.title : ""}

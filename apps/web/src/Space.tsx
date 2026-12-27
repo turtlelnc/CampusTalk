@@ -10,7 +10,11 @@ export type Live = {
   refresh: () => void;
   track: (id: string) => void;
 };
-export function Space({ id, ...live }: Live & { id: string }) {
+export function Space({
+  id,
+  ask,
+  ...live
+}: Live & { id: string; ask: () => void }) {
   const [tab, show] = useState("空间概览"),
     [selected, inspect] = useState<Fact>(),
     [pendingOnly, filter] = useState(false);
@@ -92,11 +96,29 @@ export function Space({ id, ...live }: Live & { id: string }) {
             />
             只看待处理信息
           </label>
-          <Queue
-            items={pendingOnly ? unresolved : facts}
-            inspect={inspect}
-            label={label}
-          />
+          {pendingOnly && !unresolved.length ? (
+            <p>
+              没有待确认的信息。
+              <button onClick={() => filter(false)}>查看全部记录</button>
+            </p>
+          ) : !facts.length ? (
+            <section className="panel">
+              <h2>暂无记录</h2>
+              <p>
+                向 AI
+                描述要跟踪的学习情况。记录保存后，可在这里核对事实、推断、计划和来源证据。
+              </p>
+              <button className="outlined" onClick={ask}>
+                向 AI 描述学习情况
+              </button>
+            </section>
+          ) : (
+            <Queue
+              items={pendingOnly ? unresolved : facts}
+              inspect={inspect}
+              label={label}
+            />
+          )}
           {schemas.map((s) => (
             <details key={s.id + s.version}>
               <summary>

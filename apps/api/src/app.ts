@@ -247,7 +247,9 @@ export function app() {
 		});
 	}
 	route("get", "/auth/me", profile);
-	route("get", "/school", membership);
+	route("get", "/school", (user, _id, _req, res) =>
+		membership(user, (expiry) => res.set("X-Invite-Expires", expiry)),
+	);
 	route("post", "/school/teachers", async (u, _id, req) => {
 		check((await membership(u)).admin, 403);
 		const fields = c.account.parse(req.body);
