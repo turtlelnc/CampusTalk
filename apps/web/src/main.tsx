@@ -24,13 +24,21 @@ import { named, session, task, type Task } from "./protocol";
 import { Load, useData, useWrite } from "./hooks";
 import { Modal } from "./Editor";
 import { Space } from "./Space";
+import { Workbench } from "./Workbench";
 import { Chat, type Draft } from "./Chat";
 import { TaskPanel } from "./Task";
 import "./style.css";
 import { Login, SchoolPanel } from "./School";
 import "./school.css";
 type Route = {
-  page: "空间" | "AI 会话" | "任务中心" | "校园集成" | "模型提供商";
+  page:
+    | "空间"
+    | "AI 会话"
+    | "任务中心"
+    | "校园集成"
+    | "模型提供商"
+    | "MSH 作业"
+    | "MC 德育";
   id?: string;
   sourceId?: string;
 };
@@ -38,6 +46,8 @@ function initialRoute(): Route {
   if (sessionStorage.getItem("openCampus")) return { page: "校园集成" };
   if (location.hash === "#tasks") return { page: "任务中心" };
   if (location.hash === "#spaces") return { page: "空间" };
+  if (location.hash === "#msh") return { page: "MSH 作业" };
+  if (location.hash === "#mc") return { page: "MC 德育" };
   const target = /^#(spaces|sessions)\/([a-zA-Z0-9_-]{1,100})$/.exec(
     location.hash,
   );
@@ -138,12 +148,16 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
         location.search +
         (r.page === "任务中心"
           ? "#tasks"
-          : r.id && (r.page === "空间" || r.page === "AI 会话")
-            ? "#" +
-              (r.page === "空间" ? "spaces" : "sessions") +
-              "/" +
-              key(r.id)
-            : ""),
+          : r.page === "MSH 作业"
+            ? "#msh"
+            : r.page === "MC 德育"
+              ? "#mc"
+              : r.id && (r.page === "空间" || r.page === "AI 会话")
+                ? "#" +
+                  (r.page === "空间" ? "spaces" : "sessions") +
+                  "/" +
+                  key(r.id)
+                : ""),
     );
     select(r);
     toggle(false);
@@ -227,6 +241,16 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
           新会话
         </button>
         <nav>
+          {(["MSH 作业", "MC 德育"] as const).map((page) => (
+            <button
+              key={page}
+              className={route.page === page ? "on" : ""}
+              onClick={() => go({ page })}
+            >
+              <Plug />
+              {page}
+            </button>
+          ))}
           <button className={chat ? "on" : ""} onClick={() => go(lastChat)}>
             <MessagesSquare />
             AI 会话
@@ -393,6 +417,8 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
               }}
               {...live}
             />
+          ) : route.page === "MSH 作业" || route.page === "MC 德育" ? (
+            <Workbench msh={route.page === "MSH 作业"} />
           ) : route.page === "模型提供商" ? (
             <Providers {...live} onChat={() => go(lastChat)} />
           ) : route.page === "校园集成" ? (
