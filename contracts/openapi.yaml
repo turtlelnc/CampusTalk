@@ -3593,6 +3593,168 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /workbenches/{id}:
+    post:
+      operationId: post_workbenches_id
+      security:
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-zA-Z0-9_-]{1,100}$
+        - in: header
+          name: X-CampusTalk
+          description: "Require X-CampusTalk: 1 or X-Requested-With: CampusTalk and
+            trusted Origin"
+          required: false
+          schema:
+            const: "1"
+            type: string
+        - in: header
+          name: X-Requested-With
+          required: false
+          schema:
+            const: CampusTalk
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: {}
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      url:
+                        type: string
+                        format: uri
+                        description: Launch from the signed-in CampusTalk origin. HTTPS deployments use
+                          a same-origin /_open/{id} redirect.
+                    required:
+                      - url
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /school/imports/{id}/confirm:
+    post:
+      operationId: post_school_imports_id_confirm
+      security:
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-zA-Z0-9_-]{1,100}$
+        - in: header
+          name: X-CampusTalk
+          description: "Require X-CampusTalk: 1 or X-Requested-With: CampusTalk and
+            trusted Origin"
+          required: false
+          schema:
+            const: "1"
+            type: string
+        - in: header
+          name: X-Requested-With
+          required: false
+          schema:
+            const: CampusTalk
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirm:
+                  type: boolean
+                  const: true
+              required:
+                - confirm
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            username:
+                              type: string
+                              pattern: ^[a-zA-Z0-9_-]{1,100}$
+                            password:
+                              type: string
+                            pending:
+                              type: array
+                              items:
+                                type: string
+                                enum:
+                                  - MSH
+                                  - MC
+                          required:
+                            - username
+                            - password
+                            - pending
+                          additionalProperties: false
+                    required:
+                      - items
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /school/invite:
     post:
       operationId: post_school_invite
@@ -4612,6 +4774,101 @@ paths:
                     type: string
                   data:
                     $ref: "#/components/schemas/Fact"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /school/imports:
+    post:
+      operationId: post_school_imports
+      security:
+        - session: []
+      parameters:
+        - in: header
+          name: X-CampusTalk
+          description: "Require X-CampusTalk: 1 or X-Requested-With: CampusTalk and
+            trusted Origin"
+          required: false
+          schema:
+            const: "1"
+            type: string
+        - in: header
+          name: X-Requested-With
+          required: false
+          schema:
+            const: CampusTalk
+            type: string
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                model:
+                  type: string
+                  pattern: ^[a-zA-Z0-9_-]{1,100}$
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        pattern: ^[a-zA-Z0-9_-]{1,100}$
+                      ai:
+                        type: boolean
+                      expiresAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            username:
+                              type: string
+                              pattern: ^[a-zA-Z0-9_-]{1,100}$
+                            name:
+                              type: string
+                              minLength: 1
+                              maxLength: 120
+                              pattern: ^[^<>]+$
+                          required:
+                            - username
+                            - name
+                          additionalProperties: false
+                    required:
+                      - id
+                      - ai
+                      - expiresAt
+                      - items
+                    additionalProperties: false
         default:
           description: Error
           content:

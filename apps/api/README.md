@@ -68,3 +68,29 @@ GitHub Actions 校验 PR 和镜像构建，不自动推送生产。生产目标�
 - 草案中的 Tom505915-Zhang/Codex.cpp 返回 404。实际参考 turtlelnc/Codex.cpp 41a95cc500b8b28b16631a42181b413cf02bf31a。参考 codex_api.inc 的增量工具参数、codex_context.inc 的上下文预算和 codex.cpp 的轮次执行。独立实现 TypeScript 工具白名单及任务事件。无 Shell、插件、文件浏览、任意网络或 SQL 工具。
 
 从 apps/api 运行 `node --env-file=.env.test.local --import tsx tests/campus-smoke.ts <MSH临时副本> <MC临时副本>`，要求两份锁定源码已装后端依赖，使用仓库夹具。模型在线探测需设置明确的 BASE_URL、API_KEY、MODEL 和应用密钥，执行 `node --env-file=.env --import tsx tests/model-smoke.ts openai`，可替换为 deepseek、qwen、compatible。只发送固定 ping 探测，会产生供应商费用。
+
+
+## 本机单校工作台
+
+此模式仅供受信任的本机开发环境使用。Cookie 不按端口隔离，同一主机的其他服务也必须受信任。不要向外网转发。每组服务绑定一个学校。专用副本保留原界面，使用独立数据目录，不复制原数据库、密钥和演示账号。
+
+1. 在 apps/api/.env 设置 CT_SCHOOL_ID 为已注册学校 ID，FRONTEND_ORIGIN=http://127.0.0.1:5183，PORT=3011，MSH_BASE_URL=http://127.0.0.1:8797，MC_BASE_URL=http://127.0.0.1:8798。为两组 BRIDGE_KEY 和 APP_SECRET 分别生成独立的 32 字节随机十六进制字符串并保管。MSH 密钥变更影响模型配置解密。
+2. MSH_SOURCE 指向已安装依赖及构建的 MSH 0.2.4-rc1 根目录，MC_SOURCE 指向 MC 0.1.0-rc1 根目录。仅使用可信源码。启动器复制服务和前端构建，挂接原依赖目录，在副本注册身份桥、限制内嵌来源并禁用首位教师自动升权。升级前核查源码标记。保护并备份 .campus-services 下各自的 data。
+3. 在 apps/api 用 Node 24 执行 pnpm build，分别运行 pnpm workbench MSH、pnpm workbench MC 和 pnpm dev。apps/web 设置 GATEWAY=http://127.0.0.1:3011 后运行 pnpm dev --host 127.0.0.1 --port 5183。
+4. 校管理员映射为 MSH 学校管理员与本实例 MC 系统管理员。教师映射为 MSH 普通教师和 MC 值日教师，初始班级范围为空，由管理员授权。Agent 仍需单独配置可验证的班级等映射。已有同名冲突须人工核对。启动及进入工作台时重试开通。退出 CampusTalk 后内嵌服务拒绝后续请求。
+
+## Cloudflare Tunnel 入口
+
+campustalk.cc.cd 使用单独的命名隧道。cloudflared 将请求交给仅监听 127.0.0.1:38081 的 edge。它只提供 apps/web/dist 与受控 API 转发，不对外提供 Vite、数据库、工作台内部开通接口或本地凭据。主机名白名单固定。不要对登录、API、跳转和工作台设置强制缓存。
+
+在本机配置 CT_PUBLIC_ORIGIN=https://campustalk.cc.cd，保留 FRONTEND_ORIGIN 指向本机。构建 apps/web 和 apps/api。恢复服务时先启动专用 MySQL 与工作台，随后在 apps/api 运行以下各进程。无需启动 Vite。
+
+~~~sh
+node --env-file=.env dist/apps/api/src/managed/start.js MSH
+node --env-file=.env dist/apps/api/src/managed/start.js MC
+node --env-file=.env dist/apps/api/src/server.js
+pnpm edge
+cloudflared tunnel --config .campus-services/cloudflare/config.yml run
+~~~
+
+工作台子域名需独立取得 DNS 发布许可，配置两条 DNS 记录后设置 CT_PUBLIC_WORKBENCHES=1 并重启 edge。开启后，主站和子域名使用各自的 Secure、HttpOnly、SameSite=Strict 主机 Cookie。一次性跳转码限定目标域且 15 秒失效。不要在日志中记录跳转路径和 Cookie。账号授权证书、单隧道凭据、配置和日志放在 Git 与 Docker 排除目录，运行隧道只需单隧道凭据。保持本机在线。该模式依赖本机数据库与服务，未配置跨主机容灾。

@@ -11,6 +11,7 @@ import { z } from "zod";
 import { request, GatewayError } from "./api";
 import { useData, useWrite, Load } from "./hooks";
 import { named } from "./protocol";
+import { TeacherImport } from "./TeacherImport";
 type Mode = "login" | "school" | "teacher";
 export function Login({ refresh }: { refresh: () => void }) {
   const [mode, change] = useState<Mode>("login");
@@ -175,7 +176,12 @@ export function SchoolPanel({
             <School />
             {data.name ?? (data.canBind ? "绑定学校" : "学校信息")}
           </h2>
-          {data.admin && <TeacherRegistration />}
+          {data.admin && (
+            <>
+              <TeacherRegistration />
+              <TeacherImport />
+            </>
+          )}
           {data.admin && (
             <>
               <p>
@@ -314,7 +320,7 @@ function TeacherRegistration() {
         {error && <p role="alert">{error}</p>}
         {created && (
           <p role="status">
-            已创建 {created}。请教师登录后输入邀请码绑定学校。
+            已创建 {created}。已绑定本校，请使用校园账号进入工作台。
           </p>
         )}
       </form>
