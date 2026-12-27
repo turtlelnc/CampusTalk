@@ -1,5 +1,6 @@
 import type { Document } from "@prisma/client";
 import { get, save, json, check, audit, db, type Tx } from "./core.js";
+import { publicEventPayload } from "./public-content.js";
 import type { TaskEvent, Artifact } from "./shared.js";
 import type { Request, Response } from "express";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -38,7 +39,12 @@ export async function send(
 	s.seq++;
 	await save(tx, row, s);
 	await tx.taskEvent.create({
-		data: { taskId: row.id, seq: s.seq, type, payload: json(payload) },
+		data: {
+			taskId: row.id,
+			seq: s.seq,
+			type,
+			payload: json(publicEventPayload(type, payload)),
+		},
 	});
 }
 export async function transition(
@@ -103,7 +109,12 @@ export async function stream(
 		});
 		for (const e of events) {
 			n = e.seq;
-			const data = { ...e, task_id: id, eventId: String(n) };
+			const data = {
+				...e,
+				payload: publicEventPayload(e.type, e.payload),
+				task_id: id,
+				eventId: String(n),
+			};
 			if (
 				!res.write(
 					`id: ${n}\nevent: ${e.type}\ndata: ${JSON.stringify(data)}\n\n`,

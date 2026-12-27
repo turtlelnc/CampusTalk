@@ -16,6 +16,7 @@ import {
 	type Document,
 } from "@prisma/client";
 import { z } from "zod";
+import { safeAssistantText } from "./public-content.js";
 export const db = new PrismaClient();
 export type Tx = Prisma.TransactionClient;
 export const uid = () => randomUUID() as string;
@@ -178,11 +179,20 @@ export async function save(tx: Tx, row: Document, body: unknown) {
 	row.revision++;
 	row.body = json(body) as Prisma.JsonValue;
 }
-export const expose = (row: Omit<Document, "bytes">) => ({
-	...(row.body as object),
-	id: row.id,
-	revision: row.revision,
-});
+export const expose = (row: Omit<Document, "bytes">) => {
+	const body = row.body as object;
+	const message = body as { role?: unknown; content?: unknown };
+	return {
+		...body,
+		...(row.kind === "message" &&
+		message.role === "assistant" &&
+		typeof message.content === "string"
+			? { content: safeAssistantText(message.content) }
+			: {}),
+		id: row.id,
+		revision: row.revision,
+	};
+};
 export async function list(
 	tx: Tx,
 	owner: string,
