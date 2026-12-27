@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BookOpen,
   School,
@@ -154,6 +154,20 @@ const membership = z.object({
   admin: z.boolean(),
   canBind: z.boolean(),
 });
+async function readSchool(signal?: AbortSignal) {
+  let expires: string | null = null;
+  const school = await request(
+    "/school",
+    membership,
+    undefined,
+    "GET",
+    signal,
+    (headers) => {
+      expires = headers.get("X-Invite-Expires");
+    },
+  );
+  return { ...school, expires: expires as string | null };
+}
 const invitation = z.object({ code: z.string(), expiresAt: z.string() });
 export function SchoolPanel({
   version,
@@ -162,10 +176,36 @@ export function SchoolPanel({
   version: number;
   refresh: () => void;
 }) {
-  const { data, error } = useData("school", version, (signal) =>
-    request("/school", membership, undefined, "GET", signal),
-  );
+  const [check, recheck] = useState(0);
+
+  const [code, enter] = useState("");
+  const [attempted, submit] = useState(false);
+  const invalid = !/^[0-9a-f]{16}$/i.test(code);
   const [invite, setInvite] = useState<z.infer<typeof invitation>>();
+  const { data, error } = useData(
+    "school:" + (invite?.expiresAt ?? ""),
+    version + check,
+    readSchool,
+  );
+  const active =
+    invite &&
+    invite.expiresAt === data?.expires &&
+    Date.parse(invite.expiresAt) > Date.now();
+  useEffect(() => {
+    if (!active || !invite) return;
+    const sync = () => recheck((n) => n + 1);
+    const poll = window.setInterval(sync, 15000);
+    const timeout = window.setTimeout(
+      sync,
+      Math.max(0, Date.parse(invite.expiresAt) - Date.now()),
+    );
+    window.addEventListener("focus", sync);
+    return () => {
+      clearInterval(poll);
+      clearTimeout(timeout);
+      window.removeEventListener("focus", sync);
+    };
+  }, [active, invite]);
   const [copy, setCopy] = useState("");
   const { busy, error: failure, run } = useWrite(refresh);
   return (
@@ -187,20 +227,42 @@ export function SchoolPanel({
               <p>
                 将邀请码交给一名教师。有效期 24 小时，重新生成会使旧码失效。
               </p>
-              {invite && (
+              {invite && !busy && !active && (
+                <p role="status">
+                  {Date.parse(invite.expiresAt) <= Date.now()
+                    ? "邀请码已过期"
+                    : data.expires === "inactive"
+                      ? "邀请码已使用"
+                      : data.expires
+                        ? "邀请码已被替换"
+                        : "无法验证邀请码，请刷新重试"}
+                </p>
+              )}
+              {invite && active && (
                 <>
                   <div className="invite">
                     <code>{invite.code}</code>
                     <button
                       aria-label="复制邀请码"
-                      onClick={async () => {
-                        try {
-                          await navigator.clipboard.writeText(invite.code);
-                          setCopy("已复制");
-                        } catch {
-                          setCopy("请手动复制");
-                        }
-                      }}
+                      disabled={busy}
+                      onClick={() =>
+                        run(async () => {
+                          const latest = await readSchool();
+                          if (
+                            latest.expires !== invite.expiresAt ||
+                            Date.parse(invite.expiresAt) <= Date.now()
+                          ) {
+                            setCopy("");
+                            return;
+                          }
+                          try {
+                            await navigator.clipboard.writeText(invite.code);
+                            setCopy("已复制");
+                          } catch {
+                            setCopy("请手动复制");
+                          }
+                        })
+                      }
                     >
                       {copy === "已复制" ? <Check /> : <Copy />}
                       {copy}
@@ -229,7 +291,8 @@ export function SchoolPanel({
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                const code = new FormData(e.currentTarget).get("code");
+                submit(true);
+                if (invalid) return;
                 void run(async () => {
                   await request(
                     "/school/bind",
@@ -242,13 +305,23 @@ export function SchoolPanel({
               <label>
                 学校邀请码
                 <input
-                  required
                   name="code"
-                  pattern="[a-fA-F0-9]{16}"
-                  maxLength={16}
-                  placeholder="输入学校管理员提供的 16 位邀请码"
+                  aria-required="true"
+                  aria-describedby="inviteHelp"
+                  aria-invalid={attempted && invalid}
+                  value={code}
+                  onChange={(e) => enter(e.target.value.trim().toUpperCase())}
+                  placeholder="粘贴学校邀请码"
                 />
               </label>
+              <small id="inviteHelp">
+                请输入学校管理员提供的 16 位邀请码，仅限数字和字母 A–F。
+              </small>
+              {attempted && invalid && (
+                <p role="alert">
+                  邀请码格式不正确，请检查字符和位数（当前 {code.length} 位）。
+                </p>
+              )}
               <button className="primary" disabled={busy}>
                 绑定学校
               </button>

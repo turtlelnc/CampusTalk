@@ -76,10 +76,21 @@ export const task = z.object({
   error: z.unknown().optional(),
 });
 export type Task = z.infer<typeof task>;
+// Old, model-generated column captions sometimes contained stale review state.
+const caption = z.string().transform(
+  (text) =>
+    text
+      .replace(
+        /[,，、]\s*[待未已](?:复核|核实|核对|确认|审核|核查)(?=[）)]$)/,
+        "",
+      )
+      .replace(/[（(](?:[待未已](?:核实|核对|确认|审核|复核|核查))[）)]$/, "")
+      .trim() || text,
+);
 export const field = z.object({
   id,
   key: id,
-  label: z.string(),
+  label: caption,
   type: z.enum([
     "string",
     "integer",
@@ -118,7 +129,9 @@ export const fact = z.object({
   schema_version: rev,
   revision: rev,
   dependencies: z.array(id),
-  evidence: z.array(z.object({ source_type: id, source_id: id })),
+  evidence: z.array(
+    z.object({ source_type: id, source_id: id, reason: z.string().optional() }),
+  ),
 });
 export type Fact = z.infer<typeof fact>;
 export const view = z.object({
@@ -133,7 +146,7 @@ export const view = z.object({
     .array(
       z.object({
         field_id: id,
-        label: z.string(),
+        label: caption,
         unit: z.string().optional(),
       }),
     )

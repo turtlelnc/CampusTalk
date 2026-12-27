@@ -88,7 +88,7 @@ test("sessions, approvals, tools, clarification, cancellation and campus systems
   await button(page, "停止任务").click();
   await expect(page.getByText(/已停止/)).toBeVisible();
   await button(page, "校园集成").click();
-  await expect(page.getByText(/MC ·/)).toBeVisible();
+  await expect(page.getByText("学校信息")).toBeVisible();
   await button(page, "审批").click();
   await expect(page.locator(".user")).toHaveCount(3);
 });
@@ -366,10 +366,8 @@ test("chat uploads an attachment and submits only its server id", async ({
   await page.getByLabel("消息", { exact: true }).fill("批改");
   await button(page, "发送").click();
   await expect.poll(() => attached).toEqual(["uploaded"]);
-  await button(page, "MSH 作业").click();
-  await expect(page.getByText("MES-Homework", { exact: true })).toBeVisible();
-  await button(page, "MC 德育").click();
-  await expect(page.getByText("MES-MoralScore", { exact: true })).toBeVisible();
+  await expect(button(page, "MSH 作业")).toHaveCount(0);
+  await expect(button(page, "MC 德育")).toHaveCount(0);
 });
 
 test("voice transcription leaves an editable unsent draft", async ({

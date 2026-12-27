@@ -1,3 +1,4 @@
+import { clientId } from "./api";
 import { useState, useRef, type ComponentType } from "react";
 import Markdown from "react-markdown";
 import { z } from "zod";
@@ -23,7 +24,7 @@ import {
   type Field,
   type Fact,
 } from "./protocol";
-import { key, list, request } from "./api";
+import { key, list, request, GatewayError } from "./api";
 import { Load, useData, useWrite } from "./hooks";
 import { Fields, Modal } from "./Editor";
 import { Chart } from "./Chart";
@@ -76,15 +77,32 @@ function Action({
       <Fields
         fields={fields}
         initial={Object.fromEntries(
-          fields.map((f) => [f.id, r?.values[f.id] ?? null]),
+          fields.map((f) => [
+            f.id,
+            r?.values[f.id] ??
+              r?.facts.find(
+                (item) =>
+                  item.field_id === f.id && item.status !== "superseded",
+              )?.value ??
+              null,
+          ]),
         )}
         label={label}
         busy={busy}
-        submit={(args) =>
+        submit={(values) =>
           run(async () => {
+            const args = Object.fromEntries(
+              Object.entries(values).filter(
+                ([key, val]) =>
+                  val !== null &&
+                  (action.id !== "edit_record" || r?.values[key] !== val),
+              ),
+            );
+            if (!Object.keys(args).length)
+              throw new GatewayError(422, "请填写需要保存的内容。");
             const payload = JSON.stringify(args);
             if (last.current.payload !== payload)
-              last.current = { payload, client: crypto.randomUUID() };
+              last.current = { payload, client: clientId() };
             const result = await request(
               "/views/" + key(view.id) + "/actions",
               z.object({ task_id: id.optional() }),
@@ -105,6 +123,11 @@ function Action({
       {error && <p role="alert">{error}</p>}
     </>
   );
+  if (
+    action.id === "edit_record" &&
+    r?.facts.some((x) => x.status === "pending" || x.status === "conflicted")
+  )
+    return <small>请先逐项审核</small>;
   if (view.type === "form") return form;
   return (
     <>
@@ -124,6 +147,11 @@ function Table(p: Props) {
   const { view: v, rows } = p;
   return (
     <div className="scroll">
+      {v.actions
+        .filter((a) => a.id === "create_record")
+        .map((a) => (
+          <Action key={a.id} p={p} action={a} />
+        ))}
       <table>
         <thead>
           <tr>
@@ -137,13 +165,12 @@ function Table(p: Props) {
           {rows.map((r) => (
             <tr key={r.id}>
               {v.columns.map((c) => {
-                const value = r.values[c.field_id],
-                  f = r.facts.find(
-                    (f) =>
-                      f.field_id === c.field_id &&
-                      f.value === value &&
-                      f.status !== "superseded",
-                  );
+                const f = r.facts.find(
+                    (item) =>
+                      item.field_id === c.field_id &&
+                      item.status !== "superseded",
+                  ),
+                  value = r.values[c.field_id] ?? f?.value;
                 return (
                   <td key={c.field_id}>
                     {typeof value === "number" &&
@@ -167,9 +194,11 @@ function Table(p: Props) {
               })}
               {!!v.actions.length && (
                 <td>
-                  {v.actions.map((a) => (
-                    <Action key={a.id} p={p} r={r} action={a} />
-                  ))}
+                  {v.actions.map((a) =>
+                    a.id === "create_record" ? null : (
+                      <Action key={a.id} p={p} r={r} action={a} />
+                    ),
+                  )}
                 </td>
               )}
             </tr>
@@ -295,8 +324,15 @@ export function Block({
       if (
         !rows.every(
           (r) =>
-            fields.every((f) => valid(f, r.values[f.id] ?? null)) &&
-            r.facts.every((f) => f.subject_id === r.id),
+            fields.every((f) => {
+              const value = r.values[f.id];
+              if (value != null) return valid(f, value);
+              const item = r.facts.find((x) => x.field_id === f.id);
+              return item
+                ? item.status === "superseded" ||
+                    (item.status !== "confirmed" && valid(f, item.value))
+                : !f.required;
+            }) && r.facts.every((f) => f.subject_id === r.id),
         )
       )
         return null;
@@ -330,7 +366,9 @@ export function Block({
         {!C || data === null ? (
           <p>暂不支持此视图或结构版本</p>
         ) : data ? (
-          data.rows.length || definition.type === "form" ? (
+          data.rows.length ||
+          definition.type === "form" ||
+          definition.type === "table" ? (
             <C
               key={data.v.revision}
               {...rest}

@@ -80,6 +80,7 @@ export function TaskPanel({
   const [snapshot, set] = useState(initial),
     [connection, warn] = useState(""),
     [attempt, retry] = useState(0);
+  const [progress, report] = useState("");
   const [submitted, mark] = useState<string[]>([]);
   const [answer, type] = useState("");
   const { run, busy, error } = useWrite(refresh);
@@ -112,6 +113,12 @@ export function TaskPanel({
       cursor.current = p.seq;
       warn("");
       const x = p.payload;
+      if (x.name === "create_space") {
+        if (p.event === "tool.started") report("正在校验空间字段和记录…");
+        if (p.event === "tool.failed") report("记录未通过校验，正在核对原文…");
+        if (p.event === "tool.completed")
+          report("信息空间已生成，正在整理回复…");
+      }
       const s = status.safeParse(
         p.event === "task.status" ? x.status : terminal.get(p.event),
       );
@@ -201,6 +208,9 @@ export function TaskPanel({
           </button>
         )}
       </header>
+      {snapshot.status === "running" && progress && (
+        <p role="status">{progress}</p>
+      )}
       {!done && connection && (
         <p role="status">
           {connection}
@@ -210,9 +220,13 @@ export function TaskPanel({
       {error && <p role="alert">{error}</p>}
       {snapshot.status === "failed" && (
         <p role="alert">
-          {snapshot.error === "VERIFY_IN_MSH"
-            ? "请在 MSH 核实执行结果。"
-            : "未能完成请求，请检查授权或模型配置。"}
+          {snapshot.error === "SPACE_NOT_CREATED"
+            ? "记录未通过校验，未创建空间。请补充原始记录，区分事实、推断和计划后重试。"
+            : snapshot.error === "INVALID_TOOL_RESPONSE"
+              ? "模型返回了无效工具指令，请检查空间列表后再试。"
+              : snapshot.error === "VERIFY_IN_MSH"
+                ? "请在 MSH 核实执行结果。"
+                : "未能完成请求，请检查授权或模型配置。"}
         </p>
       )}
       {(snapshot.status === "completed" ||

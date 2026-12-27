@@ -1,13 +1,23 @@
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { useState, useRef, useEffect } from "react";
 import { Dictate, ReadAloud } from "./Voice";
 import { ArrowUp, Plus, X, FileText } from "lucide-react";
 import { z } from "zod";
-import { GatewayError, request, key, list } from "./api";
+import { clientId, GatewayError, request, key, list } from "./api";
 import { session, message, model, id, status } from "./protocol";
 import { Load, useData, useWrite } from "./hooks";
 import type { Live } from "./Space";
+import { QuickSetup } from "./Providers";
+export type Draft = {
+  text: string;
+  files: { id: string; name: string }[];
+  effort: string;
+};
+const grading = "请批改附件中的作业。班级 ID：　作业 ID：　学生 ID：";
 export function Chat({
-  setup,
+  drafts,
+  source,
   modelId,
   choose,
   sid,
@@ -17,7 +27,8 @@ export function Chat({
   open,
   seed,
 }: {
-  setup: () => void;
+  drafts: Map<string, Draft>;
+  source?: { id: string; name: string; back: () => void };
   modelId: string;
   choose: (value: string) => void;
   sid?: string;
@@ -31,8 +42,16 @@ export function Chat({
     ]);
     return { messages, models: models.filter((m) => m.configured) };
   });
-  const [text, type] = useState(seed),
-    [effort, level] = useState("");
+  const draftKey = sid
+    ? "session:" + sid
+    : source
+      ? "space:" + source.id
+      : "new";
+  const draft = drafts.get(draftKey);
+  const [text, type] = useState(draft?.text ?? seed),
+    [effort, level] = useState(draft?.effort ?? ""),
+    [setup, configure] = useState(false);
+  const input = useRef<HTMLTextAreaElement>(null);
   const current = data?.models.find((m) => m.id === modelId) ?? data?.models[0];
   const write = useWrite(refresh);
   const bottom = useRef<HTMLDivElement>(null);
@@ -40,7 +59,11 @@ export function Chat({
   useEffect(() => {
     if (count) bottom.current?.scrollIntoView({ block: "nearest" });
   }, [count]);
-  const [files, setFiles] = useState<{ id: string; name: string }[]>([]);
+  const [files, setFiles] = useState<Draft["files"]>(draft?.files ?? []);
+  useEffect(() => {
+    if (text || files.length) drafts.set(draftKey, { text, files, effort });
+    else drafts.delete(draftKey);
+  }, [draftKey, drafts, text, files, effort]);
   const picker = useRef<HTMLInputElement>(null);
   function upload(list: FileList | null) {
     const selected = Array.from(list ?? []);
@@ -81,7 +104,7 @@ export function Chat({
   function send() {
     if (!current || !text.trim() || write.busy) return;
     const body = {
-      content: text,
+      content: source ? text + "\n（信息空间 ID：" + source.id + "）" : text,
       attachments: files.map((x) => x.id),
       model_id: current.id,
       reasoning_effort: current.reasoning_efforts.includes(effort)
@@ -92,7 +115,7 @@ export function Chat({
     const last = previous.current;
     if (last.payload !== payload) {
       last.payload = payload;
-      last.id = crypto.randomUUID();
+      last.id = clientId();
     }
     void write.run(async () => {
       last.session ??= (
@@ -104,6 +127,7 @@ export function Chat({
         { ...body, client_message_id: last.id },
       );
       last.payload = "";
+      drafts.delete(draftKey);
       setFiles([]);
       type("");
       open(last.session);
@@ -126,11 +150,15 @@ export function Chat({
                         type="button"
                         key={x}
                         onClick={() => {
-                          type(
-                            x === "批改学生作业"
-                              ? "请批改附件中的作业，班级、作业和学生 ID 为："
-                              : x,
+                          const prompt = x === "批改学生作业" ? grading : x;
+                          type((old) =>
+                            old.includes(prompt)
+                              ? old
+                              : old +
+                                (old && old !== seed ? "\n" : "") +
+                                prompt,
                           );
+                          input.current?.focus();
                           if (x === "批改学生作业") picker.current?.click();
                         }}
                       >
@@ -144,8 +172,57 @@ export function Chat({
             {data.messages.map((m) => (
               <div key={m.id} className={m.role}>
                 <strong>{m.role === "user" ? "我" : "CampusTalk"}</strong>
-                <p>{m.content}</p>
-                {m.role === "assistant" && <ReadAloud text={m.content} />}
+                {m.role === "user" ? (
+                  <p>{m.content}</p>
+                ) : /<[｜|]{2}DSML[｜|]{2}/i.test(m.content) ? (
+                  <p>模型返回的工具指令未执行，请核对任务结果。</p>
+                ) : (
+                  <Markdown
+                    skipHtml
+                    remarkPlugins={[remarkGfm]}
+                    allowedElements={[
+                      "p",
+                      "strong",
+                      "em",
+                      "del",
+                      "ul",
+                      "ol",
+                      "li",
+                      "blockquote",
+                      "code",
+                      "pre",
+                      "h2",
+                      "h3",
+                      "h4",
+                      "table",
+                      "thead",
+                      "tr",
+                      "th",
+                      "tbody",
+                      "td",
+                      "br",
+                    ]}
+                    unwrapDisallowed
+                    components={{
+                      table: ({ children }) => (
+                        <div className="scroll">
+                          <table>{children}</table>
+                        </div>
+                      ),
+                    }}
+                  >
+                    {m.content}
+                  </Markdown>
+                )}
+                {m.role === "assistant" && (
+                  <ReadAloud
+                    text={
+                      /<[｜|]{2}DSML[｜|]{2}/i.test(m.content)
+                        ? "模型返回的工具指令未执行，请核对任务结果。"
+                        : m.content
+                    }
+                  />
+                )}
               </div>
             ))}
           </div>
@@ -161,6 +238,26 @@ export function Chat({
               send();
             }}
           >
+            {source && (
+              <button
+                type="button"
+                className="contextLink"
+                onClick={source.back}
+              >
+                返回空间 · {source.name}
+              </button>
+            )}
+            {!current && (
+              <small className="draftHint">
+                可先编辑草稿，添加模型后即可发送。选择附件会立即上传。
+              </small>
+            )}
+            {text.includes("批改附件") && (
+              <small className="draftHint">
+                请从校方作业系统的班级、作业详情和学生名册核对相应
+                ID。找不到时请联系学校管理员。
+              </small>
+            )}
             {write.error && <p role="alert">{write.error}</p>}
             <input
               ref={picker}
@@ -188,9 +285,12 @@ export function Chat({
             ))}
             <textarea
               aria-label="消息"
-              disabled={!current || write.busy}
+              ref={input}
+              disabled={write.busy}
               placeholder={
-                current ? "输入消息，Shift + Enter 换行" : "请先添加模型提供商"
+                current
+                  ? "输入消息，Shift + Enter 换行"
+                  : "输入消息，添加模型后发送"
               }
               value={text}
               onChange={(e) => type(e.target.value)}
@@ -221,7 +321,11 @@ export function Chat({
                 disabled={write.busy}
               />
               {!current && (
-                <button type="button" className="setup" onClick={setup}>
+                <button
+                  type="button"
+                  className="setup"
+                  onClick={() => configure(true)}
+                >
                   添加提供商
                 </button>
               )}
@@ -261,6 +365,17 @@ export function Chat({
               </button>
             </footer>
           </form>
+          {setup && (
+            <div className="providerList quickSetup">
+              <QuickSetup
+                close={() => {
+                  configure(false);
+                  requestAnimationFrame(() => input.current?.focus());
+                }}
+                refresh={refresh}
+              />
+            </div>
+          )}
           <div ref={bottom} />
         </>
       )}

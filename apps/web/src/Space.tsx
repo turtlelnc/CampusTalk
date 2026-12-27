@@ -10,7 +10,12 @@ export type Live = {
   refresh: () => void;
   track: (id: string) => void;
 };
-export function Space({ id, ...live }: Live & { id: string }) {
+export function Space({
+  id,
+  ask,
+  sessionId,
+  ...live
+}: Live & { sessionId?: string; id: string; ask: () => void }) {
   const [tab, show] = useState("空间概览"),
     [selected, inspect] = useState<Fact>(),
     [pendingOnly, filter] = useState(false);
@@ -38,7 +43,22 @@ export function Space({ id, ...live }: Live & { id: string }) {
       .filter((s) => s.version === f.schema_version)
       .flatMap((s) => s.fields)
       .find((x) => x.id === f.field_id);
-  const label = (f: Fact) => field(f)?.label ?? f.field_id;
+  const label = (f: Fact) => {
+    const name = field(f)?.label ?? f.field_id;
+    const row = records.find((r) => r.id === f.subject_id);
+    const subject = row?.facts.find(
+      (x) =>
+        x.id !== f.id &&
+        x.status !== "superseded" &&
+        typeof x.value === "string" &&
+        /^(学生|姓名|学生姓名|学生代号|学号|对象|名称)$/.test(
+          field(x)?.label ?? "",
+        ),
+    );
+    return subject && !name.includes(String(subject.value))
+      ? String(subject.value) + " · " + name
+      : name;
+  };
   const facts = [
     ...new Map(
       [...records.flatMap((r) => r.facts), ...pending].map((f) => [f.id, f]),
@@ -92,11 +112,29 @@ export function Space({ id, ...live }: Live & { id: string }) {
             />
             只看待处理信息
           </label>
-          <Queue
-            items={pendingOnly ? unresolved : facts}
-            inspect={inspect}
-            label={label}
-          />
+          {pendingOnly && !unresolved.length ? (
+            <p>
+              没有待确认的信息。
+              <button onClick={() => filter(false)}>查看全部记录</button>
+            </p>
+          ) : !facts.length ? (
+            <section className="panel">
+              <h2>暂无记录</h2>
+              <p>
+                向 AI
+                描述要跟踪的学习情况。记录保存后，可在这里核对事实、推断、计划和来源证据。
+              </p>
+              <button className="outlined" onClick={ask}>
+                向 AI 描述学习情况
+              </button>
+            </section>
+          ) : (
+            <Queue
+              items={pendingOnly ? unresolved : facts}
+              inspect={inspect}
+              label={label}
+            />
+          )}
           {schemas.map((s) => (
             <details key={s.id + s.version}>
               <summary>
@@ -151,6 +189,7 @@ export function Space({ id, ...live }: Live & { id: string }) {
           </div>
         ) : (
           <Review
+            sessionId={sessionId}
             f={selected}
             label={label(selected)}
             field={field(selected)}

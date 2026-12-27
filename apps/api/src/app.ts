@@ -262,7 +262,9 @@ export function app() {
 		});
 	}
 	route("get", "/auth/me", profile);
-	route("get", "/school", membership);
+	route("get", "/school", (user, _id, _req, res) =>
+		membership(user, (expiry) => res.set("X-Invite-Expires", expiry)),
+	);
 	router.post(
 		"/school/imports",
 		multer({
