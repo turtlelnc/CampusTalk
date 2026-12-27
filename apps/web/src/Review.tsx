@@ -16,8 +16,9 @@ import {
   valid,
 } from "./protocol";
 import { Modal, Input } from "./Editor";
-import { useWrite } from "./hooks";
-import { key, request } from "./api";
+import { useWrite, useData } from "./hooks";
+import { message } from "./protocol";
+import { key, request, list } from "./api";
 export function Badge({ fact: f }: { fact: Fact }) {
   return (
     <span className={"badge " + f.status}>
@@ -72,13 +73,32 @@ export function Queue({
     </section>
   );
 }
+function Original({ session, source }: { session: string; source: string }) {
+  const { data, error } = useData(
+    session + "-" + source,
+    0,
+    async (signal) =>
+      (
+        await list("/sessions/" + key(session) + "/messages", message, signal)
+      ).find((m) => m.id === source && m.role === "user")?.content ??
+      "原始消息不可用",
+  );
+  return (
+    <details>
+      <summary>查看原始消息</summary>
+      <p>{error ?? data ?? "正在获取消息…"}</p>
+    </details>
+  );
+}
 export function Review({
+  sessionId,
   f,
   field,
   close,
   refresh,
   label,
 }: {
+  sessionId?: string;
   f: Fact;
   field?: Field;
   close: () => void;
@@ -109,10 +129,30 @@ export function Review({
         主体 {f.subject_id} · 结构 v{f.schema_version} · 修订 {f.revision}
       </p>
       <h3>来源与证据</h3>
+      {sessionId &&
+        f.evidence
+          .filter((x) => x.source_type === "user_message")
+          .map((x) => (
+            <Original
+              key={x.source_id}
+              session={sessionId}
+              source={x.source_id}
+            />
+          ))}
       {f.evidence.length ? (
         f.evidence.map((e, i) => (
           <p key={i}>
-            {e.source_type} · {e.source_id}
+            {e.source_type === "user_message"
+              ? "教师原始消息"
+              : e.source_type === "correct"
+                ? "人工更正"
+                : e.source_type === "confirm"
+                  ? "人工确认"
+                  : e.source_type === "reject"
+                    ? "人工拒绝"
+                    : e.source_type}{" "}
+            · {e.source_id}
+            {e.reason && <span>　更正依据：{e.reason}</span>}
           </p>
         ))
       ) : (
@@ -134,6 +174,7 @@ export function Review({
               更正依据
               <input
                 required
+                maxLength={120}
                 value={reason}
                 onChange={(e) => explain(e.target.value)}
               />

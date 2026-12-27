@@ -13,8 +13,9 @@ export type Live = {
 export function Space({
   id,
   ask,
+  sessionId,
   ...live
-}: Live & { id: string; ask: () => void }) {
+}: Live & { sessionId?: string; id: string; ask: () => void }) {
   const [tab, show] = useState("空间概览"),
     [selected, inspect] = useState<Fact>(),
     [pendingOnly, filter] = useState(false);
@@ -42,7 +43,22 @@ export function Space({
       .filter((s) => s.version === f.schema_version)
       .flatMap((s) => s.fields)
       .find((x) => x.id === f.field_id);
-  const label = (f: Fact) => field(f)?.label ?? f.field_id;
+  const label = (f: Fact) => {
+    const name = field(f)?.label ?? f.field_id;
+    const row = records.find((r) => r.id === f.subject_id);
+    const subject = row?.facts.find(
+      (x) =>
+        x.id !== f.id &&
+        x.status !== "superseded" &&
+        typeof x.value === "string" &&
+        /^(学生|姓名|学生姓名|学生代号|学号|对象|名称)$/.test(
+          field(x)?.label ?? "",
+        ),
+    );
+    return subject && !name.includes(String(subject.value))
+      ? String(subject.value) + " · " + name
+      : name;
+  };
   const facts = [
     ...new Map(
       [...records.flatMap((r) => r.facts), ...pending].map((f) => [f.id, f]),
@@ -173,6 +189,7 @@ export function Space({
           </div>
         ) : (
           <Review
+            sessionId={sessionId}
             f={selected}
             label={label(selected)}
             field={field(selected)}
