@@ -1,0 +1,47 @@
+# Interface design
+
+[Architecture](architecture.md) · [Development](development.md)
+
+A teacher reviewing work needs to see **what changed, why it matters and
+what confirming will do**. Keep the evidence next to the decision. In the
+[math review example](assets/space.png), the trend occupies the main area
+and the review queue identifies each item as a fact, inference or plan.
+
+Use [Apple's Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/)
+for interaction, hierarchy, user control and accessibility. Apply
+[Claude's frontend-design guidance](https://github.com/turtlelnc/design-standards/blob/main/frontend-design/SKILL.md)
+to typography, layout and copy. Follow the
+[platform guidance](https://github.com/turtlelnc/design-standards/tree/main/human-interface-guidelines)
+for native keyboard, touch and navigation conventions. When aesthetic advice
+conflicts with usability, prioritize the HIG.
+
+## Make the decision clear
+
+- Lead with the task and the relevant school, class or student. Keep one
+  primary action visible. Put supporting metadata and history a step away.
+- Use the same Chinese verb throughout a flow. For a grading confirmation,
+  name the assignment, student, files and destination. Give cancel and review
+  actions clear labels. Preserve drafts when opening model settings.
+- Distinguish pending, confirmed and failed states with text and shape.
+  Explain recovery. On an uncertain submission, guide the teacher to check the
+  original record. A retry button could create a duplicate.
+- For charts, pair units and labels with keyboard-accessible values and a
+  readable table. Avoid relying on color or hover alone.
+
+## Use the existing visual language
+
+Reuse [the web stylesheet](../apps/web/src/style.css). The system font stack
+supports Chinese and Latin text. Use `#182c2b` for primary text, `--muted` for
+secondary text and `--green` for emphasis. Group related information with
+spacing and alignment. Reserve borders for real boundaries, such as table
+rows or an approval preview. Keep motion short and tied to the user's action.
+
+## Review a change
+
+Run `pnpm e2e`, then inspect the affected flow at desktop and phone widths
+using fictional data. Verify keyboard order, visible focus, Escape and focus
+return, screen reader labels, enlarged text, contrast, touch targets and
+reduced motion. Check empty, loading, error, conflict and success states.
+Include screenshots of changed layouts in the PR after checking for personal
+data. For documentation, provide descriptive alt text and a text route to
+the same example.

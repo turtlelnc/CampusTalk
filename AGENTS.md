@@ -2,82 +2,74 @@
 
 ## 1. Project Overview
 
-This is a TypeScript Monorepo project.
+CampusTalk is a TypeScript monorepo. Use Node.js 24, pnpm 10.34.10,
+React 19 and Vite, Express 5, Prisma and MySQL 8.4. The API uses OpenAPI
+3.1 and Zod. Tests use Vitest, Supertest and Playwright.
 
-Technology stack:
-- Frontend: React + TypeScript + Vite
-- Backend: Node.js + Fastify + TypeScript
-- Database: MySQL
-- ORM: Prisma
-- Package manager: pnpm
-- API contract: OpenAPI
-- Testing: Vitest + Playwright
+Read [architecture](docs/architecture.md), [development](docs/development.md)
+and [security](SECURITY.md) before changing the system.
 
-## 2. Directory Ownership
+## 2. Single-agent workflow
 
-- apps/web: Frontend ownership
-- apps/api: Backend ownership
-- packages/shared: Shared ownership
-- contracts: Shared API contracts
-- tests/e2e: Shared integration tests
+One agent owns each change end to end. Trace the user action through the web
+client, contract, server and persistence. Update every affected consumer,
+test and guide in the same branch. No client or server handoff is required.
 
-Do not modify another developer's owned modules without coordination.
+- `apps/web` contains the React client, local mock and browser tests.
+- `apps/api` contains the API, runtime, integrations, migrations and API tests.
+- `packages/contracts` holds shared schemas and the generated OpenAPI document.
+- `docs` contains the guides and example assets.
 
 ## 3. General Rules
 
-- Use TypeScript.
-- Avoid unnecessary dependencies.
-- Follow existing project architecture.
-- Do not duplicate existing functionality.
-- Do not introduce breaking API changes without approval.
-- Never commit secrets, API keys or database passwords.
-- Never modify production data during development.
-- Do not run destructive database operations without explicit approval.
+- Use TypeScript, follow existing architecture and reuse existing functionality.
+  Avoid unnecessary dependencies. Use the root workspace and lockfile.
+- Obtain approval for breaking API changes.
+- Never commit secrets, API keys, passwords, real school data or local service
+  files. Never modify production data during development.
+- For UI changes, follow the [design guide](docs/design.md). Prioritize Apple's
+  Human Interface Guidelines, then apply Claude's frontend-design guidance
+  to the specific task. Check keyboard access, narrow screens and reduced motion.
+- Keep the English and Chinese README and security pages in sync. Use fictional
+  examples and descriptive alt text. Verify links and commands.
 
 ## 4. API Rules
 
-- Follow contracts/openapi.yaml.
-- Use RESTful API conventions.
-- Validate all incoming data.
-- Return consistent response structures.
-- Handle errors explicitly.
-- Keep authentication and authorization on the server.
+- Follow [the API guide](docs/api.md) and [OpenAPI](packages/contracts/openapi.yaml).
+  Edit Zod schemas and `apps/api/src/contract.ts`, then run `pnpm contract`.
+  Commit generated output without hand edits.
+- Follow REST conventions, validate incoming data, preserve response shapes
+  and handle failures explicitly. Keep authentication, authorization,
+  ownership and school checks on the server.
+- Treat model and upstream content as untrusted. Preserve approval checks,
+  request deduplication and audit records. Never replay an uncertain write.
 
 ## 5. Database Rules
 
-- Use Prisma migrations.
-- Never manually modify production database schema.
-- Do not delete or rewrite existing migrations.
-- Review migration SQL before applying it.
-- Use transactions for operations requiring atomicity.
+- Use Prisma migrations. Review SQL before applying it. Never delete or
+  rewrite existing migrations or manually alter production schemas.
+- Use transactions for atomic operations. Do not run destructive database
+  operations without explicit approval.
+- Run API tests only against a dedicated loopback `campustalk_test` database.
 
 ## 6. Git Rules
 
-- Never develop directly on main.
-- Use feature branches.
-- Keep commits focused.
-- Use conventional commit messages.
-- Never force-push shared branches.
-- Submit changes through Pull Requests.
-- Never commit another developer's unfinished changes.
+- Work on a feature branch and submit a pull request. Never develop directly
+  on `main` or force-push shared branches.
+- Use focused Conventional Commits. Preserve other people's unfinished work
+  and keep it out of your commits.
+- Follow the [release process](docs/development.md#releases) when asked to
+  publish. Never move a published tag.
 
 ## 7. Testing
 
-Before completing a task:
-- Run relevant tests.
-- Run TypeScript type checking.
-- Run lint.
-- Run production build when applicable.
-- Report all commands and their results.
+From the root, run `pnpm lint`, `pnpm typecheck`, `pnpm test` and, when
+applicable, `pnpm build`. Run `pnpm e2e` for user flows, `pnpm contract` for
+API or version changes and `pnpm audit --audit-level high` before release.
+See [setup and test isolation](docs/development.md) before running migrations.
 
 ## 8. Completion Report
 
-Every task must report:
-1. Files changed.
-2. Features implemented.
-3. Tests executed.
-4. Test results.
-5. Known issues.
-6. Follow-up requirements.
-
-Do not claim tests passed unless they actually passed.
+Report files changed, behavior, commands and actual test results, known
+issues and follow-up requirements. Identify skipped or blocked checks and
+their reasons. Never claim a test passed without running it.
