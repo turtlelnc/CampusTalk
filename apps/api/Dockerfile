@@ -5,10 +5,7 @@ COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY packages/contracts/package.json packages/contracts/
 COPY apps/api/package.json apps/api/
 RUN pnpm install --frozen-lockfile
-COPY packages/contracts/src packages/contracts/src
-COPY apps/api/prisma apps/api/prisma
-COPY apps/api/src apps/api/src
-COPY apps/api/tsconfig*.json apps/api/
+COPY . .
 WORKDIR /srv/apps/api
 RUN pnpm generate && pnpm build
 USER node

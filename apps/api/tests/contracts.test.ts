@@ -11,10 +11,13 @@ import {
 	applyAction,
 } from "../src/intelligence.js";
 import { artifact, event } from "../src/shared.js";
-test("OpenAPI mirrors and operation ids stay aligned", () => {
-	const a = readFileSync("../../contracts/openapi.yaml", "utf8");
-	expect(a).toBe(readFileSync("../../packages/contracts/openapi.yaml", "utf8"));
-	const doc = parse(a);
+test("OpenAPI matches the release and has unique operation IDs", () => {
+	const doc = parse(
+		readFileSync("../../packages/contracts/openapi.yaml", "utf8"),
+	);
+	const { version } = JSON.parse(readFileSync("../../package.json", "utf8"));
+	expect(version).toMatch(/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/);
+	expect(doc.info.version).toBe(version);
 	const ops = Object.values(
 		doc.paths as Record<string, Record<string, { operationId: string }>>,
 	).flatMap((p) => Object.values(p).map((x) => x.operationId));

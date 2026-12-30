@@ -1,15 +1,19 @@
 {
   "name": "campustalk",
+  "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@10.34.10",
   "scripts": {
-    "test": "pnpm --filter @campustalk/api test",
-    "build": "pnpm --filter @campustalk/api build",
-    "typecheck": "pnpm --filter @campustalk/api typecheck",
-    "lint": "pnpm --filter @campustalk/api lint",
     "dev": "pnpm --filter @campustalk/api dev",
+    "dev:web": "pnpm --filter @campustalk/web dev",
+    "dev:mock": "pnpm --filter @campustalk/web dev:mock",
     "generate": "pnpm --filter @campustalk/api generate",
     "migrate": "pnpm --filter @campustalk/api migrate",
-    "contract": "pnpm --filter @campustalk/api contract"
+    "contract": "pnpm --filter @campustalk/api contract",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "e2e": "pnpm --filter @campustalk/web e2e",
+    "build": "pnpm -r build"
   }
 }

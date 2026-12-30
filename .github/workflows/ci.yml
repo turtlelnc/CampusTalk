@@ -1,9 +1,8 @@
-name: CampusTalk API
+name: CampusTalk CI
 on:
   pull_request:
-    paths: ['apps/api/**', 'packages/contracts/**', 'contracts/**', 'pnpm*', 'package.json', 'compose.yaml', '.github/workflows/backend.yml']
   push:
-    branches: [dev/backend]
+    branches: [main]
 permissions:
   contents: read
 jobs:
@@ -33,5 +32,7 @@ jobs:
       - run: pnpm generate && pnpm migrate
       - run: pnpm contract && git diff --exit-code
       - run: pnpm lint && pnpm typecheck && pnpm test && pnpm build
+      - run: pnpm --filter @campustalk/web exec playwright install --with-deps chromium
+      - run: pnpm e2e
       - run: pnpm audit --audit-level high
       - run: docker build -f apps/api/Dockerfile .
