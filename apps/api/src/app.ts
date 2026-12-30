@@ -1,5 +1,5 @@
 import { createAccount } from "./school.js";
-import express, { type Response, type ErrorRequestHandler } from "express";
+import express, { type ErrorRequestHandler } from "express";
 import { randomBytes } from "node:crypto";
 import { parse } from "cookie";
 import { rateLimit } from "express-rate-limit";
