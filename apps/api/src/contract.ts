@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { stringify } from "yaml";
 import { z } from "zod";
 import * as c from "./shared.js";
@@ -355,9 +355,10 @@ for (const [method, names] of Object.entries({
 		};
 	}
 }
+const { version } = JSON.parse(readFileSync("../../package.json", "utf8"));
 const doc = {
 	openapi: "3.1.0",
-	info: { title: "CampusTalk Gateway", version: "0.1.0" },
+	info: { title: "CampusTalk Gateway", version },
 	servers: [{ url: "/api/v1" }],
 	paths,
 	components: {
@@ -401,8 +402,7 @@ const doc = {
 		},
 	},
 };
-for (const dir of ["../../contracts", "../../packages/contracts"])
-	writeFileSync(
-		`${dir}/openapi.yaml`,
-		stringify(doc, { aliasDuplicateObjects: false }),
-	);
+writeFileSync(
+	"../../packages/contracts/openapi.yaml",
+	stringify(doc, { aliasDuplicateObjects: false }),
+);

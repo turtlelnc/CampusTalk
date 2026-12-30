@@ -1,5 +1,5 @@
 {
-  "name": "campustalk-web",
+  "name": "@campustalk/web",
   "private": true,
   "type": "module",
   "scripts": {
