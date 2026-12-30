@@ -24,10 +24,10 @@ flowchart LR
 
 | Concern | Start here | Verify against |
 | --- | --- | --- |
-| Session and school access | [API routes](../apps/api/src/app.ts), [membership](../apps/api/src/school.ts) | [School UI](../apps/web/src/School.tsx), [API tests](../apps/api/tests/gateway.test.ts) |
+| Session and school access | [API routes](../apps/api/src/http), [membership](../apps/api/src/school.ts) | [School UI](../apps/web/src/School.tsx), [API tests](../apps/api/tests/gateway.test.ts) |
 | Message and event handling | [Task runtime](../apps/api/src/runtime.ts), [event stream](../apps/api/src/events.ts) | [Browser API](../apps/web/src/api.ts), [task UI](../apps/web/src/Task.tsx) |
 | Model capabilities and tools | [Providers](../apps/api/src/provider.ts), [tool registry](../apps/api/src/tools.ts) | [Model settings](../apps/web/src/Providers.tsx), [contract tests](../apps/api/tests/contracts.test.ts) |
-| Records and evidence | [Information spaces](../apps/api/src/intelligence.ts) | [Views](../apps/web/src/Views.tsx), [browser tests](../apps/web/e2e) |
+| Records and evidence | [Space rules](../apps/api/src/space.ts), [transactions](../apps/api/src/intelligence.ts) | [Views](../apps/web/src/Views.tsx), [browser tests](../apps/web/e2e) |
 | School actions | [Adapters](../apps/api/src/campus.ts), [approval](../apps/api/src/approval.ts), [grading](../apps/api/src/grading.ts) | [Workbenches](../apps/api/src/workbench.ts), [identity bridge](../apps/api/src/managed/bridge.ts) |
 
 ## From a message to a decision

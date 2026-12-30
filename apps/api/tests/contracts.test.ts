@@ -9,7 +9,7 @@ import {
 	defineView,
 	register,
 	applyAction,
-} from "../src/intelligence.js";
+} from "../src/space.js";
 import { artifact, event } from "../src/shared.js";
 test("OpenAPI matches the release and has unique operation IDs", () => {
 	const doc = parse(
