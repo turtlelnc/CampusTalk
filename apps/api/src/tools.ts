@@ -12,13 +12,8 @@ import {
 import { send, state, transition } from "./events.js";
 import { propose } from "./approval.js";
 import { connect } from "./campus.js";
-import {
-	blank,
-	register,
-	defineView,
-	applyAction,
-	locate,
-} from "./intelligence.js";
+import { blank, register, defineView, applyAction } from "./space.js";
+import { locate } from "./intelligence.js";
 import * as c from "./shared.js";
 const group = c.o({ classId: c.id }),
 	assignment = group.extend({ assignmentId: c.id });

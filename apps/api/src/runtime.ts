@@ -171,7 +171,7 @@ async function run(
 			select: { id: true, body: true },
 		});
 		const catalogue = spaces.map((x) => {
-			const s = x.body as unknown as import("./intelligence.js").Space;
+			const s = x.body as unknown as import("./space.js").Space;
 			return {
 				id: x.id,
 				title: s.title,
