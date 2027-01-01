@@ -25,6 +25,7 @@ import { filesRoutes } from "./http/files.js";
 import { tasksRoutes } from "./http/tasks.js";
 import { catalogRoutes } from "./http/catalog.js";
 import { spacesRoutes } from "./http/spaces.js";
+import { relayRoutes } from "./http/relay.js";
 function profile(u: User) {
 	return {
 		id: u.id,
@@ -155,6 +156,7 @@ export function app() {
 	catalogRoutes(apiRoutes);
 	tasksRoutes(apiRoutes);
 	spacesRoutes(apiRoutes);
+	relayRoutes(apiRoutes);
 	filesRoutes(apiRoutes);
 	api.use((_req, res) => fail(res, 404, "NOT_FOUND"));
 	const handler: ErrorRequestHandler = (err, _req, res, _next) => {

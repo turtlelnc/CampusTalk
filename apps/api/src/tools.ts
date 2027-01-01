@@ -23,6 +23,9 @@ import { propose } from "./approval.js";
 import { connect } from "./campus.js";
 import { blank, register, defineView, applyAction } from "./space.js";
 import { locate } from "./intelligence.js";
+import { buildLessonPlan } from "./lesson.js";
+import * as relay from "./relay/service.js";
+import { ruleSchema as relayRuleSchema } from "./relay/contracts.js";
 import * as c from "./shared.js";
 const group = c.o({ classId: c.id }),
 	assignment = group.extend({ assignmentId: c.id });
@@ -132,7 +135,12 @@ export const registry = [
 		hw,
 	),
 	tool("get_assignment_stats", "已复核学情、知识点及错因", assignment, hw),
-	tool("get_common_mistakes", "按去重错误人数排序并展示前三题", assignment, hw),
+	tool(
+		"get_common_mistakes",
+		"按去重错误人数降序返回全部复核错题（不限于前三题），附知识点与错因，供选讲评范围与出卷参考",
+		assignment,
+		hw,
+	),
 	tool(
 		"get_student_learning",
 		"个人学习数据",
@@ -196,7 +204,32 @@ export const registry = [
 		["tasks:create"],
 		"draft",
 	),
-	tool("clarify", "需要用户提供更多信息时提问", c.o({ question: c.label })),
+	tool("clarify", "需要用户提供更多信息时提问", c.o({ question: c.label })),
+	tool("list_classes", "列出本人所在班级，返回稳定 classId 与角色", c.o({})),
+	tool(
+		"list_class_tasks",
+		"列出本人所在班级的班务任务，可按 status 过滤（draft/assigned/running/needs_verification/needs_evidence/completed/cancelled）",
+		c.o({ classId: c.id, status: z.string().optional() }),
+	),
+	tool(
+		"get_class_task",
+		"读取单个班务任务的详情、事件与佐证",
+		c.o({ classId: c.id, taskId: c.id }),
+	),
+	tool(
+		"run_rule_verification",
+		"运行班务规则验证：169/181 例、不可区分反例与简化候选。只读，不改变生效规则。",
+		c.o({ rule: relayRuleSchema, set: z.enum(["first169", "all181"]).optional() }),
+		["tasks:create"],
+		"read",
+	),
+	tool(
+		"propose_relay_improvement",
+		"为班级流程生成改进提案（候选规则+差异+验证指标），只生成提案，不改变生效规则，教师审批后才可试行。",
+		c.o({ classId: c.id, template: c.id, title: c.label, candidate: relayRuleSchema }),
+		["tasks:create"],
+		"draft",
+	),
 ];
 export function allowed(user: User) {
 	return registry.filter((t) =>
@@ -224,6 +257,45 @@ export async function execute(
 		artifacts.push(
 			c.artifact.parse({ type, title, data, sources, id: uid(), version: 1 }),
 		);
+	}
+	let result: object = {};
+	if (name === "list_classes") {
+		const rows = await relay.listClasses(user);
+		result = {
+			items: rows.map((r) => ({ id: r.id, name: r.name, grade: r.grade, myRole: r.myRole })),
+		};
+		add("text", "我的班级", { text: rows.map((r) => r.name + "（" + r.myRole + "）").join("、") || "暂无班级" }, []);
+		return { commit, artifacts, result };
+	}
+	if (name === "list_class_tasks" || name === "get_class_task") {
+		const args = c.o({ classId: c.id, taskId: c.id.optional(), status: z.string().optional() }).parse(input);
+		if (name === "get_class_task") {
+			const task = await relay.taskView(user, args.classId, args.taskId!);
+			result = { ...task };
+			add("text", "班务任务", { text: task.title + "（" + task.status + "）" }, []);
+		} else {
+			const rows = await relay.listTasks(user, args.classId, { status: args.status });
+			result = { items: rows };
+			add("table", "班务任务", { columns: ["标题", "状态", "模板", "到期"], rows: rows.map((x) => [x.title, x.status, x.template, x.dueAt ?? "—"]) }, []);
+		}
+		return { commit, artifacts, result };
+	}
+	if (name === "run_rule_verification") {
+		const report = await relay.runVerification(user, input);
+		result = report;
+		add("report", "规则验证", { sections: [{ heading: "指标", body: JSON.stringify(report.metrics) }, { heading: "不可区分反例", body: String(report.counterexamples.length) + " 组" }] }, []);
+		return { commit, artifacts, result };
+	}
+	if (name === "propose_relay_improvement") {
+		const args = c.o({ classId: c.id, template: c.id, title: c.label, candidate: relayRuleSchema }).parse(input);
+		const proposal = await relay.proposeImprovement(user, args.classId, {
+			template: args.template,
+			title: args.title,
+			candidate: args.candidate,
+		});
+		result = { proposalId: proposal.id, status: proposal.status, diff: proposal.diff };
+		add("text", "改进提案", { text: proposal.title + "（待审批）" }, []);
+		return { commit, artifacts, result };
 	}
 	if (name === "recall_chats")
 		return {
@@ -484,7 +556,6 @@ export async function execute(
 		assignmentId: string;
 		studentId?: string;
 	};
-	let result: object = {};
 	if (name.includes("behavior")) {
 		const info = await (await connect(user, "MC", classId, signal)).behavior(
 			studentId,
@@ -535,11 +606,10 @@ export async function execute(
 			);
 			result = { available: true };
 		} else {
-			const d = await api.homework(assignmentId),
-				top = d.questions.slice(0, 3);
+			const d = await api.homework(assignmentId);
 			result = {
 				...d.overview,
-				top: top.map(({ number, students }) => ({ number, students })),
+				top: d.questions.map(({ number, students }) => ({ number, students })),
 			};
 			if (name === "get_common_mistakes")
 				add(
@@ -547,7 +617,9 @@ export async function execute(
 					"高频错题",
 					{
 						columns: ["题号", "题干", "错误人数", "知识点"],
-						rows: top.map((q) => [q.number, q.prompt, q.students, q.topic]),
+						rows: d.questions
+							.slice(0, 20)
+							.map((q) => [q.number, q.prompt, q.students, q.topic]),
 					},
 					[d.source],
 				);
@@ -595,25 +667,45 @@ export async function execute(
 				);
 			}
 			if (name === "create_lesson_plan") {
-				check(top.length, 409, "NO_REVIEWED_MISTAKES");
+				const args = assignment
+					.extend({
+						duration: z.int().min(5).max(120),
+						focus: z.array(c.label).max(10).optional(),
+					})
+					.parse(input);
+				const pool = args.focus?.length
+					? d.questions.filter((q) =>
+							args.focus!.some((f) => (q.topic ?? "").includes(f)),
+						)
+					: d.questions;
+				check(pool.length, 409, "NO_REVIEWED_MISTAKES");
+				const plan = buildLessonPlan(
+					args.duration,
+					pool.map((q) => ({
+						number: q.number,
+						prompt: q.prompt,
+						topic: q.topic,
+						students: q.students,
+					})),
+				);
 				add(
 					"report",
-					"15 分钟讲评方案",
+					`${args.duration} 分钟讲评方案`,
 					{
-						sections: [
-							{
-								heading: "导入 · 2 分钟",
-								body: "独立回看原题，标记出错步骤。",
-							},
-							...top.map((q) => ({
-								heading: `第 ${q.number} 题 · ${12 / top.length} 分钟`,
-								body: `${q.prompt}\n围绕${q.topic}，先请学生展示原解，再对照正确步骤，最后独立订正。`,
-							})),
-							{ heading: "收尾 · 1 分钟", body: "写下一条自查规则并提交。" },
-						],
+						sections: plan.sections.map((section) => ({
+							heading: section.heading,
+							body: section.body,
+						})),
 					},
 					[d.source],
 				);
+				result = {
+					...result,
+					plan: plan.sections,
+					totalMinutes: plan.total,
+					excluded: plan.excluded.map((x) => x.number),
+					tradeoff: plan.tradeoff,
+				};
 			}
 			if (name === "create_class_report") {
 				const b = await (await connect(user, "MC", classId, signal)).behavior();
