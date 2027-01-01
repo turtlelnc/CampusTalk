@@ -203,6 +203,7 @@ export class Chat implements ModelProvider {
 							: {}),
 				}),
 			});
+			if (!res.ok) await res.body?.cancel().catch(() => undefined);
 			check(res.status !== 429, 429);
 			check(res.ok && res.body, 502);
 			const turn = await decode(res.body, delta);

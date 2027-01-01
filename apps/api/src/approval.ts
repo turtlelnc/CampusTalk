@@ -2,6 +2,8 @@ import { gradeDecision } from "./grading.js";
 import type { Document, User } from "@prisma/client";
 import {
 	db,
+	documentRefs,
+	lockDocument,
 	get,
 	save,
 	hash,
@@ -81,12 +83,21 @@ export async function expire(tx: Tx, row: Document) {
 	});
 }
 export async function expirePending() {
-	const pending = await db.document.findMany({
-		where: { kind: "approval", body: { path: "$.status", equals: "pending" } },
+	const now = new Date();
+	const pending = documentRefs({
+		kind: "approval",
+		body: { path: "$.status", equals: "pending" },
+		AND: [{ body: { path: "$.expires_at", lte: now.toISOString() } }],
 	});
-	for (const p of pending) {
-		if (Date.parse(read(p).expires_at) > Date.now()) continue;
+	for await (const ref of pending) {
 		await db.$transaction(async (tx) => {
+			await lockDocument(tx, ref.owner, ref.parent);
+			const p = await get(tx, ref.owner, "approval", ref.id);
+			if (
+				read(p).status !== "pending" ||
+				Date.parse(read(p).expires_at) > now.getTime()
+			)
+				return;
 			const row = await get(tx, p.owner, "task", p.parent);
 			if (
 				state(row).approval_id !== p.id ||

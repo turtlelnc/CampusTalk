@@ -14,3 +14,11 @@ Same-agent functional pass and separate authorization / reliability pass. Findin
 | P3 | Relay.tsx formats due dates by slicing UTC text and provides a no-op retry for demo data. | U1 |
 
 Keep one Express process, use existing MySQL transaction primitives and preserve pre-existing rows. A current application rollback targets the last verified main, not the early v0.5.0 binary.
+
+### S1 and S2 review
+
+Functional pass checked role changes, task lifecycle, proposal/trial order and per-recipient keys. Reliability pass checked stale memberships, cross-class ids, collation variants, double posting, claimant isolation and reversal pairs. Lock a single class before any consistent read. No external call in that transaction. Preserve MySQL collation for logical contribution lookups, using a digest only when the old stored key would overflow. This bounds the lock scope but can serialize busy classes. No migration or financial data rewrite.
+
+### S3 runtime
+
+Functional pass verified sequence resume, awaiting approval, cancellation and expiry. Reliability pass reproduced simultaneous recovery, bounded backlog pages and socket stalls, and checked against replaying a write. Close an unresponsive SSE reader after 10 seconds of blocked writes. Invalid cursors are rejected before opening the stream. Completed sessions and new messages serialize on their parent. Recovery is a startup step for a **single** instance. No live-instance failover or distributed ownership is assumed.

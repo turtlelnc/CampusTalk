@@ -11,13 +11,18 @@ for (const base of [process.env.MSH_BASE_URL, process.env.MC_BASE_URL])
 await configure();
 await recover();
 await expirePending();
-setInterval(
-	() =>
-		void expirePending().catch(() =>
-			console.error("Approval expiry check failed"),
-		),
-	30000,
-).unref();
+function scheduleExpiry() {
+	setTimeout(async () => {
+		try {
+			await expirePending();
+		} catch {
+			console.error("Approval expiry check failed");
+		} finally {
+			scheduleExpiry();
+		}
+	}, 30000).unref();
+}
+scheduleExpiry();
 const port = z.coerce
 	.number()
 	.int()
