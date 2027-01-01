@@ -13,6 +13,13 @@ pnpm generate
 The [local demo](../README.md#try-the-example) loads `apps/web/mock/server.ts`
 only in Vite's mock mode. Stop it before starting the full app on the same port.
 
+## Adding a language
+
+1. Register the BCP 47 locale and its native display name in [i18n.ts](../apps/web/src/i18n.ts). Extend `browserLocale` and map the locale to its translation column in `tr`. The language menu uses this registry. The local storage key is `campustalk.language`.
+2. Extend each entry in [messages.ts](../apps/web/src/messages.ts). Simplified Chinese is the lookup key. The current columns are English and Traditional Chinese. Translate interface text at render time. Keep route identifiers, user content, evidence, API keys and spreadsheet column names stable.
+3. Add a fixed language instruction in [runtime.ts](../apps/api/src/runtime.ts) and update the [header documentation](api.md#reply-language). Keep raw header values out of model prompts.
+4. Extend [locale tests](../apps/web/src/i18n.test.ts) and [browser checks](../apps/web/e2e/language.spec.ts). Run `pnpm test` and `pnpm e2e`. Verify the mobile sign-in form, draft retention, browser fallback and persistence after reload. The existing Playwright suite defaults to zh-CN. Override the locale within each additional language suite.
+
 ## Local database and API
 
 On a trusted MySQL 8.4 instance, create an isolated development database.

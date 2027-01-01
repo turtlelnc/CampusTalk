@@ -6,9 +6,16 @@ CampusTalk is a school workspace for teachers, students and administrators.
 A teacher can follow homework accuracy over time, inspect the evidence behind a
 suggested review topic and decide whether to add it to a study plan.
 
-Choose **Language** on the sign-in page or under **Settings**. CampusTalk follows browser preferences or remembers your choice of English, Simplified Chinese or Traditional Chinese on this device. New AI requests include this preference. Records and source quotations keep their original text.
-
 ![Math review in CampusTalk, with an accuracy chart and three items awaiting review. All data is fictional.](docs/assets/space.png)
+
+## Language settings
+
+Use the language menu on the sign-in page or open **Settings** in the sidebar.
+You can switch between **English**, **简体中文** and **繁體中文** while writing a message. Your draft stays open. This browser remembers your choice across accounts when local storage is available.
+
+**System default** follows the first supported language in your browser list. English variants use English. Chinese with the Hant script or a TW, HK or MO region uses Traditional Chinese. An explicit Hans script selects Simplified Chinese. Other Chinese variants and unsupported lists default to Simplified Chinese.
+
+Dates, speech recognition and read-aloud use the selected locale when supported by the browser. New AI requests ask for replies in that language unless you specify another one. Responses depend on the model. Saved messages, evidence, school data and embedded MSH and MC pages retain their original content. Excel teacher imports still use the headers `账号` and `姓名`.
 
 ## Try the example
 
