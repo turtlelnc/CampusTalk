@@ -46,6 +46,24 @@
 5. 对比度数值为按色彩令牌推算，未在真实浏览器用工具测量。
 6. `docs/aiy/EVALUATION.md` 中的教研/班务对照实验为方法学说明，没有真实用户样本（未测）。
 
+## 实际执行的验证（2027-01-02 本地）
+
+| 检查 | 结果 |
+| --- | --- |
+| `pnpm --filter @campustalk/api test` | 10 个测试文件，86 个测试全部通过（含 `relay-engine` 29、`relay-routes` 8、`lesson` 6 与既有 43） |
+| `pnpm --filter @campustalk/web test` | 2 个文件，13 个测试通过 |
+| `pnpm lint` | 通过（API 23 warnings / 88 infos，0 errors；web 0 problems） |
+| `pnpm typecheck` | 通过（api、web） |
+| `pnpm build` | API tsc 与 web vite 构建成功 |
+| `pnpm contract` | 生成 `packages/contracts/openapi.yaml`，`info.version` = 0.5.0 |
+| `SYSTEM_CHROME=1 pnpm e2e` | 21 个 Playwright 用例全部通过（本机已装 Google Chrome）。默认的无头 shell 版本缺失（缓存 chromium-1248 与要求的 headless shell 1260 不一致），属环境问题，非代码失败 |
+| 真实栈浏览器验收（构建后的 API + 开发库 campustalk + Vite + 系统 Chrome，虚构学校） | 注册学校→创建班级→「规则与反例」：169 例误放 0、误拒 0；切 181 例误放 12、误拒 0、需补证 0、自动判定覆盖率 100%；点「把核验移到入柜时」后误放 0/误拒 0/需补证 0。页面无 `pageerror`；控制台仅 favicon 404 与登录前 `/auth/me` 401 |
+
+脱敏截图（虚构学校、随机账号，位于 `docs/assets/relay/`）：
+`compare-181.png`（对照视图 181 例）、`compare-why-steps.png`（为何无法判断与新步骤）、`compare-dark.png`（深色模式）、`compare-mobile.png`（390px 窄屏）、`relay-empty.png`、`proposals.png`、`points.png`。
+
+未运行：`pnpm audit --audit-level high`、`docker build`（本机无 Docker Desktop，且环境说明不要求下载额外依赖）。以交付说明为准。
+
 ## 恢复入口
 
 - 继续开发：`pnpm install --frozen-lockfile` → 复制 `apps/api/.env.example` → `pnpm generate && pnpm migrate` → `pnpm contract` → `pnpm lint && pnpm typecheck && pnpm test && pnpm build`。
