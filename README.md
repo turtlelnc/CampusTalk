@@ -4,6 +4,8 @@ English | [简体中文](README_zh.md)
 
 **v0.5.0 · build 26010201** · Builds on [CampusTrace Harness](docs/campustrace.md) with **CampusRelay**: a duty workspace (today's duties, handover, help requests, verification), a restricted rule and 181-case counterexample engine, the “One record, two outcomes” comparison view, a proposal → trial → adoption state machine, a four-kind collaboration points ledger and net-benefit accounting. See [docs/aiy/STATUS.md](docs/aiy/STATUS.md) for status and [docs/aiy/RELEASE_v0.5.0.md](docs/aiy/RELEASE_v0.5.0.md) for upgrade notes.
 
+> **Status.** PR [#21](https://github.com/turtlelnc/CampusTalk/pull/21) carries the review-fixed V0.5.0 work (PR #20 was closed after static review; 4 P1 and 6 P2 findings were fixed with regression tests). The published `v0.5.0` tag and Release still point to the pre-fix commit `08792b5`; they are kept immutable and must not be treated as evidence for the fixed code. See the [release status](docs/aiy/RELEASE_v0.5.0.md) and the delivery records: [STATUS](docs/aiy/STATUS.md) · [SECURITY](docs/aiy/SECURITY.md) · [EVALUATION](docs/aiy/EVALUATION.md) · [SOLUTION](docs/aiy/SOLUTION.md) · [DEMO](docs/aiy/DEMO.md) · [DISCLOSURE](docs/aiy/DISCLOSURE.md) · [ROADMAP](docs/aiy/ROADMAP.md).
+
 CampusTalk is a school workspace for teachers, students and administrators.
 A teacher can follow homework accuracy over time, inspect the evidence behind a
 suggested review topic and decide whether to add it to a study plan.
@@ -65,6 +67,22 @@ testing, see [Development](docs/development.md).
   (MSH), teachers can draft practice sets and approve grading submissions.
   [MES-MoralScore](https://github.com/turtlelnc/MES-MoralScore) (MC) tools offer
   read-only queries for reports. Each system needs its own authorization.
+- **Duties and handover (CampusRelay).** Open 班务与交棒 (`#relay`) for today's duties:
+  seven templates, assign → start → submit evidence → verify or request more evidence
+  (the assignee can add evidence and resubmit), handover and rotation. The 规则与反例
+  tab shows one scan record with two outcomes (A07 scanned correctly, B01 in the cabinet),
+  explains why a rule cannot decide, moves verification to hand-in, re-runs tests and
+  compares old and new steps. 改进与交接 runs proposals → trials → adoption with two
+  distinct member groups; 班级积分 runs the four-kind ledger with typed references
+  (completed duty, proposal, trial + evidence, or rule version + goal) and append-only
+  reversals that cancel in summaries. Teachers and administrators need no member row to
+  act as homeroom; students only see authorized duties. Counterexample samples are public
+  only when created without a class; class records stay inside the class.
+- **Discovery reports.** Every version, review finding and test number in this release is
+  recorded in [docs/aiy/STATUS.md](docs/aiy/STATUS.md), with fictional screenshots in
+  [docs/assets/relay](docs/assets/relay/).
+
+![CampusRelay comparison view: one scan record with two cabinet outcomes, highlighting that A07 became B01. Fictional data.](docs/assets/relay/compare-181.png)
 
 ## Development
 

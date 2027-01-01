@@ -9,8 +9,10 @@
 - relay 领域服务与 REST 路由；Agent 工具 `list_classes` / `list_class_tasks` / `get_class_task` / `run_rule_verification` / `propose_relay_improvement`
 - 共享契约与 OpenAPI 重新生成（`info.version` 0.5.0）
 - 前端「班务与交棒」「班级积分」页面与「同一份记录，两种结果」对照视图、深色模式、减少动态、三语文案
-- 讲评方案生成器（`apps/api/src/lesson.ts`）与测试
+- 讲评方案生成器（`apps/api/src/lesson.ts`）与测试；工具声明与执行共用 `duration`/`focus` schema
 - 版本升级至 0.5.0（build26010201）
+- PR #20 静态审查 4 项 P1 + 6 项 P2 全部修复并补回归测试（反例样例访问控制、试行成员归属与 `User.id` 判定、冲正成对相抵、讲评工具参数一致、`needs_evidence` 补证再提交、草稿规则不替换生效规则、时间观测统一、积分引用字段、管理员权限解析、收益按轮汇总），重新提交 PR #21
+- 验证：API 10 文件 96 测试、Web 13 测试、e2e 21 用例、真实栈浏览器验收（对照视图 + 补证再提交 + 履职分入账审核）、CI `53194864527` success
 
 ## 下一阶段（未完成）
 
@@ -20,7 +22,7 @@
 4. 自然语言班规编译器（受限映射到规则结构，歧义澄清与前后差异预览）。
 5. AI 生成新题 vs 原题重练的完整草稿流程与 MSH 上游联调。
 6. 真实大模型联调（DeepSeek thinking 模式连续工具轮次、OpenAI/Qwen 兼容端点逐项报告）。
-7. Playwright 新界面 e2e、真实浏览器对比度/缩放/读屏验收与截图。
+7. 将 Relay 页面真实栈验收脚本纳入 `pnpm e2e` 套件；真实浏览器对比度/缩放/读屏人工验收。
 8. 评测脚本与固定种子 CSV/JSON 导出、对照实验数据采集。
 
 ## 里程碑建议

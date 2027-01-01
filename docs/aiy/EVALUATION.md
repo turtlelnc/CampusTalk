@@ -10,9 +10,9 @@
 | 对象洞察与证据 | 12 | 本文件第四节：两条可追问假设 H1/H2 与匿名调研提纲；**尚无真实访谈样本** | 未测 |
 | 方案与构思 | 15 | 教研→审批→发布→复盘与班务→提案→试行→交接→验收的完整流程；见 `SOLUTION.md` 与 `DEMO.md` | 已撰写 |
 | AI 运用 | 10 | `apps/api/src/agent.ts`、`tools.ts`；工具轨迹、权限边界；本次新增 relay 工具；去掉 AI 的手工路径仍可用（班务页不依赖模型） | 部分（无在线模型联调） |
-| 核心成果与体验 | 10 | 后端与前端切片；`Relay.tsx` 四个标签页与对照视图 | 部分（未做真实浏览器截图验收） |
-| 质量 | 10 | 测试结果见第三节；事务、唯一键、`expected_revision`、幂等业务键 | 已自动化验证部分 |
-| 测试与迭代 | 5 | 本轮修复记录见 `STATUS.md` 与提交历史；**无真实用户多轮试用** | 未测（真实试用） |
+| 核心成果与体验 | 10 | 后端与前端切片；`Relay.tsx` 四个标签页与对照视图；真实栈浏览器截图见 `docs/assets/relay/`（对照、深色、窄屏、提案、积分、修复后积分） | 部分（已完成关键页面真实浏览器验收；未做完整 HIG 人工审计） |
+| 质量 | 10 | 测试结果见第三节；事务、唯一键、`expected_revision`、幂等业务键、唯一索引与并发行锁；审查修复后的权限与配额校验 | 已自动化验证部分 |
+| 测试与迭代 | 5 | PR #20 静态审查 10 项问题已修复并补回归测试（`STATUS.md`「审查修复记录」）；**无真实用户多轮试用** | 部分（工程迭代有证据；真实试用未测） |
 | 有意义的创新与差异 | 10 | 181 例反例引擎、三态裁决、独立换组验证、延迟结算与追加冲正 | 已实现与测试 |
 | 主要风险、应对与责任 | 10 | `docs/aiy/SECURITY.md`：权限矩阵、隐私与保留、AI 分工、素材许可 | 已撰写 |
 | 表达清晰 | 4 | `SOLUTION.md` 与 `DEMO.md`（3 分钟演示稿） | 已撰写 |
@@ -58,15 +58,19 @@
 
 | 命令 | 结果 |
 | --- | --- |
-| `pnpm --filter @campustalk/api exec vitest run tests/relay-engine.test.ts` | 35/35 通过 |
-| `pnpm --filter @campustalk/api exec vitest run tests/relay-routes.test.ts` | 11/11 通过 |
-| `pnpm --filter @campustalk/api exec vitest run tests/lesson.test.ts` | 见最终交付说明 |
-| `pnpm --filter @campustalk/api test` | 见最终交付说明 |
-| `pnpm --filter @campustalk/web typecheck` / `lint` / `test` / `build` | 通过（13 个 web 单测） |
-| `pnpm --filter @campustalk/api typecheck` | 通过 |
-| `pnpm contract` | 已重新生成，`info.version` 0.5.0 |
+| `pnpm --filter @campustalk/api exec vitest run tests/relay-engine.test.ts` | 35/35 通过（含新增时间观测、冲正相抵、每轮收益汇总） |
+| `pnpm --filter @campustalk/api exec vitest run tests/relay-routes.test.ts` | 11/11 通过（含反例 ACL、提案人排除、草稿规则、管理员、补证再提交、积分引用、收益 9 人分钟） |
+| `pnpm --filter @campustalk/api exec vitest run tests/lesson.test.ts` | 6/6 通过（含声明与执行共用 schema） |
+| `pnpm --filter @campustalk/api test` | 10 个文件 96 测试通过 |
+| `pnpm --filter @campustalk/web test` | 2 个文件 13 测试通过 |
+| `pnpm lint` / `pnpm typecheck` / `pnpm build` | 通过 |
+| `pnpm contract` | 重新生成无漂移，`info.version` 0.5.0 |
+| `SYSTEM_CHROME=1 pnpm e2e` | 21 通过（系统 Chrome；默认 headless shell 缓存版本不匹配属环境问题） |
+| `pnpm audit --audit-level high` | No known vulnerabilities found |
+| 真实栈浏览器验收 | 对照视图 169:0/0 → 181:12/0/0/100% → 移核验后 0/0/0；修复后：核验退回→补充佐证并重新提交→待核验→已完成；履职分选择关联班务后入账并审核通过 |
+| GitHub Actions CI | `08792b5` run `53191781260` success（含 docker build）；`b6c13a6` run `53194864527` success |
 
-`pnpm e2e` 与 `pnpm audit --audit-level high`、`docker build` 的实际结果以交付说明为准。
+未在本地运行：`docker build`（本机无 Docker Desktop；同一构建在 CI 成功）。真实 MSH/MC/DeepSeek 在线联调与真实用户试用未执行。
 
 ## 四、匿名调研与试用记录模板（未填写；禁止伪造）
 
@@ -93,3 +97,12 @@
 - 教研：核心任务成功率 ≥90%、业务数值准确率 100%、未授权执行 0 次、耗时降低 ≥50%、操作减少 ≥60%——**未测**（无真实用户与在线上游）。
 - 班务：可比总人分钟降低 ≥30%、人工催办减少 ≥50%、独立接班成功率 ≥90%——**未测**；纯逻辑仅验证公式（测试 A 净节省 5 人分钟，不等于 5/24 达标结论）。
 - 真实体验：新手独立完成率、SUS、满意度——**未测**。
+
+## 六、审查迭代记录（工程证据）
+
+| 审查级别 | 问题数 | 修复后回归测试 | 结果 |
+| --- | ---: | --- | --- |
+| P1 | 4 | 反例样例隔离/Access、试行 User.id 与成员校验、冲正成对相抵、讲评工具共享 schema | 全部通过 |
+| P2 | 6 | needs_evidence 补证再提交、草稿规则不接管、时间观测统一、积分引用与表单、管理员 myRole、收益按轮汇总 | 全部通过 |
+
+修复后真实栈浏览器验收补充：班务 2 退回「需补证」→「补充佐证并重新提交」→「待核验」→「已完成」；履职分表单选择成员与已完成班务后入账并审核通过，个人汇总 1 人；改进/验证积分类型显示对应引用字段；无 pageerror（截图 `docs/assets/relay/points-fixed.png`）。

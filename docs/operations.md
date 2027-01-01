@@ -71,6 +71,17 @@ API 启动时会为已注册学校的活跃管理员和教师尝试开通账号�
 
 审批有效期十分钟。修改草稿或发现 `SOURCE_CHANGED` 时应重新获取预览。MSH 在最后读取和写入之间仍有竞争窗口，要求原子条件写入的场景应保持发布关闭。出现 `VERIFY_IN_MSH` 时，用授权账号核查作业列表、提交编号、题号、创建时间和审计记录。禁止自动重试或清除写入占位。重启后未完成的执行可能标为 `interrupted`。
 
+## 班务与交棒（CampusRelay）
+
+V0.5.0 的迁移 `20270101192550_relay_v05` 新增 10 张表：`ClassRoom`、`ClassMember`、`RelayTask`、`RelayEvent`、`WorkflowRule`、`ImprovementProposal`、`TrialRun`、`PointLedger`、`PointAppeal`、`CounterExample`。升级前按上文保存快照并验证恢复；新表纳入备份、访问控制与保留策略（当前无自动到期清理任务）。
+
+- 权限：每条班级路由在服务端校验学校归属、班级成员在岗与任期；同校 `SCHOOL_ADMIN` 缺少成员记录也按班主任解析并可在 `GET /classes` 中看到本班。外校与非成员返回 403。学生只见获授权任务。
+- 反例样例：`classId` 为空是公开样例（教师/管理员可写，登录用户可读）；带 `classId` 的班级记录仅本班成员可读、仅该班教师可写。迁移与巡检时不要把班级记录当作公开数据导出。
+- 积分：履职分需已完成班务、改进分需提案、验证分需试行与依据引用、公共积分需规则版本与目标引用；审核与申诉裁决需教师。账本只追加：纠错通过申诉裁决追加负值冲正，原始流水保留；汇总会把原始与冲正成对相抵。禁止直接 UPDATE/DELETE 流水行。
+- 规则：保存草稿不会停用当前生效规则；只有激活版本替换生效规则；模型与提案不改变生效规则。核验退回 `needs_evidence` 时仅任务负责人可补交佐证并重新进入待核验。
+- 尚未实现后台周期调度与提醒（`recurrence` 仅随任务保存），也没有对 Relay 页面的自动浏览器巡检；上线前请按 [docs/aiy/STATUS.md](aiy/STATUS.md) 记录的人工验证项复核，并确认 [docs/aiy/SECURITY.md](aiy/SECURITY.md) 的已知局限。
+- 发布状态：已发布的 `v0.5.0` 标签与 Release 指向修复前提交 `08792b5`；审查修复位于 PR #21，发布新版本前不要移动标签。详见 [docs/aiy/RELEASE_v0.5.0.md](aiy/RELEASE_v0.5.0.md)。
+
 ## 容器与维护
 
 [Compose](../compose.yaml) 提供 MySQL 和 API。在 `apps/api/.env` 中为 `MYSQL_PASSWORD` 和 `MYSQL_ROOT_PASSWORD` 设置不同的长随机十六进制值。Compose 覆盖 API 的数据库地址，启动时执行迁移，宿主机通过 `127.0.0.1:3001` 访问 API。Web 需单独启动或构建。
