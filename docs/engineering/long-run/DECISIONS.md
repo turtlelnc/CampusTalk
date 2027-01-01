@@ -22,3 +22,7 @@ Functional pass checked role changes, task lifecycle, proposal/trial order and p
 ### S3 runtime
 
 Functional pass verified sequence resume, awaiting approval, cancellation and expiry. Reliability pass reproduced simultaneous recovery, bounded backlog pages and socket stalls, and checked against replaying a write. Close an unresponsive SSE reader after 10 seconds of blocked writes. Invalid cursors are rejected before opening the stream. Completed sessions and new messages serialize on their parent. Recovery is a startup step for a **single** instance. No live-instance failover or distributed ownership is assumed.
+
+### S3 contracts and rules
+
+Same-agent functional review found missing reads/PATCH entries and a reset to Shanghai on a partial class edit. Scope-dependent query parameters and the array response shape are now generated and tested against the router. The rule demo and local mock call the same offline verifier. Approval rechecks the submitted target set, including identifiers that coincide with the default external item. Security review added iterative size/depth validation before recursive parsing at both user and tool boundaries. Trial/rotation ids must be canonical even under a case-insensitive MySQL collation. Public sample lists mask other authors' identifiers. Avoid sharing any private data through public samples.

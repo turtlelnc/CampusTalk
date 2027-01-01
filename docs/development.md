@@ -143,5 +143,5 @@ or breaking changes. Document any migration in the release notes.
 4. Keep the delivery records in [docs/aiy/STATUS.md](aiy/STATUS.md),
    [EVALUATION.md](aiy/EVALUATION.md) and [SECURITY.md](aiy/SECURITY.md) current:
    record the exact commands, their real results, skipped checks and review
-   fixes. Current release status for V0.5.0 is tracked in
+   fixes. Current checkpoints and benchmark records are in [long-run](engineering/long-run/CURRENT_STATE.md). The v0.5.0 tag history is in
    [RELEASE_v0.5.0.md](aiy/RELEASE_v0.5.0.md).

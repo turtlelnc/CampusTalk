@@ -97,3 +97,7 @@ sensitive records out of preferences and chat. See [limits](docs/campustrace.md)
 - **Returned tasks can be resubmitted only by their assignee.** `submit_evidence` is allowed in `running` and `needs_evidence`; the task goes back to `needs_verification` for teacher review. Other members receive 403.
 - **Net benefit is computed per trial.** Overlapping intervals are merged per person inside each trial, then summed across trials, so reused placeholder names or zero start times in different rounds cannot understate savings. Missing hours or a missing original baseline yield `needs_evidence` rather than zero.
 - New tables (`ClassRoom`, `ClassMember`, `RelayTask`, `RelayEvent`, `WorkflowRule`, `ImprovementProposal`, `TrialRun`, `PointLedger`, `PointAppeal`, `CounterExample`) come from migration `20270101192550_relay_v05`; it only adds tables and contains no destructive statements. See [docs/aiy/SECURITY.md](docs/aiy/SECURITY.md) for the full matrix and [docs/aiy/STATUS.md](docs/aiy/STATUS.md) for the review fixes and test evidence.
+
+### Concurrency and visibility
+
+A staff assignment requires a teacher account or school administrator. Students see assigned duties, their own points and public class points. Disputes are claimant-scoped for students. A claimant cannot decide the appeal. Verify uncertain publications directly in the source system. A restart interrupts transient work without replay. Only use fictional, de-identified examples for public counterexamples.

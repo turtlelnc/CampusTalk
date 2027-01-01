@@ -13,3 +13,9 @@ Two concurrent settlements originally returned a 409 and the same 205-point fixt
 ### S3 recovery
 
 Concurrent startup originally failed with CONFLICT in save during the second scan. After keyset paging, locking and status recheck, two scans across 53 tasks yielded exactly 53 interruption events and no external writes. pnpm test passed 103 API and 13 web checks. pnpm typecheck passed. Additional transport and contract checks follow.
+
+### v0.5.1 · application 44aa9dc
+
+- PASS frozen pnpm install, pnpm generate, pnpm migrate (isolated MySQL 8.4.13), pnpm contract, pnpm lint (nonblocking Biome warnings), pnpm typecheck, pnpm test (108 API including MySQL and provider fixtures, 13 web), pnpm build, pnpm e2e (22 Chromium tests against the local mock), pnpm audit --audit-level high. Rechecked access fixes with the same test counts. CI and final revision recorded separately after merge.
+- PASS local upstream integration with fictional accounts. Run pnpm --filter @campustalk/api exec tsx tests/campus-smoke.ts /path/to/MES-Homework /path/to/MES-MoralScore. Tested checkouts 34af5ce6 and bba4fd6. Read MC overview and student, reviewed MSH evidence, 9 records, 0 on replay, +3 in week four, +0.5 rate change, and a three-question receipt after approval. No production service or real school data accessed.
+- NOT RUN live paid provider models, real schools and physical ARM64.

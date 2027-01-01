@@ -56,3 +56,7 @@
 - **核验退回的任务只能由负责人补证。** `submit_evidence` 允许 `running` 与 `needs_evidence` 两种状态，提交后回到 `needs_verification` 等待教师复核；其他成员返回 403。
 - **净收益按轮计算。** 每轮内先按人合并重叠区间，再把各轮结果相加，避免不同轮次复用占位人名或零起点而低估节省。缺工时或缺少原流程基线显示「待补证」，不按零处理。
 - 迁移 `20270101192550_relay_v05` 新增 `ClassRoom`、`ClassMember`、`RelayTask`、`RelayEvent`、`WorkflowRule`、`ImprovementProposal`、`TrialRun`、`PointLedger`、`PointAppeal`、`CounterExample` 十张表，仅新增，无破坏性语句。完整权限矩阵与审查修复记录见 [docs/aiy/SECURITY.md](docs/aiy/SECURITY.md) 与 [docs/aiy/STATUS.md](docs/aiy/STATUS.md)。
+
+### 并发与可见范围
+
+教师班级角色需要教师或学校管理员账号。学生只能访问分派给自己的班务、个人和班级公共积分以及自己的申诉。申诉人不能裁决自己的申诉。服务重启会标记中断任务，外部发布状态不明时需要直接在来源系统核实，不会重放。公开反例只应使用去标识的虚构数据。
