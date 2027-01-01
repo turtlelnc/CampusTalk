@@ -1,12 +1,4 @@
-import {
-	observe,
-	compare,
-	metrics,
-	ruleCost,
-	type Rule,
-	type Scenario,
-	type Verdict,
-} from "./rule.js";
+import { observe, compare, metrics, ruleCost, type Rule, type Scenario, type Verdict } from "./rule.js";
 
 // 反例查找与流程优化（V5-03）：纯函数。
 // AI 负责从自然语言提出可测试的假设，程序负责证明具体失败或报告覆盖边界。
@@ -24,6 +16,7 @@ export type CounterPair = {
 export function findCounterexamples(
 	rule: Rule,
 	scenarios: Scenario[],
+	limit = Number.POSITIVE_INFINITY,
 ): { pairs: CounterPair[]; groups: number; indistinguishable: number } {
 	const groups = new Map<string, Scenario[]>();
 	const normalize = (s: Scenario) => JSON.stringify(observe(rule, s));
@@ -33,27 +26,33 @@ export function findCounterexamples(
 		list.push(s);
 		groups.set(key, list);
 	}
-	const pairs: CounterPair[] = [];
+	const selected: { a: Scenario; b: Scenario; distance: number }[] = [];
 	let indistinguishable = 0;
 	for (const members of groups.values()) {
 		const pass = members.filter((s) => s.truth);
 		const fail = members.filter((s) => !s.truth);
 		if (!pass.length || !fail.length) continue;
 		indistinguishable += members.length;
+		if (limit <= 0) continue;
 		for (const a of fail)
 			for (const b of pass) {
-				pairs.push(buildPair(rule, a, b));
+				const distance = diffSize(a, b);
+				if (selected.length >= limit && selected[limit - 1].distance <= distance) continue;
+				selected.push({ a, b, distance });
+				if (selected.length >= limit) {
+					selected.sort((x, y) => x.distance - y.distance);
+					selected.length = limit;
+				}
 			}
 	}
 	// 差异尽量小：优先展示仅一件不同的一对。
-	pairs.sort((x, y) => diffSize(x.a, x.b) - diffSize(y.a, y.b));
+	const pairs = selected
+		.sort((x, y) => x.distance - y.distance)
+		.map(({ a, b }) => buildPair(rule, a, b));
 	return { pairs, groups: groups.size, indistinguishable };
 }
 
 function diffSize(a: Scenario, b: Scenario) {
-	const ta = [...a.physical].sort().join(),
-		tb = [...b.physical].sort().join();
-	if (ta === tb) return 0;
 	const sa = new Set(a.physical),
 		sb = new Set(b.physical);
 	let d = 0;
@@ -66,10 +65,9 @@ export function buildPair(rule: Rule, abnormal: Scenario, normal: Scenario): Cou
 	const hidden: string[] = [];
 	const pa = [...abnormal.physical].sort(),
 		pb = [...normal.physical].sort();
-	if (pa.join() !== pb.join()) {
+	if (JSON.stringify(pa) !== JSON.stringify(pb)) {
 		for (let i = 0; i < Math.max(pa.length, pb.length); i++)
-			if (pa[i] !== pb[i])
-				hidden.push(`${pa[i] ?? "无"} → ${pb[i] ?? "无"}`);
+			if (pa[i] !== pb[i]) hidden.push(`${pa[i] ?? "无"} → ${pb[i] ?? "无"}`);
 	}
 	return {
 		a: abnormal,
@@ -87,11 +85,7 @@ export function buildPair(rule: Rule, abnormal: Scenario, normal: Scenario): Cou
 }
 
 // 找能区分冲突样本的最低负担候选观察。存在未消除冲突时不声称全局最优。
-export function suggestCheck(
-	rule: Rule,
-	a: Scenario,
-	b: Scenario,
-): { label: string; burden: number } {
+export function suggestCheck(rule: Rule, a: Scenario, b: Scenario): { label: string; burden: number } {
 	const candidates: { label: string; burden: number; split: boolean }[] = [
 		{
 			label: "核对柜内实物数量",
@@ -101,8 +95,7 @@ export function suggestCheck(
 		{
 			label: "接收人逐件核对编号",
 			burden: Math.max(a.physical.length, b.physical.length),
-			split:
-				[...a.physical].sort().join() !== [...b.physical].sort().join(),
+			split: [...a.physical].sort().join() !== [...b.physical].sort().join(),
 		},
 	];
 	const hit = candidates.find((c) => c.split);
@@ -153,8 +146,7 @@ export function applyEdit(rule: Rule, edit: RuleEdit): Rule {
 		steps.splice(position, 0, step);
 		return { ...rule, steps };
 	}
-	if (edit.op === "add_check")
-		return { ...rule, checks: [...rule.checks, edit.check] };
+	if (edit.op === "add_check") return { ...rule, checks: [...rule.checks, edit.check] };
 	if (edit.op === "change_policy") return { ...rule, policy: edit.policy };
 	return rule;
 }
@@ -189,8 +181,7 @@ export function evaluateEdit(
 	const before = { ...metrics(rule, scenarios), ...ruleCost(rule) };
 	const after = { ...metrics(candidate, scenarios), ...ruleCost(candidate) };
 	const cost = (m: { needs_evidence: number; misplace: number; misreject: number }) =>
-		m.needs_evidence * followUpMinutes +
-		(m.misplace + m.misreject) * reworkMinutes;
+		m.needs_evidence * followUpMinutes + (m.misplace + m.misreject) * reworkMinutes;
 	const perRun = {
 		manualMinutes: after.manualMinutes,
 		operations: after.operations,
@@ -236,10 +227,8 @@ export type CheckedRange = { checked: number; of: number; note: string };
 export function enumerateCandidates(rule: Rule, budget = 64): CheckedRange & { edits: RuleEdit[] } {
 	const edits: RuleEdit[] = [];
 	for (const s of rule.steps) if (!s.control) edits.push({ op: "delete", stepId: s.id });
-	if (rule.policy === "scans")
-		edits.push({ op: "change_policy", policy: "scans+count" });
-	if (rule.policy === "scans+count")
-		edits.push({ op: "change_policy", policy: "scans+physical" });
+	if (rule.policy === "scans") edits.push({ op: "change_policy", policy: "scans+count" });
+	if (rule.policy === "scans+count") edits.push({ op: "change_policy", policy: "scans+physical" });
 	edits.push({
 		op: "add_check",
 		label: "增加逐件核验",

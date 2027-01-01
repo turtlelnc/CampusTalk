@@ -288,6 +288,9 @@ test("提案→审批→试行→两次独立验收→采纳", async () => {
 		422,
 	);
 	expect(unknownTrial.body.error.code).toBe("UNKNOWN_MEMBER");
+	// MySQL comparisons may ignore case. A stored member reference must remain canonical.
+	await post("classes/"+classId+"/proposals/"+proposalId+"/trials",
+		{groupLabel:"别名",memberIds:[memberIds[3].toUpperCase()]},cookieA,422);
 	// 停用成员不能参加试行
 	await patch(`classes/${classId}/members/${memberIds[3]}`, { active: false }, cookieA, 200);
 	const inactiveTrial = await post(
@@ -552,6 +555,7 @@ test("反例样例：公开与班级记录隔离，读取校验班级归属，�
 	expect(outPublic.body.data.map((x: { id: string }) => x.id)).toContain(publicSample.body.data.id);
 	expect(outPublic.body.data.every((x: { classId: string | null }) => x.classId === null)).toBe(true);
 	expect(outPublic.body.data.some((x: { id: string }) => x.id === created.body.data.id)).toBe(false);
+	expect(outPublic.body.data.find((x: { id:string }) => x.id===publicSample.body.data.id).confirmedBy).toBeNull();
 	// 其他学校教师带 classId 读取班级记录 → 403
 	await get(
 		`relay/counter-examples?template=equipment-return&classId=${classId}`,
@@ -677,4 +681,22 @@ test("balances cover the entire ledger, independent of the history window",async
 	const summary=(await get(path,cookieA)).body.data;
 	expect(summary.entries.length).toBeLessThanOrEqual(200);
 	expect(summary.groups.find((g:{id:string})=>g.id===ref).points).toBe(205);
+});
+
+test("partial class changes preserve timezone and enforce membership", async () => {
+	const path = "classes/" + classId;
+	await patch(path,{timezone:"Europe/Paris"},cookieA);
+	await patch(path,{grade:"九年级"},cookieS1,403);
+	await patch(path,{grade:"九年级"},cookieB);
+	expect((await get(path,cookieA)).body.data.timezone).toBe("Europe/Paris");
+	await patch(path,{timezone:"Asia/Shanghai"},cookieOut,403);
+	await post(path+"/members",{username:admin.username,role:"HOMEROOM"},cookieA,403);
+});
+test("rule inputs are bounded before recursive parsing", async () => {
+	let expression:object = {op:"manual",key:"review"};
+	for (let i=0;i<50;i++) expression={op:"not",item:expression};
+	const rule = {...binaryRule3(targetIds()),checks:[expression]};
+	await post("relay/verify",{rule},cookieA,422);
+	await post("classes/"+classId+"/rules",{rule,template:rule.template},cookieA,422);
+	await post("relay/verify",{rule:binaryRule3(targetIds()),targetItems:["one","one"]},cookieA,422);
 });

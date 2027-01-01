@@ -4,11 +4,11 @@ import { db, check, json, audit, create, hash, uid, type Tx } from "../core.js";
 import { Prisma } from "@prisma/client";
 import * as c from "./contracts.js";
 import { metrics, type Rule, type Step } from "./rule.js";
-import { all181, first169, targetIds, binaryRules, demoTwist } from "./cases.js";
-import { findCounterexamples, enumerateCandidates, evaluateEdit } from "./optimize.js";
+import { all181, targetIds } from "./cases.js";
+import { verification } from "./verification.js";
 import { netBenefit, type Effort } from "./benefit.js";
 import { businessKeyFor, defaultConfig, settlementChecks, type PointKind } from "./points.js";
-import { templates, templateById } from "./templates.js";
+import { templates } from "./templates.js";
 
 // CampusRelay 领域服务：任务与排班、规则版本与试行、交接与验证、积分与申诉。
 // REST 动作、Agent 工具和界面复用同一业务校验；服务器决定能力，不靠隐藏按钮授权。
@@ -110,8 +110,10 @@ async function activeMember(
 
 // 将 ClassMember.id 列表解析为去重后的 User.id 列表，用于独立性判定（与提案人 User.id 比较）。
 function userIdsOf(rows: { id: string; userId: string }[], ids: string[]) {
-	const map = new Map(rows.map((r) => [r.id, r.userId]));
-	return [...new Set(ids.map((id) => map.get(id) ?? "removed:" + id))].sort();
+	const map = new Map(rows.map((r) => [r.id.toLowerCase(), r.userId]));
+	return [
+		...new Set(ids.map((id) => map.get(id.toLowerCase()) ?? "removed:" + id.toLowerCase())),
+	].sort();
 }
 
 export async function listClasses(user: User) {
@@ -212,6 +214,7 @@ export async function addMember(user: User, classId: string, input: unknown) {
 		});
 		check(target, 404);
 		check(effectiveRole(target.role, body.role) === body.role, 403);
+		check(target.role !== "SCHOOL_ADMIN" || user.role === "SCHOOL_ADMIN", 403);
 		const values = {
 			role: body.role,
 			label: body.label ?? target.username,
@@ -247,22 +250,10 @@ export async function updateMember(user: User, classId: string, memberId: string
 	});
 }
 
-export function templateList() {
-	return templates.map((t) => ({
-		id: t.id,
-		title: t.title,
-		description: t.description,
-		roles: t.roles,
-		defaultSteps: t.defaultRule.steps.map((s) => ({
-			id: s.id,
-			label: s.label,
-			kind: s.kind,
-			role: s.role,
-			manualMinutes: s.manualMinutes,
-			operations: s.operations,
-			control: s.control,
-		})),
-	}));
+export function templateById(id: string) {
+	const template = templates.find((t) => t.id === id);
+	check(template, 422, "UNKNOWN_TEMPLATE");
+	return template;
 }
 
 export async function activeRule(user: User, classId: string, template: string) {
@@ -322,38 +313,9 @@ export async function saveRule(user: User, classId: string, input: unknown) {
 	});
 }
 
-// 运行验证：169/181 例、反例、候选简化。演示视图与引擎共用同一实现。
-export async function runVerification(user: User, input: unknown) {
-	const body = c.verifyInput.parse(input);
-	const rule = c.ruleSchema.parse(body.rule);
-	const set = body.set ?? "all181";
-	const items = body.customScenarios?.length
-		? c.scenarioSchema.array().parse(body.customScenarios)
-		: set === "first169"
-			? first169(body.targetItems?.length ? body.targetItems : targetIds())
-			: all181(body.targetItems?.length ? body.targetItems : targetIds());
-	const m = metrics(rule, items);
-	const { pairs } = findCounterexamples(rule, items);
-	const { edits, checked, of, note } = enumerateCandidates(rule);
-	const candidates = edits.map((edit) => {
-		const r = evaluateEdit(rule, edit, items);
-		return {
-			edit,
-			label: r.label,
-			safe: r.safe,
-			reason: r.reason,
-			before: r.before,
-			after: r.after,
-		};
-	});
-	return {
-		set,
-		total: m.total,
-		metrics: m,
-		counterexamples: pairs.slice(0, 12),
-		candidates,
-		checkedRange: { checked, of, note },
-	};
+export { templateList, demoOverview } from "./verification.js";
+export async function runVerification(_user: User, input: unknown) {
+	return verification(input);
 }
 
 // ---- 班务任务 ----
@@ -380,7 +342,8 @@ export async function createTask(user: User, classId: string, input: unknown) {
 			return taskDetail(tx, await tx.relayTask.findFirstOrThrow({ where: { id: request.id, classId } }));
 		if (body.assigneeId) await activeMember(tx, classId, user.schoolId, { id: body.assigneeId });
 		if (body.rotation?.length) {
-			const roster = await tx.classMember.count({
+			const roster = await tx.classMember.findMany({
+				select: { id: true },
 				where: {
 					classId,
 					id: { in: body.rotation },
@@ -389,7 +352,11 @@ export async function createTask(user: User, classId: string, input: unknown) {
 					OR: [{ untilAt: null }, { untilAt: { gt: new Date() } }],
 				},
 			});
-			check(roster === body.rotation.length, 422, "INACTIVE_MEMBER");
+			check(
+				roster.length === body.rotation.length && roster.every((m) => body.rotation?.includes(m.id)),
+				422,
+				"INACTIVE_MEMBER",
+			);
 		}
 		const task = await tx.relayTask.create({
 			data: {
@@ -618,7 +585,8 @@ export async function proposeImprovement(user: User, classId: string, input: unk
 	const current = await activeRule(user, classId, body.template);
 	const candidate = c.ruleSchema.parse(body.candidate);
 	check(candidate.template === body.template, 422);
-	const items = all181(body.targetItems?.length ? body.targetItems : targetIds());
+	const targetItems = body.targetItems?.length ? body.targetItems : targetIds();
+	const items = all181(targetItems);
 	const m = metrics(candidate, items);
 	const costBefore = current.rule.steps.reduce((n: number, s: Step) => n + s.manualMinutes, 0);
 	const costAfter = candidate.steps.reduce((n: number, s: Step) => n + s.manualMinutes, 0);
@@ -631,6 +599,7 @@ export async function proposeImprovement(user: User, classId: string, input: unk
 			.map((s) => s.id),
 		minutesBefore: costBefore,
 		minutesAfter: costAfter,
+		targetItems,
 		verification: m,
 	};
 	return writeClass(user, classId, async (tx) => {
@@ -746,7 +715,8 @@ export async function proposalTransition(
 		if (body.status === "trial" || body.status === "adopted") {
 			const candidate = c.ruleSchema.parse(p.candidate);
 			check(candidate.template === p.template, 422);
-			const m = metrics(candidate, all181());
+			const targets = (p.diff as { targetItems?: string[] }).targetItems;
+			const m = metrics(candidate, all181(targets));
 			check(m.misplace === 0, 409, "UNSAFE_RULE");
 		}
 		if (body.status === "pending_settlement" || body.status === "adopted") {
@@ -824,7 +794,11 @@ export async function createTrial(user: User, classId: string, proposalId: strin
 		const members = await tx.classMember.findMany({
 			where: { classId, id: { in: memberIds }, user: { active: true, schoolId: user.schoolId } },
 		});
-		check(members.length === memberIds.length, 422, "UNKNOWN_MEMBER");
+		check(
+			members.length === memberIds.length && members.every((m) => memberIds.includes(m.id)),
+			422,
+			"UNKNOWN_MEMBER",
+		);
 		const now = Date.now();
 		for (const m of members)
 			check(m.active && (!m.untilAt || m.untilAt.getTime() > now), 422, "INACTIVE_MEMBER");
@@ -1265,38 +1239,42 @@ export async function benefitFor(user: User, classId: string, proposalId?: strin
 // 将教师确认的有效反例脱敏为回归用例。
 export async function saveCounterExample(user: User, input: unknown) {
 	const body = c.counterExampleInput.parse(input);
-	// 班级反例：必须是该班教师；公开样例（classId 为空）：必须是在校教师或管理员。
-	if (body.classId) check(isTeacherRole(await role(user, body.classId)), 403, "TEACHER_REQUIRED");
-	else
-		check(
-			user.role === "TEACHER" || user.role === "SCHOOL_ADMIN" || user.role === "SYSTEM_ADMIN",
-			403,
-			"TEACHER_REQUIRED",
-		);
-	return db.counterExample.create({
-		data: {
-			classId: body.classId ?? null,
-			template: body.template,
-			version: body.version ?? 1,
-			title: body.title,
-			spec: json(body.spec),
-			expected: body.expected,
-			source: body.source ?? "reported",
-			confirmedBy: user.id,
-		},
+	templateById(body.template);
+	const insert = (tx: Tx) =>
+		tx.counterExample.create({
+			data: {
+				classId: body.classId ?? null,
+				template: body.template,
+				version: body.version ?? 1,
+				title: body.title,
+				spec: json(body.spec),
+				expected: body.expected,
+				source: body.source ?? "reported",
+				confirmedBy: user.id,
+			},
+		});
+	if (body.classId)
+		return writeClass(user, body.classId, async (tx, actor) => {
+			check(isTeacherRole(actor.role), 403, "TEACHER_REQUIRED");
+			const sample = await insert(tx);
+			await audit(tx, user.id, sample.id, "relay.example.class", { classId: body.classId });
+			return sample;
+		});
+	check(["TEACHER", "SCHOOL_ADMIN", "SYSTEM_ADMIN"].includes(user.role), 403, "TEACHER_REQUIRED");
+	return db.$transaction(async (tx) => {
+		const sample = await insert(tx);
+		await audit(tx, user.id, sample.id, "relay.example.public", { template: body.template });
+		return sample;
 	});
 }
 
 export async function updateClass(user: User, classId: string, input: unknown) {
-	check(isTeacherRole(await role(user, classId)), 403);
-	const body = c.classInput.partial().parse(input);
-	return db.classRoom.update({
-		where: { id: classId },
-		data: {
-			...(body.name !== undefined ? { name: body.name } : {}),
-			...(body.grade !== undefined ? { grade: body.grade } : {}),
-			...(body.timezone !== undefined ? { timezone: body.timezone } : {}),
-		},
+	const body = c.classUpdate.parse(input);
+	return writeClass(user, classId, async (tx, actor) => {
+		check(isTeacherRole(actor.role), 403);
+		const room = await tx.classRoom.update({ where: { id: classId }, data: body });
+		await audit(tx, user.id, classId, "relay.class.updated", { fields: Object.keys(body) });
+		return room;
 	});
 }
 
@@ -1325,34 +1303,8 @@ export async function listCounterExamples(user: User, input: unknown) {
 	});
 	return rows.map((r) => ({
 		...r,
+		confirmedBy: r.classId || r.confirmedBy === user.id ? r.confirmedBy : null,
 		spec: r.spec as object,
 		createdAt: r.createdAt.toISOString(),
 	}));
-}
-
-// 对照视图演示数据：返回四条二值规则、正常/异常样本对、169 与 181 例指标。
-// 与 /relay/verify 共用同一引擎，前端不复制规则逻辑。
-export function demoOverview() {
-	const target = targetIds();
-	const rules = binaryRules(target);
-	const scenarios169 = first169(target);
-	const scenarios181 = all181(target);
-	const summary = Object.fromEntries(
-		Object.entries(rules).map(([label, rule]) => [
-			label,
-			{
-				first169: metrics(rule, scenarios169),
-				all181: metrics(rule, scenarios181),
-			},
-		]),
-	);
-	const twist = demoTwist(target);
-	return {
-		target,
-		flow: templateById("equipment-return").defaultRule,
-		rules: Object.entries(rules).map(([label, rule]) => ({ label, rule })),
-		summary,
-		twist: { normal: twist.normal, abnormal: twist.abnormal },
-		counts: { first169: scenarios169.length, all181: scenarios181.length },
-	};
 }

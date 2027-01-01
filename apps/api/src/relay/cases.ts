@@ -7,6 +7,12 @@ export const targetIds = (n = 12) =>
 	Array.from({ length: n }, (_, i) => `A${String(i + 1).padStart(2, "0")}`);
 export const EXTERNAL = "B01";
 
+function outside(target: string[]) {
+	let value = EXTERNAL;
+	while (target.includes(value)) value += "-";
+	return value;
+}
+
 export function truthOf(physical: string[], target: string[]) {
 	const t = [...target].sort();
 	return (
@@ -57,8 +63,9 @@ export function familyMissingDuplicate(target: string[]): Scenario[] {
 
 // 外班物品抵数：一件被 B01 代替，扫码与柜中均为替换后的 12 件 → 不合格（12 例）。
 export function familySubstitute(target: string[]): Scenario[] {
+	const other = outside(target);
 	return target.map((swapped) => {
-		const physical = target.map((x) => (x === swapped ? EXTERNAL : x));
+		const physical = target.map((x) => (x === swapped ? other : x));
 		return {
 			id: `substitute-${swapped}`,
 			scans: physical,
@@ -82,8 +89,9 @@ export function familyScannedNotPlaced(target: string[]): Scenario[] {
 
 // 扫后替换：先正确扫完，入柜时一件被 B01 替换，仍有 12 件 → 不合格（12 例）。
 export function familyPostScanSwap(target: string[] = targetIds()): Scenario[] {
+	const other = outside(target);
 	return target.map((swapped) => {
-		const physical = target.map((x) => (x === swapped ? EXTERNAL : x));
+		const physical = target.map((x) => (x === swapped ? other : x));
 		return {
 			id: `post-scan-swap-${swapped}`,
 			scans: [...target],
@@ -215,7 +223,7 @@ export function lateCorrection(target: string[]): Scenario {
 	const missing = target[target.length - 1];
 	return {
 		id: "late-correction",
-		scans: [...target.slice(0, -1), EXTERNAL, missing], // 多一次 B01，后补扫缺件
+		scans: [...target.slice(0, -1), outside(target), missing], // 多一次 B01，后补扫缺件
 		physical: [...target],
 		verify: [...target],
 		truth: true,

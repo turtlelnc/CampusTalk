@@ -1,4 +1,3 @@
-import { check } from "../core.js";
 import type { Rule } from "./rule.js";
 
 // 内置可复用模板：作业收发、卫生值日、物品借还、课前教具准备（12 套教具归还）、
@@ -183,9 +182,3 @@ export const templates: Template[] = [
 	activityPrep,
 	weeklySummary,
 ];
-
-export function templateById(id: string) {
-	const template = templates.find((t) => t.id === id);
-	check(template,422,"UNKNOWN_TEMPLATE");
-	return template;
-}

@@ -25,7 +25,7 @@ import { blank, register, defineView, applyAction } from "./space.js";
 import { locate } from "./intelligence.js";
 import { buildLessonPlan } from "./lesson.js";
 import * as relay from "./relay/service.js";
-import { ruleSchema as relayRuleSchema } from "./relay/contracts.js";
+import { ruleInput as relayRuleSchema } from "./relay/contracts.js";
 import * as c from "./shared.js";
 const group = c.o({ classId: c.id }),
 	assignment = group.extend({ assignmentId: c.id });

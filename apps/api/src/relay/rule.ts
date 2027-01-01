@@ -140,8 +140,9 @@ function evaluate(c: Check, o: Observations): boolean | "unknown" {
 // 三态裁决：充分证据才通过，明确违规才不通过，无法区分时标为需补证。
 export function verdict(rule: Rule, s: Scenario): Verdict {
 	let unknown = false;
+	const observations = observe(rule, s);
 	for (const c of rule.checks) {
-		const result = evaluate(c, observe(rule, s));
+		const result = evaluate(c, observations);
 		if (result === false) return "fail";
 		if (result === "unknown") unknown = true;
 	}

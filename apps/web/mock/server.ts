@@ -1,6 +1,11 @@
 import type { Plugin } from "vite";
 import type { ServerResponse } from "node:http";
 import type { Task, Row, View, Field, Fact } from "../src/protocol";
+import {
+  demoOverview,
+  verification,
+  templateList,
+} from "../../api/src/relay/verification";
 export function mock(): Plugin {
   return {
     name: "local-test-gateway",
@@ -285,6 +290,61 @@ export function mock(): Plugin {
         let raw = "";
         for await (const chunk of req) raw += chunk;
         const b = JSON.parse(raw || "{}");
+        // Read-only fictional class. Use the same deterministic verifier as the API.
+        // Persistence and permissions are covered against the isolated MySQL server.
+        if (group === "classes") {
+          const room = {
+            id: "fixture",
+            name: "八年级二班",
+            timezone: "Asia/Shanghai",
+            myRole: "MEMBER",
+          };
+          if (req.method !== "GET") return send({}, 403);
+          if (!id) return send([room]);
+          if (id !== room.id) return send({}, 404);
+          if (!sub)
+            return send({
+              ...room,
+              myMemberId: "m1",
+              members: [
+                { id: "m1", userId: "u", role: "MEMBER", active: true },
+              ],
+            });
+          if (sub === "tasks" || sub === "proposals") return send([]);
+          if (sub === "points")
+            return send({
+              persons: [],
+              groups: [],
+              public: 0,
+              entries: [],
+              appeals: [],
+            });
+          if (sub === "rules")
+            return send({
+              saved: false,
+              rule: demoOverview().flow,
+              id: "",
+              version: 0,
+              title: "教具归还",
+            });
+          if (sub === "benefit")
+            return send({ status: "needs_evidence", reasons: [] });
+          return send({}, 404);
+        }
+        if (group === "relay") {
+          if (id === "demo" && !post) return send(demoOverview());
+          if (id === "templates" && !post)
+            return send({ items: templateList() });
+          if (id === "counter-examples" && !post) return send([]);
+          if (id === "verify" && post) {
+            try {
+              return send(verification(b));
+            } catch {
+              return send({}, 422);
+            }
+          }
+          return send({}, 404);
+        }
         if (group === "trace") {
           if (!post) return send(trace);
           if (id === "action" && b.action.op === "preferences") {

@@ -2,8 +2,10 @@ import { z } from "zod";
 export {
 	id,
 	ruleSchema,
+	ruleInput,
 	scenarioSchema,
 	classInput,
+	classUpdate,
 	memberInput,
 	memberUpdate,
 	ruleSave,
