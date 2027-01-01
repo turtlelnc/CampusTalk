@@ -22,6 +22,15 @@ const report = z.object({
   sections: z.array(z.object({ heading: z.string(), body: z.string() })),
 });
 const tools: Record<string, string> = {
+  get recall_chats() {
+    return tr("检索历史消息");
+  },
+  get read_connector() {
+    return tr("读取连接器");
+  },
+  get propose_school_change() {
+    return tr("拟定学校变更");
+  },
   get compare_mastery() {
     return tr("对比知识点正确率");
   },

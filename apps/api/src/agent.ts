@@ -1,3 +1,4 @@
+import { traceToolAllowed } from "./trace.js";
 import { setTimeout as wait } from "node:timers/promises";
 import type { User } from "@prisma/client";
 import type { ModelProvider } from "./provider.js";
@@ -10,9 +11,9 @@ type Group = { system: string; id: string; students: { id: string }[] };
 
 // Per-task policy and model loop. No provider-specific response may execute a
 // tool directly, and retries apply to model generation only.
-export class PersonalAgent {
+export class CampusTraceHarness {
 	readonly evidence: EvidenceRegistry;
-	private budget = 16;
+
 	private created = false;
 	private failed = new Set<string>();
 	private catalog;
@@ -22,22 +23,27 @@ export class PersonalAgent {
 		private groups: Group[],
 		private signal: AbortSignal,
 		private selected?: string,
+		private budget = 16,
+		scopes: string[] = [],
+		history = false,
 	) {
 		this.evidence = new EvidenceRegistry(selected);
-		this.catalog = allowed(user).filter((tool) =>
-			tool.requiredPermissions.every((p) => {
-				const system = p.startsWith("homework:")
-					? "MSH"
-					: p.startsWith("moralscore:")
-						? "MC"
-						: undefined;
-				return (
-					!system ||
-					groups.some(
-						(g) => g.system === system && process.env[system + "_BASE_URL"],
-					)
-				);
-			}),
+		this.catalog = allowed(user).filter(
+			(tool) =>
+				traceToolAllowed(tool.name, scopes, history) &&
+				tool.requiredPermissions.every((p) => {
+					const system = p.startsWith("homework:")
+						? "MSH"
+						: p.startsWith("moralscore:")
+							? "MC"
+							: undefined;
+					return (
+						!system ||
+						groups.some(
+							(g) => g.system === system && process.env[system + "_BASE_URL"],
+						)
+					);
+				}),
 		);
 	}
 	async next(messages: object[]) {
@@ -116,6 +122,7 @@ export class PersonalAgent {
 				"propose_archive",
 				"propose_schema_update",
 				"compare_mastery",
+				"propose_school_change",
 			].includes(name)
 		)
 			this.failed.add(name);

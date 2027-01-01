@@ -109,6 +109,10 @@ const outputs: Record<string, z.ZodType> = {
 	}),
 	"auth/login": profile,
 	"auth/register": profile,
+	trace: c.traceView,
+	"trace/action": c.traceView,
+	"trace/catalog": z.object({ items: z.array(c.extension) }),
+	"trace/read": z.object({ content: z.string() }),
 	school: z.object({
 		name: z.string().nullable(),
 		admin: z.boolean(),
@@ -214,6 +218,7 @@ for (const [method, names] of Object.entries({
 		"model-providers",
 		"health",
 		"capabilities",
+		"trace",
 		"auth/me",
 		"school",
 		"sessions/{id}",

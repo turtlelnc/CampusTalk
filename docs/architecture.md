@@ -69,7 +69,7 @@ is preserved in Git history for design context.
 
 ## Personal intelligence
 
-[PersonalAgent](../apps/api/src/agent.ts) builds a per-task tool list from the
+[CampusTraceHarness](../apps/api/src/agent.ts) builds a per-task tool list from the
 role and mapped systems, checks arguments against the registry and limits the
 model to 16 calls. It retries a transient generation failure once. Tools run in
 the Express process. Model text never grants permissions or triggers an
@@ -100,3 +100,12 @@ calculated facts. Changing an input invalidates dependent recommendations.
 
 All additions use existing Document, TaskEvent and Audit storage. No SQL
 migration is required. See the [validation notes](personal-intelligence.md).
+
+## CampusTrace Harness / 校迹明鉴
+
+The single agent derives tool availability from current school grants, personal
+history consent and existing role permissions. It applies a per-task call budget.
+Versioned Prisma documents hold per-user, per-school preferences, school policy
+and owner-bound pending proposals. Confirmation rechecks membership, grants
+and policy revision inside the write transaction. No new database tables are needed.
+See [configuration and limits](campustrace.md).

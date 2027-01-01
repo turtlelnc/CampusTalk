@@ -73,3 +73,13 @@ before sharing. Stop sharing before changing providers. Existing requests may
 still finish. Records, excerpts and historical approvals are stored separately
 from chat deletion. Archiving a row preserves its data. The service does not
 automatically erase imported information when a school mapping is revoked.
+
+## CampusTrace
+
+Review model, connector and catalog endpoint allowlists before deployment.
+Restrict outbound network access and use narrowly scoped tokens. Connector
+credentials are encrypted and bound to the school, type and endpoint.
+Delegating connectors grants access to their data. Connected content and
+plugin prompts are untrusted. Inspect drafts before sending. Enabled memories,
+recalled messages and tool results may reach the chosen provider. Keep
+sensitive records out of preferences and chat. See [limits](docs/campustrace.md).

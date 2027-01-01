@@ -35,7 +35,7 @@ function aad(owner: string, id: string, provider: string) {
 }
 
 export function choices() {
-	return Object.entries(defaults).flatMap(([provider, url]) => {
+	const builtins = Object.entries(defaults).flatMap(([provider, url]) => {
 		const baseURL = process.env[`${provider.toUpperCase()}_BASE_URL`] || url;
 		if (!baseURL) return [];
 		return [
@@ -46,6 +46,19 @@ export function choices() {
 			},
 		];
 	});
+	const custom = (process.env.CT_MODEL_URLS ?? "")
+		.split(",")
+		.map((x) => x.trim())
+		.filter(Boolean)
+		.map((url) => ({
+			provider: "compatible",
+			baseURL: endpoint(url),
+			toolCalling: true,
+		}));
+	return [...builtins, ...custom].sort(
+		(a, b) =>
+			Number(b.provider === "deepseek") - Number(a.provider === "deepseek"),
+	);
 }
 export async function personalModels(owner: string) {
 	return (await list(db, owner, kind)).map((row) => {

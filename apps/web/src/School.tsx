@@ -99,7 +99,7 @@ function Credentials({
         {login
           ? ""
           : school
-            ? tr("创建学校管理员账号，登录后可生成教师邀请码。")
+            ? tr("创建学校超级管理员账号，登录后可生成教师邀请码。")
             : tr("注册后，在校园集成中输入学校管理员提供的邀请码。")}
       </p>
       {school && (
@@ -115,7 +115,7 @@ function Credentials({
         </label>
       )}
       <label>
-        {school ? tr("管理员账号") : tr("校园账号")}
+        {school ? tr("超级管理员账号") : tr("校园账号")}
         <input
           required
           name="username"

@@ -1,4 +1,7 @@
-import { type Routes, ok } from "./routes.js";
+import { rateLimit } from "express-rate-limit";
+import { traceView, changeTrace, readConnector } from "../trace.js";
+import { catalog } from "../connectors.js";
+import { type Routes, ok, fail } from "./routes.js";
 import { createAccount, membership, invite, bind } from "../school.js";
 import multer from "multer";
 import { z } from "zod";
@@ -10,6 +13,24 @@ import type { User } from "@prisma/client";
 import { db, check } from "../core.js";
 
 export function schoolRoutes({ route, router }: Routes) {
+	route("get", "/trace", (u) => traceView(u));
+	route("post", "/trace/action", (u, _id, req) => changeTrace(u, req.body));
+	router.post(
+		"/trace/catalog",
+		rateLimit({
+			limit: 12,
+			windowMs: 60000,
+			handler: (_req, res) => fail(res, 429, "RATE_LIMITED"),
+		}),
+	);
+	route("post", "/trace/catalog", (_u, _id, req) =>
+		catalog(
+			z.strictObject({ source: z.url().max(400) }).parse(req.body).source,
+		),
+	);
+	route("post", "/trace/read", (u, _id, req) =>
+		readConnector(u, c.connectorKind.parse(req.body.kind)),
+	);
 	route("get", "/school", (user, _id, _req, res) =>
 		membership(user, (expiry) => res.set("X-Invite-Expires", expiry)),
 	);

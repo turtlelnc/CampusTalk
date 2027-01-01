@@ -243,6 +243,23 @@ export function mock(): Plugin {
         emit(t, "task.completed", { result: m.content });
         clients.get(t.id)?.end();
       }
+      const trace = {
+        personal: {
+          enabled: false,
+          memories: [],
+          budget: 16,
+          plugins: [],
+          sources: ["https://github.com/turtlelnc/CampusTalk-Plugin"],
+        },
+        revision: 0,
+        schoolRevision: 0,
+        scopes: [],
+        school: "",
+        superAdmin: false,
+        members: [],
+        connectors: [],
+        proposals: [],
+      };
       server.middlewares.use("/api/v1", async (req, res) => {
         const [, group, id, sub] = req.url!.split("?")[0].split("/");
         const post = req.method === "POST";
@@ -268,6 +285,15 @@ export function mock(): Plugin {
         let raw = "";
         for await (const chunk of req) raw += chunk;
         const b = JSON.parse(raw || "{}");
+        if (group === "trace") {
+          if (!post) return send(trace);
+          if (id === "action" && b.action.op === "preferences") {
+            trace.personal = b.action.value;
+            trace.revision++;
+            return send(trace);
+          }
+          return send({}, 404);
+        }
         if (group === "school")
           return send({ name: null, admin: false, canBind: false });
         if (group === "auth") return send({ id: "u", name: "林老师" });
@@ -361,14 +387,12 @@ export function mock(): Plugin {
           }
           if (!post) return send(page(messages.get(id)!));
           const taskId = crypto.randomUUID();
-          messages
-            .get(id)!
-            .push({
-              task_id: taskId,
-              id: b.client_message_id,
-              role: "user",
-              content: b.content,
-            });
+          messages.get(id)!.push({
+            task_id: taskId,
+            id: b.client_message_id,
+            role: "user",
+            content: b.content,
+          });
           const t: Task = {
             summary: b.content,
             id: taskId,

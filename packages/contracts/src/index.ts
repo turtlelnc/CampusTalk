@@ -241,9 +241,98 @@ export const reviewChange = o({
 	id,
 	decision: z.enum(["confirm", "reject", "restore"]),
 });
+export const scopeName = z.enum(["members", "profile", "connectors"]);
+export const connectorKind = z.enum([
+	"Feishu",
+	"DingTalk",
+	"Notion",
+	"REST",
+	"GraphQL",
+	"CSV",
+	"iCalendar",
+]);
+export const extension = o({
+	name: z.string().trim().min(1).max(64),
+	prompt: z.string().trim().min(1).max(1800),
+	enabled: z.boolean(),
+});
+export const officialIndex = "https://github.com/turtlelnc/CampusTalk-Plugin";
+export const preferences = o({
+	history: z.boolean().optional(),
+	enabled: z.boolean(),
+	memories: z.array(z.string().trim().min(1).max(400)).max(40),
+	sources: z.array(z.url().max(400)).max(12),
+	plugins: z.array(extension).max(24),
+	budget: z.number().int().min(1).max(16),
+});
+export const schoolChange = z.discriminatedUnion("op", [
+	o({ op: z.literal("rename"), name: z.string().trim().min(1).max(80) }),
+	o({ op: z.literal("member"), username: id, active: z.boolean() }),
+	o({
+		op: z.literal("connect"),
+		kind: connectorKind,
+		url: z.string().max(400),
+	}),
+	o({ op: z.literal("disconnect"), kind: connectorKind }),
+]);
+export const traceAction = o({
+	revision: z.number().int().nonnegative(),
+	action: z.discriminatedUnion("op", [
+		...schoolChange.options,
+		o({
+			op: z.literal("grant"),
+			username: id,
+			scopes: z.array(scopeName).max(3),
+		}),
+		o({ op: z.literal("preferences"), value: preferences }),
+		o({
+			op: z.literal("confirm"),
+			proposal: id,
+			accept: z.boolean(),
+			token: z
+				.string()
+				.trim()
+				.min(1)
+				.max(4096)
+				.regex(/^[!-~]+$/)
+				.optional(),
+		}),
+		o({
+			op: z.literal("credential"),
+			kind: connectorKind,
+			url: z.string().max(400),
+			token: z
+				.string()
+				.trim()
+				.min(1)
+				.max(4096)
+				.regex(/^[!-~]+$/),
+		}),
+	]),
+});
+export const traceView = o({
+	personal: preferences,
+	revision: z.number(),
+	schoolRevision: z.number(),
+	school: z.string(),
+	superAdmin: z.boolean(),
+	scopes: z.array(scopeName),
+	members: z.array(
+		o({
+			username: z.string(),
+			active: z.boolean(),
+			scopes: z.array(scopeName),
+		}),
+	),
+	connectors: z.array(o({ kind: connectorKind, url: z.string() })),
+	proposals: z.array(o({ id, action: schoolChange, revision: z.number() })),
+});
 export const inputs: Record<string, z.ZodType> = {
 	"auth/login": login,
 	models: modelInput,
+	"trace/action": traceAction,
+	"trace/catalog": o({ source: z.url().max(400) }),
+	"trace/read": o({ kind: connectorKind }),
 	"models/{id}/test": o({}),
 	"models/{id}/share": sharing,
 	"models/{id}/remove": modelRevision,

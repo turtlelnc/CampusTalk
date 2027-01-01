@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: CampusTalk Gateway
-  version: 0.2.1
+  version: 0.3.0
 servers:
   - url: /api/v1
 paths:
@@ -2266,6 +2266,250 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /trace:
+    get:
+      operationId: get_trace
+      security:
+        - session: []
+      parameters: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      personal:
+                        type: object
+                        properties:
+                          history:
+                            type: boolean
+                          enabled:
+                            type: boolean
+                          memories:
+                            maxItems: 40
+                            type: array
+                            items:
+                              type: string
+                              minLength: 1
+                              maxLength: 400
+                          sources:
+                            maxItems: 12
+                            type: array
+                            items:
+                              type: string
+                              maxLength: 400
+                              format: uri
+                          plugins:
+                            maxItems: 24
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                name:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 64
+                                prompt:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 1800
+                                enabled:
+                                  type: boolean
+                              required:
+                                - name
+                                - prompt
+                                - enabled
+                              additionalProperties: false
+                          budget:
+                            type: integer
+                            minimum: 1
+                            maximum: 16
+                        required:
+                          - enabled
+                          - memories
+                          - sources
+                          - plugins
+                          - budget
+                        additionalProperties: false
+                      revision:
+                        type: number
+                      schoolRevision:
+                        type: number
+                      school:
+                        type: string
+                      superAdmin:
+                        type: boolean
+                      scopes:
+                        type: array
+                        items:
+                          type: string
+                          enum:
+                            - members
+                            - profile
+                            - connectors
+                      members:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            username:
+                              type: string
+                            active:
+                              type: boolean
+                            scopes:
+                              type: array
+                              items:
+                                type: string
+                                enum:
+                                  - members
+                                  - profile
+                                  - connectors
+                          required:
+                            - username
+                            - active
+                            - scopes
+                          additionalProperties: false
+                      connectors:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            kind:
+                              type: string
+                              enum:
+                                - Feishu
+                                - DingTalk
+                                - Notion
+                                - REST
+                                - GraphQL
+                                - CSV
+                                - iCalendar
+                            url:
+                              type: string
+                          required:
+                            - kind
+                            - url
+                          additionalProperties: false
+                      proposals:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              pattern: ^[a-zA-Z0-9_-]{1,100}$
+                            action:
+                              oneOf:
+                                - type: object
+                                  properties:
+                                    op:
+                                      type: string
+                                      const: rename
+                                    name:
+                                      type: string
+                                      minLength: 1
+                                      maxLength: 80
+                                  required:
+                                    - op
+                                    - name
+                                  additionalProperties: false
+                                - type: object
+                                  properties:
+                                    op:
+                                      type: string
+                                      const: member
+                                    username:
+                                      type: string
+                                      pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                    active:
+                                      type: boolean
+                                  required:
+                                    - op
+                                    - username
+                                    - active
+                                  additionalProperties: false
+                                - type: object
+                                  properties:
+                                    op:
+                                      type: string
+                                      const: connect
+                                    kind:
+                                      type: string
+                                      enum:
+                                        - Feishu
+                                        - DingTalk
+                                        - Notion
+                                        - REST
+                                        - GraphQL
+                                        - CSV
+                                        - iCalendar
+                                    url:
+                                      type: string
+                                      maxLength: 400
+                                  required:
+                                    - op
+                                    - kind
+                                    - url
+                                  additionalProperties: false
+                                - type: object
+                                  properties:
+                                    op:
+                                      type: string
+                                      const: disconnect
+                                    kind:
+                                      type: string
+                                      enum:
+                                        - Feishu
+                                        - DingTalk
+                                        - Notion
+                                        - REST
+                                        - GraphQL
+                                        - CSV
+                                        - iCalendar
+                                  required:
+                                    - op
+                                    - kind
+                                  additionalProperties: false
+                            revision:
+                              type: number
+                          required:
+                            - id
+                            - action
+                            - revision
+                          additionalProperties: false
+                    required:
+                      - personal
+                      - revision
+                      - schoolRevision
+                      - school
+                      - superAdmin
+                      - scopes
+                      - members
+                      - connectors
+                      - proposals
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /auth/me:
     get:
       operationId: get_auth_me
@@ -3740,6 +3984,642 @@ paths:
                       - name
                       - username
                       - permissions
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /trace/action:
+    post:
+      operationId: post_trace_action
+      security:
+        - session: []
+      parameters:
+        - in: header
+          name: X-CampusTalk
+          description: "Require X-CampusTalk: 1 or X-Requested-With: CampusTalk and
+            trusted Origin"
+          required: false
+          schema:
+            const: "1"
+            type: string
+        - in: header
+          name: X-Requested-With
+          required: false
+          schema:
+            const: CampusTalk
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                revision:
+                  type: integer
+                  minimum: 0
+                  maximum: 9007199254740991
+                action:
+                  oneOf:
+                    - type: object
+                      properties:
+                        op:
+                          type: string
+                          const: rename
+                        name:
+                          type: string
+                          minLength: 1
+                          maxLength: 80
+                      required:
+                        - op
+                        - name
+                      additionalProperties: false
+                    - type: object
+                      properties:
+                        op:
+                          type: string
+                          const: member
+                        username:
+                          type: string
+                          pattern: ^[a-zA-Z0-9_-]{1,100}$
+                        active:
+                          type: boolean
+                      required:
+                        - op
+                        - username
+                        - active
+                      additionalProperties: false
+                    - type: object
+                      properties:
+                        op:
+                          type: string
+                          const: connect
+                        kind:
+                          type: string
+                          enum:
+                            - Feishu
+                            - DingTalk
+                            - Notion
+                            - REST
+                            - GraphQL
+                            - CSV
+                            - iCalendar
+                        url:
+                          type: string
+                          maxLength: 400
+                      required:
+                        - op
+                        - kind
+                        - url
+                      additionalProperties: false
+                    - type: object
+                      properties:
+                        op:
+                          type: string
+                          const: disconnect
+                        kind:
+                          type: string
+                          enum:
+                            - Feishu
+                            - DingTalk
+                            - Notion
+                            - REST
+                            - GraphQL
+                            - CSV
+                            - iCalendar
+                      required:
+                        - op
+                        - kind
+                      additionalProperties: false
+                    - type: object
+                      properties:
+                        op:
+                          type: string
+                          const: grant
+                        username:
+                          type: string
+                          pattern: ^[a-zA-Z0-9_-]{1,100}$
+                        scopes:
+                          maxItems: 3
+                          type: array
+                          items:
+                            type: string
+                            enum:
+                              - members
+                              - profile
+                              - connectors
+                      required:
+                        - op
+                        - username
+                        - scopes
+                      additionalProperties: false
+                    - type: object
+                      properties:
+                        op:
+                          type: string
+                          const: preferences
+                        value:
+                          type: object
+                          properties:
+                            history:
+                              type: boolean
+                            enabled:
+                              type: boolean
+                            memories:
+                              maxItems: 40
+                              type: array
+                              items:
+                                type: string
+                                minLength: 1
+                                maxLength: 400
+                            sources:
+                              maxItems: 12
+                              type: array
+                              items:
+                                type: string
+                                maxLength: 400
+                                format: uri
+                            plugins:
+                              maxItems: 24
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  name:
+                                    type: string
+                                    minLength: 1
+                                    maxLength: 64
+                                  prompt:
+                                    type: string
+                                    minLength: 1
+                                    maxLength: 1800
+                                  enabled:
+                                    type: boolean
+                                required:
+                                  - name
+                                  - prompt
+                                  - enabled
+                                additionalProperties: false
+                            budget:
+                              type: integer
+                              minimum: 1
+                              maximum: 16
+                          required:
+                            - enabled
+                            - memories
+                            - sources
+                            - plugins
+                            - budget
+                          additionalProperties: false
+                      required:
+                        - op
+                        - value
+                      additionalProperties: false
+                    - type: object
+                      properties:
+                        op:
+                          type: string
+                          const: confirm
+                        proposal:
+                          type: string
+                          pattern: ^[a-zA-Z0-9_-]{1,100}$
+                        accept:
+                          type: boolean
+                        token:
+                          type: string
+                          minLength: 1
+                          maxLength: 4096
+                          pattern: ^[!-~]+$
+                      required:
+                        - op
+                        - proposal
+                        - accept
+                      additionalProperties: false
+                    - type: object
+                      properties:
+                        op:
+                          type: string
+                          const: credential
+                        kind:
+                          type: string
+                          enum:
+                            - Feishu
+                            - DingTalk
+                            - Notion
+                            - REST
+                            - GraphQL
+                            - CSV
+                            - iCalendar
+                        url:
+                          type: string
+                          maxLength: 400
+                        token:
+                          type: string
+                          minLength: 1
+                          maxLength: 4096
+                          pattern: ^[!-~]+$
+                      required:
+                        - op
+                        - kind
+                        - url
+                        - token
+                      additionalProperties: false
+              required:
+                - revision
+                - action
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      personal:
+                        type: object
+                        properties:
+                          history:
+                            type: boolean
+                          enabled:
+                            type: boolean
+                          memories:
+                            maxItems: 40
+                            type: array
+                            items:
+                              type: string
+                              minLength: 1
+                              maxLength: 400
+                          sources:
+                            maxItems: 12
+                            type: array
+                            items:
+                              type: string
+                              maxLength: 400
+                              format: uri
+                          plugins:
+                            maxItems: 24
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                name:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 64
+                                prompt:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 1800
+                                enabled:
+                                  type: boolean
+                              required:
+                                - name
+                                - prompt
+                                - enabled
+                              additionalProperties: false
+                          budget:
+                            type: integer
+                            minimum: 1
+                            maximum: 16
+                        required:
+                          - enabled
+                          - memories
+                          - sources
+                          - plugins
+                          - budget
+                        additionalProperties: false
+                      revision:
+                        type: number
+                      schoolRevision:
+                        type: number
+                      school:
+                        type: string
+                      superAdmin:
+                        type: boolean
+                      scopes:
+                        type: array
+                        items:
+                          type: string
+                          enum:
+                            - members
+                            - profile
+                            - connectors
+                      members:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            username:
+                              type: string
+                            active:
+                              type: boolean
+                            scopes:
+                              type: array
+                              items:
+                                type: string
+                                enum:
+                                  - members
+                                  - profile
+                                  - connectors
+                          required:
+                            - username
+                            - active
+                            - scopes
+                          additionalProperties: false
+                      connectors:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            kind:
+                              type: string
+                              enum:
+                                - Feishu
+                                - DingTalk
+                                - Notion
+                                - REST
+                                - GraphQL
+                                - CSV
+                                - iCalendar
+                            url:
+                              type: string
+                          required:
+                            - kind
+                            - url
+                          additionalProperties: false
+                      proposals:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              pattern: ^[a-zA-Z0-9_-]{1,100}$
+                            action:
+                              oneOf:
+                                - type: object
+                                  properties:
+                                    op:
+                                      type: string
+                                      const: rename
+                                    name:
+                                      type: string
+                                      minLength: 1
+                                      maxLength: 80
+                                  required:
+                                    - op
+                                    - name
+                                  additionalProperties: false
+                                - type: object
+                                  properties:
+                                    op:
+                                      type: string
+                                      const: member
+                                    username:
+                                      type: string
+                                      pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                    active:
+                                      type: boolean
+                                  required:
+                                    - op
+                                    - username
+                                    - active
+                                  additionalProperties: false
+                                - type: object
+                                  properties:
+                                    op:
+                                      type: string
+                                      const: connect
+                                    kind:
+                                      type: string
+                                      enum:
+                                        - Feishu
+                                        - DingTalk
+                                        - Notion
+                                        - REST
+                                        - GraphQL
+                                        - CSV
+                                        - iCalendar
+                                    url:
+                                      type: string
+                                      maxLength: 400
+                                  required:
+                                    - op
+                                    - kind
+                                    - url
+                                  additionalProperties: false
+                                - type: object
+                                  properties:
+                                    op:
+                                      type: string
+                                      const: disconnect
+                                    kind:
+                                      type: string
+                                      enum:
+                                        - Feishu
+                                        - DingTalk
+                                        - Notion
+                                        - REST
+                                        - GraphQL
+                                        - CSV
+                                        - iCalendar
+                                  required:
+                                    - op
+                                    - kind
+                                  additionalProperties: false
+                            revision:
+                              type: number
+                          required:
+                            - id
+                            - action
+                            - revision
+                          additionalProperties: false
+                    required:
+                      - personal
+                      - revision
+                      - schoolRevision
+                      - school
+                      - superAdmin
+                      - scopes
+                      - members
+                      - connectors
+                      - proposals
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /trace/catalog:
+    post:
+      operationId: post_trace_catalog
+      security:
+        - session: []
+      parameters:
+        - in: header
+          name: X-CampusTalk
+          description: "Require X-CampusTalk: 1 or X-Requested-With: CampusTalk and
+            trusted Origin"
+          required: false
+          schema:
+            const: "1"
+            type: string
+        - in: header
+          name: X-Requested-With
+          required: false
+          schema:
+            const: CampusTalk
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                source:
+                  type: string
+                  maxLength: 400
+                  format: uri
+              required:
+                - source
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                              minLength: 1
+                              maxLength: 64
+                            prompt:
+                              type: string
+                              minLength: 1
+                              maxLength: 1800
+                            enabled:
+                              type: boolean
+                          required:
+                            - name
+                            - prompt
+                            - enabled
+                          additionalProperties: false
+                    required:
+                      - items
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /trace/read:
+    post:
+      operationId: post_trace_read
+      security:
+        - session: []
+      parameters:
+        - in: header
+          name: X-CampusTalk
+          description: "Require X-CampusTalk: 1 or X-Requested-With: CampusTalk and
+            trusted Origin"
+          required: false
+          schema:
+            const: "1"
+            type: string
+        - in: header
+          name: X-Requested-With
+          required: false
+          schema:
+            const: CampusTalk
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - Feishu
+                    - DingTalk
+                    - Notion
+                    - REST
+                    - GraphQL
+                    - CSV
+                    - iCalendar
+              required:
+                - kind
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      content:
+                        type: string
+                    required:
+                      - content
                     additionalProperties: false
         default:
           description: Error

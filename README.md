@@ -2,6 +2,8 @@
 
 English | [简体中文](README_zh.md)
 
+**v0.3.0 · build 27010102** · [CampusTrace Harness / 校迹明鉴](docs/campustrace.md) adds opt-in teacher memory, scoped school administration, read-only connectors and prompt plugins. Start with DeepSeek in Settings → Getting started.
+
 CampusTalk is a school workspace for teachers, students and administrators.
 A teacher can follow homework accuracy over time, inspect the evidence behind a
 suggested review topic and decide whether to add it to a study plan.
