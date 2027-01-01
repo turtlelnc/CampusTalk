@@ -1,0 +1,16 @@
+# Decisions and review log
+
+## Baseline inspection, main 2eebf6e
+
+Same-agent functional pass and separate authorization / reliability pass. Findings below are source observations requiring regression evidence. Earlier #21 fixes are already on main.
+
+| Severity | Observation and evidence | Work |
+| --- | --- | --- |
+| P0 | None confirmed in this inspection | Reassess before release |
+| P1 | relay/service.ts membership trusts the class role in isolation. listTasks and taskView only check class access even though student duties are assignment scoped. Task creation and events use separate commits. | S1 |
+| P1 | proposalTransition only guards three targets. completeTrial lacks participant and proposal-state guards. createTrial counts versions outside a transaction. | S1 |
+| P1 | reviewPoints and decideAppeal read a status before unguarded writes. appealPoints upserts over a previous decision. pointsSummary totals only the last 200 records. | S2 |
+| P2 | recover fetches every interrupted task including its body at once. SSE backpressure waits without a deadline. OpenAPI omits Relay reads and PATCH handlers. | S3 |
+| P3 | Relay.tsx formats due dates by slicing UTC text and provides a no-op retry for demo data. | U1 |
+
+Keep one Express process, use existing MySQL transaction primitives and preserve pre-existing rows. A current application rollback targets the last verified main, not the early v0.5.0 binary.
