@@ -33,6 +33,11 @@ const selection = assignment.extend({
 	numbers: c.numbers,
 	title: c.label.max(80),
 });
+// 讲评方案工具声明与执行共用同一参数 schema：assignment + duration（必填）+ focus。
+const lesson = assignment.extend({
+	duration: z.int().min(5).max(120),
+	focus: z.array(c.label).max(10).optional(),
+});
 const pi = c.o({
 	title: c.label,
 	schema: c.schema.extend({
@@ -149,8 +154,8 @@ export const registry = [
 	),
 	tool(
 		"create_lesson_plan",
-		"根据前三道错题生成15分钟讲评方案",
-		assignment,
+		"按教师给定的分钟数（duration，5–120 分钟，必填）和可选重点 focus，用全部复核错题生成可编辑讲评方案。时长总和精确等于 duration；按错误人数排序，装不下时列入取舍。",
+		lesson,
 		[...hw, "reports:read"],
 		"draft",
 	),
@@ -667,12 +672,7 @@ export async function execute(
 				);
 			}
 			if (name === "create_lesson_plan") {
-				const args = assignment
-					.extend({
-						duration: z.int().min(5).max(120),
-						focus: z.array(c.label).max(10).optional(),
-					})
-					.parse(input);
+				const args = lesson.parse(input);
 				const pool = args.focus?.length
 					? d.questions.filter((q) =>
 							args.focus!.some((f) => (q.topic ?? "").includes(f)),

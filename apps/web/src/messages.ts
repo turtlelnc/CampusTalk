@@ -866,4 +866,13 @@ export const messages = {
   创建班级: ["Create class", "建立班級"],
   班务与交棒: ["Duties and handover", "班務與交棒"],
   "第 {n} 轮": ["Run {n}", "第 {n} 輪"],
+  "补充佐证并重新提交": ["Add evidence and resubmit", "補充佐證並重新提交"],
+  "关联班务": ["Related duty task", "關聯班務"],
+  "关联提案": ["Related proposal", "關聯提案"],
+  "关联试行编号": ["Trial run ID", "關聯試行編號"],
+  "验证依据引用": ["Verification evidence reference", "驗證依據引用"],
+  "规则版本": ["Rule version", "規則版本"],
+  "公共目标引用": ["Public goal reference", "公共目標引用"],
+  "例如：已验证的试行编号": ["e.g. a verified trial run ID", "例如：已驗證的試行編號"],
+  "例如：独立复现记录或反例编号": ["e.g. independent reproduction or counterexample reference", "例如：獨立復現記錄或反例編號"],
 } as const;

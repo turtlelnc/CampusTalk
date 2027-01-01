@@ -20,6 +20,10 @@ let cookieA = "",
 	cookieS1 = "",
 	cookieS2 = "",
 	cookieS3 = "";
+let outsider: { id: string; username: string };
+let admin: { id: string; username: string };
+let cookieOut = "",
+	cookieAdmin = "";
 let classId = "";
 
 const post = (path: string, body: unknown, token: string, status = 200) =>
@@ -69,6 +73,7 @@ beforeAll(async () => {
 	await db.relayTask.deleteMany();
 	await db.classMember.deleteMany();
 	await db.classRoom.deleteMany();
+	await db.counterExample.deleteMany();
 	const schoolId = uid();
 	const make = async (role: string) => {
 		const username = uid();
@@ -82,11 +87,24 @@ beforeAll(async () => {
 	student1 = await make("STUDENT");
 	student2 = await make("STUDENT");
 	student3 = await make("STUDENT");
+	// 同校管理员：故意不创建 ClassMember 记录，验证管理员权限解析。
+	admin = await make("SCHOOL_ADMIN");
+	// 其他学校的教师：用于验证反例样例的跨校隔离。
+	{
+		const otherSchool = uid();
+		const username = uid();
+		const user = await db.user.create({
+			data: { schoolId: otherSchool, role: "TEACHER", password: await password(pw), username },
+		});
+		outsider = { id: user.id, username };
+	}
 	cookieA = await login(teacherA.username);
 	cookieB = await login(teacherB.username);
 	cookieS1 = await login(student1.username);
 	cookieS2 = await login(student2.username);
 	cookieS3 = await login(student3.username);
+	cookieAdmin = await login(admin.username);
+	cookieOut = await login(outsider.username);
 });
 
 afterAll(async () => {
@@ -153,8 +171,19 @@ test("核验不通过进入需补证，异常可升级", async () => {
 	await post(`classes/${classId}/tasks/${taskId}/actions`, { action: "submit_evidence", evidence: { note: "已清扫" } }, cookieS3, 200);
 	const needsEvidence = await post(`classes/${classId}/tasks/${taskId}/actions`, { action: "verify", pass: false }, cookieA, 200);
 	expect(needsEvidence.body.data.status).toBe("needs_evidence");
-	// 补证后通过
-	await post(`classes/${classId}/tasks/${taskId}/actions`, { action: "verify", pass: true }, cookieA, 200);
+	// 非负责人不能在需补证时提交佐证
+	await post(`classes/${classId}/tasks/${taskId}/actions`, { action: "submit_evidence", evidence: { note: "他人代交" } }, cookieS1, 403);
+	// 负责人在需补证后可以补充佐证并重新进入待核验
+	const resubmitted = await post(
+		`classes/${classId}/tasks/${taskId}/actions`,
+		{ action: "submit_evidence", evidence: { note: "补充照片与清单" } },
+		cookieS3,
+		200,
+	);
+	expect(resubmitted.body.data.status).toBe("needs_verification");
+	// 教师复核通过
+	const verified = await post(`classes/${classId}/tasks/${taskId}/actions`, { action: "verify", pass: true }, cookieA, 200);
+	expect(verified.body.data.status).toBe("completed");
 	const final = await get(`classes/${classId}/tasks/${taskId}`, cookieA, 200);
 	expect(final.body.data.status).toBe("completed");
 });
@@ -170,6 +199,54 @@ test("规则版本保存与 181 例验证接口", async () => {
 	const active = await get(`classes/${classId}/rules?template=item-loan`, cookieA, 200);
 	expect(active.body.data.saved).toBe(true);
 	expect(active.body.data.version).toBe(1);
+});
+
+test("草稿规则不替换生效规则，只有激活版本才接管", async () => {
+	const v1 = await post(
+		`classes/${classId}/rules`,
+		{ template: "cleaning-duty", rule: { ...binaryRule3(targetIds()), template: "cleaning-duty", title: "卫生值日 v1" } },
+		cookieA,
+		200,
+	);
+	expect(v1.body.data.version).toBe(1);
+	expect(v1.body.data.status).toBe("active");
+	const draft = await post(
+		`classes/${classId}/rules`,
+		{ template: "cleaning-duty", status: "draft", rule: { ...binaryRule3(targetIds()), template: "cleaning-duty", title: "卫生值日 草稿" } },
+		cookieA,
+		200,
+	);
+	expect(draft.body.data.status).toBe("draft");
+	expect(draft.body.data.version).toBe(2);
+	// 保存草稿后，生效规则仍为 v1，不回退默认规则
+	const still = await get(`classes/${classId}/rules?template=cleaning-duty`, cookieA, 200);
+	expect(still.body.data.saved).toBe(true);
+	expect(still.body.data.version).toBe(1);
+	expect(still.body.data.title).toBe("卫生值日 v1");
+	// 激活新版本后接管
+	const v3 = await post(
+		`classes/${classId}/rules`,
+		{ template: "cleaning-duty", rule: { ...binaryRule3(targetIds()), template: "cleaning-duty", title: "卫生值日 v3" } },
+		cookieA,
+		200,
+	);
+	expect(v3.body.data.version).toBe(3);
+	const active = await get(`classes/${classId}/rules?template=cleaning-duty`, cookieA, 200);
+	expect(active.body.data.version).toBe(3);
+	expect(active.body.data.title).toBe("卫生值日 v3");
+});
+
+test("同校管理员无需成员记录也能列出班级并按班主任解析", async () => {
+	const list = await get("classes", cookieAdmin, 200);
+	const found = list.body.data.find((c: { id: string }) => c.id === classId);
+	expect(found).toBeTruthy();
+	expect(found.myRole).toBe("HOMEROOM");
+	const detail = await get(`classes/${classId}`, cookieAdmin, 200);
+	expect(detail.body.data.id).toBe(classId);
+	// 其他学校的管理员/教师不能看到该班级
+	const outsiderList = await get("classes", cookieOut, 200);
+	expect(outsiderList.body.data.some((c: { id: string }) => c.id === classId)).toBe(false);
+	await get(`classes/${classId}`, cookieOut, 403);
 });
 
 test("提案→审批→试行→两次独立验收→采纳", async () => {
@@ -199,19 +276,50 @@ test("提案→审批→试行→两次独立验收→采纳", async () => {
 	await post(`classes/${classId}/proposals/${proposalId}/transition`, { status: "trial" }, cookieS1, 403);
 	await post(`classes/${classId}/proposals/${proposalId}/transition`, { status: "pending_approval" }, cookieS1, 200);
 	await post(`classes/${classId}/proposals/${proposalId}/transition`, { status: "trial" }, cookieA, 200);
-	// 两组独立试行：组 1 = 小明+小红，组 2 = 小刚（监查）
+	// 成员按角色排序：0 教师A、1 教师B、2 提案人学生1、3 学生2、4 学生3（值日班长）
 	const members = await get(`classes/${classId}`, cookieA, 200);
 	const memberIds = members.body.data.members.map((m: { id: string }) => m.id);
+	const proposerMemberId = members.body.data.members.find(
+		(m: { userId: string }) => m.userId === student1.id,
+	).id;
+	// 提案人（按 User.id 判定）不能进入自己的试行组
+	const proposerTrial = await post(
+		`classes/${classId}/proposals/${proposalId}/trials`,
+		{ groupLabel: "提案人自验", memberIds: [proposerMemberId] },
+		cookieA,
+		409,
+	);
+	expect(proposerTrial.body.error.code).toBe("PROPOSER_IN_GROUP");
+	// 未知成员编号被拒
+	const unknownTrial = await post(
+		`classes/${classId}/proposals/${proposalId}/trials`,
+		{ groupLabel: "未知成员", memberIds: ["not-a-member"] },
+		cookieA,
+		422,
+	);
+	expect(unknownTrial.body.error.code).toBe("UNKNOWN_MEMBER");
+	// 停用成员不能参加试行
+	await patch(`classes/${classId}/members/${memberIds[3]}`, { active: false }, cookieA, 200);
+	const inactiveTrial = await post(
+		`classes/${classId}/proposals/${proposalId}/trials`,
+		{ groupLabel: "停用成员", memberIds: [memberIds[3]] },
+		cookieA,
+		422,
+	);
+	expect(inactiveTrial.body.error.code).toBe("INACTIVE_MEMBER");
+	await patch(`classes/${classId}/members/${memberIds[3]}`, { active: true }, cookieA, 200);
+	// 两组独立试行：组 1 = 学生2 + 学生3，组 2 = 教师A（均不含提案人）
 	const trial1 = await post(
 		`classes/${classId}/proposals/${proposalId}/trials`,
-		{ groupLabel: "值日组A", memberIds: [memberIds[2], memberIds[3]] },
+		{ groupLabel: "值日组A", memberIds: [memberIds[3], memberIds[4]] },
 		cookieA,
 		200,
 	);
-	// 同成员重复建组被拒
+	expect(trial1.body.data.memberIds).toEqual([memberIds[3], memberIds[4]].sort());
+	// 同成员重复建组（换组名不换人）被拒
 	await post(
 		`classes/${classId}/proposals/${proposalId}/trials`,
-		{ groupLabel: "值日组A改名", memberIds: [memberIds[2], memberIds[3]] },
+		{ groupLabel: "值日组A改名", memberIds: [memberIds[3], memberIds[4]] },
 		cookieA,
 		409,
 	);
@@ -221,7 +329,8 @@ test("提案→审批→试行→两次独立验收→采纳", async () => {
 		cookieA,
 		200,
 	);
-	// 完成两次试行并登记工时（测试 A：12+12 旧、8+7 新、4 改造）
+	// 完成两次试行并登记工时：两轮复用同一占位人员名与零起点（验证每轮内去重后跨轮汇总）
+	// 第 1 轮 12 → 8，第 2 轮 12 → 7：原流程 24、新流程 15、净节省 9 人分钟。
 	const min = (m: number) => m * 60000;
 	for (const [trial, mins] of [
 		[trial1.body.data.id, 8],
@@ -230,10 +339,8 @@ test("提案→审批→试行→两次独立验收→采纳", async () => {
 		await post(
 			`classes/${classId}/proposals/${proposalId}/trials/${trial}/complete`,
 			{
-				efforts: [
-					{ person: "m1", start: 0, end: min(mins), role: "值日组" },
-					{ person: "m2", start: 0, end: min(12), role: "值日组" },
-				],
+				efforts: [{ person: "验证组", start: 0, end: min(mins), role: "值日组" }],
+				original: [{ person: "原流程", start: 0, end: min(12), role: "值日组" }],
 				independent: { valid: true, helpRequested: false },
 			},
 			cookieA,
@@ -253,6 +360,28 @@ test("提案→审批→试行→两次独立验收→采纳", async () => {
 test("积分：履职分入账、幂等、申诉与冲正", async () => {
 	const created = await post(`classes/${classId}/tasks`, { template: "cleaning-duty", title: "周五值日" }, cookieA, 200);
 	const taskId = created.body.data.id;
+	// 缺少班务引用 → 422；班务尚未完成 → 409
+	const noRef = await post(
+		`classes/${classId}/points/settle`,
+		{ kind: "duty", recipientType: "person", recipientId: student1.id, reason: "值日经核验完成" },
+		cookieA,
+		422,
+	);
+	expect(noRef.body.error.code).toBe("TASK_REFERENCE_REQUIRED");
+	const notDone = await post(
+		`classes/${classId}/points/settle`,
+		{ kind: "duty", recipientType: "person", recipientId: student1.id, taskId, reason: "值日经核验完成" },
+		cookieA,
+		409,
+	);
+	expect(notDone.body.error.code).toBe("TASK_NOT_COMPLETED");
+	// 先让班务走完真实生命周期：分派给值日班长 → 接班 → 提交佐证 → 教师核验通过
+	const classMembers = await get(`classes/${classId}`, cookieA, 200);
+	const monitor = classMembers.body.data.members.find((m: { role: string }) => m.role === "MONITOR");
+	await post(`classes/${classId}/tasks/${taskId}/actions`, { action: "assign", assigneeId: monitor.id }, cookieA, 200);
+	await post(`classes/${classId}/tasks/${taskId}/actions`, { action: "start" }, cookieS3, 200);
+	await post(`classes/${classId}/tasks/${taskId}/actions`, { action: "submit_evidence", evidence: { note: "值日完成" } }, cookieS3, 200);
+	await post(`classes/${classId}/tasks/${taskId}/actions`, { action: "verify", pass: true }, cookieA, 200);
 	const settle = await post(
 		`classes/${classId}/points/settle`,
 		{ kind: "duty", recipientType: "person", recipientId: student1.id, taskId, reason: "值日经核验完成" },
@@ -286,24 +415,156 @@ test("积分：履职分入账、幂等、申诉与冲正", async () => {
 	expect(original.status).toBe("reversed");
 	const reversal = after.body.data.entries.find((e: { reversingOf: string }) => e.reversingOf === entryId);
 	expect(reversal.points).toBe(-2);
+	// 汇总口径：已冲正的 +2 与追加的 -2 成对相抵，个人余额为 0（而不是 -2）
+	const person = after.body.data.persons.find((p: { id: string }) => p.id === student1.id);
+	expect(person?.points ?? 0).toBe(0);
 });
 
-test("改进分需两次独立试行，验证分需要证据引用", async () => {
-	// 没有试行记录的改进分结算被拒
-	const blocked = await post(
+test("改进分需提案引用与两次独立试行；验证分需要试行与依据引用", async () => {
+	// 缺少提案引用 → 422
+	const noProposal = await post(
 		`classes/${classId}/points/settle`,
 		{ kind: "improvement", recipientType: "group", recipientId: "g1", ruleVersion: "r9", reason: "独立验证通过" },
 		cookieA,
+		422,
+	);
+	expect(noProposal.body.error.code).toBe("PROPOSAL_REFERENCE_REQUIRED");
+	// 不存在的提案 → 422
+	const unknownProposal = await post(
+		`classes/${classId}/points/settle`,
+		{ kind: "improvement", recipientType: "group", recipientId: "g1", proposalId: "missing-proposal", reason: "独立验证通过" },
+		cookieA,
+		422,
+	);
+	expect(unknownProposal.body.error.code).toBe("PROPOSAL_NOT_FOUND");
+	// 已完成两轮独立试行的已采纳提案可以结算改进分
+	const proposals = await get(`classes/${classId}/proposals`, cookieA, 200);
+	const adopted = proposals.body.data.find((p: { status: string }) => p.status === "adopted");
+	expect(adopted).toBeTruthy();
+	const improvement = await post(
+		`classes/${classId}/points/settle`,
+		{
+			kind: "improvement",
+			recipientType: "group",
+			recipientId: "g1",
+			proposalId: adopted.id,
+			reason: "独立验证通过",
+		},
+		cookieA,
 		200,
 	);
-	await post(`classes/${classId}/points/${blocked.body.data.id}/review`, { approve: true }, cookieA, 409);
+	expect(improvement.body.data.points).toBe(10);
+	expect(improvement.body.data.ruleVersion).toBe(adopted.id);
+	expect(improvement.body.data.proposalId).toBe(adopted.id);
+	const approved = await post(
+		`classes/${classId}/points/${improvement.body.data.id}/review`,
+		{ approve: true },
+		cookieA,
+		200,
+	);
+	expect(approved.body.data.status).toBe("approved");
+	const summary = await get(`classes/${classId}/points`, cookieA, 200);
+	expect(summary.body.data.groups.find((g: { id: string }) => g.id === "g1")?.points).toBe(10);
+
+	// 验证分缺少试行或依据引用 → 422
+	const noVerificationRef = await post(
+		`classes/${classId}/points/settle`,
+		{ kind: "verification", recipientType: "person", recipientId: student1.id, reason: "独立复现成功" },
+		cookieA,
+		422,
+	);
+	expect(noVerificationRef.body.error.code).toBe("VERIFICATION_REFERENCE_REQUIRED");
+	const trials = await get(`classes/${classId}/proposals/${adopted.id}/trials`, cookieA, 200);
+	expect(trials.body.data.length).toBeGreaterThanOrEqual(2);
+	const verification = await post(
+		`classes/${classId}/points/settle`,
+		{
+			kind: "verification",
+			recipientType: "person",
+			recipientId: student1.id,
+			trialId: trials.body.data[0].id,
+			eventRef: "repro-1",
+			reason: "独立复现成功",
+		},
+		cookieA,
+		200,
+	);
+	expect(verification.body.data.points).toBe(5);
+	const verified = await post(
+		`classes/${classId}/points/${verification.body.data.id}/review`,
+		{ approve: true },
+		cookieA,
+		200,
+	);
+	expect(verified.body.data.status).toBe("approved");
 });
 
-test("收益核算：测试 A 净节省 5 人分钟", async () => {
+test("收益核算：两轮同占位人名、零起点时按轮分别汇总得净节省 9 人分钟", async () => {
 	const proposals = await get(`classes/${classId}/proposals`, cookieA, 200);
 	const adopted = proposals.body.data.find((p: { status: string }) => p.status === "adopted");
 	expect(adopted).toBeTruthy();
 	const benefit = await get(`classes/${classId}/benefit?proposalId=${adopted.id}`, cookieA, 200);
-	// 两次试行：revised 8+7+12+12（每轮两人），original 未记录 → 需补证
-	expect(benefit.body.data.status).toBe("needs_evidence");
+	expect(benefit.body.data.status).toBe("complete");
+	expect(benefit.body.data.originalMinutes).toBe(24);
+	expect(benefit.body.data.revisedMinutes).toBe(15);
+	expect(benefit.body.data.netMinutes).toBe(9);
+});
+
+test("反例样例：公开与班级记录隔离，读取校验班级归属，创建校验教师权限", async () => {
+	const spec = {
+		id: "ce-normal",
+		scans: targetIds(),
+		physical: targetIds(),
+		verify: targetIds(),
+		truth: true,
+	};
+	// 其他学校教师不能向本班写入反例
+	const crossSchool = await post(
+		"relay/counter-examples",
+		{ classId, template: "equipment-return", title: "跨校写入", spec, expected: "pass" },
+		cookieOut,
+		403,
+	);
+	expect(crossSchool.body.error.code).toBe("NOT_CLASS_MEMBER");
+	// 本班学生（非教师）不能创建班级反例
+	await post(
+		"relay/counter-examples",
+		{ classId, template: "equipment-return", title: "学生写入", spec, expected: "pass" },
+		cookieS1,
+		403,
+	);
+	// 本班教师创建班级反例
+	const created = await post(
+		"relay/counter-examples",
+		{ classId, template: "equipment-return", title: "班级反例", spec, expected: "pass", source: "reported" },
+		cookieA,
+		200,
+	);
+	expect(created.body.data.classId).toBe(classId);
+	// 教师创建公开样例（无 classId）
+	const publicSample = await post(
+		"relay/counter-examples",
+		{ template: "equipment-return", title: "公开样例", spec, expected: "pass", source: "synthetic" },
+		cookieA,
+		200,
+	);
+	expect(publicSample.body.data.classId).toBeNull();
+	// 其他学校教师不带 classId 时只能看到公开样例
+	const outPublic = await get("relay/counter-examples?template=equipment-return", cookieOut, 200);
+	expect(outPublic.body.data.map((x: { id: string }) => x.id)).toEqual([publicSample.body.data.id]);
+	// 其他学校教师带 classId 读取班级记录 → 403
+	await get(
+		`relay/counter-examples?template=equipment-return&classId=${classId}`,
+		cookieOut,
+		403,
+	);
+	// 本班成员带 classId 可读到公开样例 + 本班记录
+	const inClass = await get(
+		`relay/counter-examples?template=equipment-return&classId=${classId}`,
+		cookieS1,
+		200,
+	);
+	const ids = inClass.body.data.map((x: { id: string }) => x.id);
+	expect(ids).toContain(created.body.data.id);
+	expect(ids).toContain(publicSample.body.data.id);
 });

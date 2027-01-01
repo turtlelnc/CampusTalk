@@ -82,15 +82,19 @@ export function netBenefit(trials: TrialRecord[], options?: { evaluationWindows?
 	const comparable = trials.every((t) => t.original.length > 0);
 	if (!comparable) reasons.push("缺少可比的原流程基线，不能按零处理");
 	if (trials.some((t) => !t.original.length)) reasons.push("原流程基线缺失，显示待补证");
-	const original = personMinutes(trials.flatMap((t) => t.original)).total;
-	const revised = personMinutes(trials.flatMap((t) => t.revised)).total;
-	const oneTime = personMinutes(trials.flatMap((t) => t.oneTime)).total;
+	// 每轮内先按人做区间去重，再把各轮结果相加：
+	// 不同轮次即使复用同一占位人员名与零起点，也属于不同次执行，不能跨轮合并区间而低估收益。
+	const perTrial = (pick: (t: TrialRecord) => Effort[]) =>
+		trials.reduce((n, t) => n + personMinutes(pick(t)).total, 0);
+	const original = perTrial((t) => t.original);
+	const revised = perTrial((t) => t.revised);
+	const oneTime = perTrial((t) => t.oneTime);
 	const netMinutes = original - revised - oneTime;
 	const roleBurden: BenefitReport["roleBurden"] = [];
 	const roles = new Set([...all.map((e) => e.role ?? "")].filter(Boolean));
 	for (const role of roles) {
-		const originalMinutes = personMinutes(trials.flatMap((t) => t.original.filter((e) => e.role === role))).total;
-		const revisedMinutes = personMinutes(trials.flatMap((t) => t.revised.filter((e) => e.role === role))).total;
+		const originalMinutes = perTrial((t) => t.original.filter((e) => e.role === role));
+		const revisedMinutes = perTrial((t) => t.revised.filter((e) => e.role === role));
 		roleBurden.push({ role, original: originalMinutes, revised: revisedMinutes, delta: revisedMinutes - originalMinutes });
 	}
 	return {

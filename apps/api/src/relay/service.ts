@@ -27,12 +27,40 @@ export type RelayRole =
 	| "MONITOR"
 	| "MEMBER";
 
-async function membership(user: User, classId: string) {
+type MemberView = {
+	id: string;
+	classId: string;
+	userId: string;
+	role: string;
+	label: string | null;
+	active: boolean;
+	untilAt: Date | null;
+};
+
+// 统一的班级身份解析：校验班级属于本人学校、成员在岗且未过期；
+// 同校学校管理员即使缺少 ClassMember 记录，也按班主任处理（id 为空，不参与任务分派）。
+async function membership(user: User, classId: string): Promise<MemberView> {
+	const room = await db.classRoom.findUnique({ where: { id: classId } });
+	check(room && room.schoolId === user.schoolId, 403, "NOT_CLASS_MEMBER");
 	const member = await db.classMember.findFirst({
 		where: { classId, userId: user.id },
 	});
-	check(member, 403, "NOT_CLASS_MEMBER");
-	return member;
+	if (member) {
+		check(member.active, 403, "MEMBER_INACTIVE");
+		check(!member.untilAt || member.untilAt.getTime() > Date.now(), 403, "TERM_EXPIRED");
+		return member;
+	}
+	if (user.role === "SCHOOL_ADMIN")
+		return {
+			id: "",
+			classId,
+			userId: user.id,
+			role: "HOMEROOM",
+			label: null,
+			active: true,
+			untilAt: null,
+		};
+	check(false, 403, "NOT_CLASS_MEMBER");
 }
 
 async function role(user: User, classId: string) {
@@ -44,23 +72,58 @@ async function role(user: User, classId: string) {
 
 const isTeacherRole = (r: RelayRole) => r === "HOMEROOM" || r === "SUBJECT_TEACHER";
 
+// 将 ClassMember.id 列表解析为去重后的 User.id 列表，用于独立性判定（与提案人 User.id 比较）。
+function userIdsOf(rows: { id: string; userId: string }[], ids: string[]) {
+	const map = new Map(rows.map((r) => [r.id, r.userId]));
+	return [...new Set(ids.map((id) => map.get(id) ?? "removed:" + id))].sort();
+}
+
 export async function listClasses(user: User) {
+	const now = new Date();
 	const rows = await db.classMember.findMany({
-		where: { userId: user.id, active: true },
+		where: {
+			userId: user.id,
+			active: true,
+			OR: [{ untilAt: null }, { untilAt: { gt: now } }],
+		},
 		include: { class: true },
 		orderBy: { joinedAt: "asc" },
 	});
-	const ids = new Set(rows.map((r) => r.class.id));
+	const result: {
+		id: string;
+		name: string;
+		grade: string | null;
+		timezone: string;
+		myRole: RelayRole;
+	}[] = [];
+	const seen = new Set<string>();
+	for (const r of rows) {
+		if (r.class.schoolId !== user.schoolId || seen.has(r.class.id)) continue;
+		seen.add(r.class.id);
+		result.push({
+			id: r.class.id,
+			name: r.class.name,
+			grade: r.class.grade,
+			timezone: r.class.timezone,
+			myRole: (user.role === "SCHOOL_ADMIN" ? "HOMEROOM" : r.role) as RelayRole,
+		});
+	}
 	if (user.role === "SCHOOL_ADMIN")
 		for (const room of await db.classRoom.findMany({
 			where: { schoolId: user.schoolId },
 			orderBy: { createdAt: "asc" },
 		}))
-			if (!ids.has(room.id)) rows.push({ class: room } as never);
-	return rows.map((r) => ({
-		...(r as { class: { id: string; name: string; grade: string | null; timezone: string } }).class,
-		myRole: r.role as RelayRole,
-	}));
+			if (!seen.has(room.id)) {
+				seen.add(room.id);
+				result.push({
+					id: room.id,
+					name: room.name,
+					grade: room.grade,
+					timezone: room.timezone,
+					myRole: "HOMEROOM",
+				});
+			}
+	return result;
 }
 
 export async function createClass(user: User, input: unknown) {
@@ -175,11 +238,14 @@ export async function saveRule(user: User, classId: string, input: unknown) {
 	const body = c.ruleSave.parse(input);
 	const rule = c.ruleSchema.parse(body.rule);
 	check(rule.template === body.template, 422);
+	const status = body.status ?? "active";
 	return db.$transaction(async (tx) => {
-		await tx.workflowRule.updateMany({
-			where: { classId, template: body.template, status: "active" },
-			data: { status: "superseded" },
-		});
+		// 只有新版本激活时才替换生效规则；保存草稿不得让当前规则失效或回退到默认规则。
+		if (status === "active")
+			await tx.workflowRule.updateMany({
+				where: { classId, template: body.template, status: "active" },
+				data: { status: "superseded" },
+			});
 		const latest = await tx.workflowRule.findFirst({
 			where: { classId, template: body.template },
 			orderBy: { version: "desc" },
@@ -192,7 +258,7 @@ export async function saveRule(user: User, classId: string, input: unknown) {
 				version,
 				title: rule.title,
 				body: json(rule),
-				status: body.status ?? "active",
+				status,
 				createdBy: user.id,
 			},
 		});
@@ -354,7 +420,8 @@ export async function taskAction(user: User, classId: string, taskId: string, in
 			assign: isTeacherRole(r) && task.status === "draft",
 			reassign: isTeacherRole(r) && task.status !== "completed" && task.status !== "cancelled",
 			start: task.status === "assigned" && task.assigneeId === me.id,
-			submit_evidence: task.status === "running" && task.assigneeId === me.id,
+			submit_evidence:
+				["running", "needs_evidence"].includes(task.status) && task.assigneeId === me.id,
 			verify: isTeacherRole(r) && ["needs_verification", "needs_evidence"].includes(task.status),
 			request_help: task.assigneeId === me.id && ["assigned", "running"].includes(task.status),
 			report_issue: task.assigneeId === me.id && task.status !== "cancelled",
@@ -557,8 +624,14 @@ export async function proposalTransition(user: User, classId: string, proposalId
 			check(trials.length >= 2, 409, "INSUFFICIENT_TRIALS");
 			const groups = new Set(trials.map((t) => t.groupLabel));
 			check(groups.size >= 2, 409, "SAME_GROUP_REPEATED");
-			const members = trials.map((t) => (t.memberIds as string[]).sort().join(","));
-			check(new Set(members).size >= 2, 409, "SAME_MEMBERS");
+			const roster = await tx.classMember.findMany({
+				where: { classId },
+				select: { id: true, userId: true },
+			});
+			const memberSets = trials.map((t) =>
+				userIdsOf(roster, t.memberIds as string[]).join(","),
+			);
+			check(new Set(memberSets).size >= 2, 409, "SAME_MEMBERS");
 			// 采纳后替换生效规则为新版本。
 			const candidate = c.ruleSchema.parse(p.candidate);
 			await tx.workflowRule.updateMany({
@@ -596,15 +669,28 @@ export async function createTrial(user: User, classId: string, proposalId: strin
 	check(p, 404);
 	check(p.status === "trial", 409, "NOT_IN_TRIAL");
 	const version = (await db.trialRun.count({ where: { proposalId } })) + 1;
-	// 连续两次由不同的非提案小组独立执行：成员集合与上轮不同，且不含提案人。
+	// 连续两次由不同的非提案小组独立执行：成员必须是本班在岗有效成员、
+	// 与上一轮不是同一批人（按 User.id 比较），且不含提案人（proposal.createdBy 是 User.id）。
+	const memberIds = [...new Set(body.memberIds)].sort();
+	const members = await db.classMember.findMany({ where: { classId, id: { in: memberIds } } });
+	check(members.length === memberIds.length, 422, "UNKNOWN_MEMBER");
+	const now = Date.now();
+	for (const m of members)
+		check(m.active && (!m.untilAt || m.untilAt.getTime() > now), 422, "INACTIVE_MEMBER");
+	const userIds = members.map((m) => m.userId).sort();
+	check(!userIds.includes(p.createdBy), 409, "PROPOSER_IN_GROUP");
 	const previous = await db.trialRun.findFirst({
 		where: { proposalId },
 		orderBy: { version: "desc" },
 	});
-	const previousMembers = previous ? (previous.memberIds as string[]).sort() : [];
-	const memberIds = [...new Set(body.memberIds)].sort();
-	check(version === 1 || memberIds.join() !== previousMembers.join(), 409, "SAME_MEMBERS");
-	check(!memberIds.includes(p.createdBy), 409, "PROPOSER_IN_GROUP");
+	if (previous) {
+		const roster = await db.classMember.findMany({
+			where: { classId },
+			select: { id: true, userId: true },
+		});
+		const previousUserIds = userIdsOf(roster, previous.memberIds as string[]);
+		check(userIds.join() !== previousUserIds.join(), 409, "SAME_MEMBERS");
+	}
 	const trial = await db.trialRun.create({
 		data: {
 			proposalId,
@@ -705,14 +791,42 @@ export async function settlePoints(user: User, classId: string, input: unknown) 
 	const body = c.pointsSettle.parse(input);
 	const kind = body.kind as PointKind;
 	const points = body.points ?? defaultConfig[kind].points;
+	// 按积分类型校验并规范化引用：保证唯一业务键稳定（不会因缺引用而冲突），审核也可追溯。
+	let taskId = body.taskId;
+	const proposalId = body.proposalId;
+	let trialId = body.trialId;
+	const eventRef = body.eventRef;
+	let ruleVersion = body.ruleVersion;
+	if (kind === "duty") {
+		check(taskId?.trim(), 422, "TASK_REFERENCE_REQUIRED");
+		const task = await db.relayTask.findFirst({ where: { id: taskId, classId } });
+		check(task, 422, "TASK_NOT_FOUND");
+		check(task.status === "completed", 409, "TASK_NOT_COMPLETED");
+		taskId = task.id;
+	} else if (kind === "improvement") {
+		check(proposalId?.trim(), 422, "PROPOSAL_REFERENCE_REQUIRED");
+		const proposal = await db.improvementProposal.findFirst({
+			where: { id: proposalId, classId },
+		});
+		check(proposal, 422, "PROPOSAL_NOT_FOUND");
+		ruleVersion = ruleVersion?.trim() || proposal.id;
+	} else if (kind === "verification") {
+		check(trialId?.trim() && eventRef?.trim(), 422, "VERIFICATION_REFERENCE_REQUIRED");
+		const trial = await db.trialRun.findFirst({ where: { id: trialId, classId } });
+		check(trial, 422, "TRIAL_NOT_FOUND");
+		trialId = trial.id;
+	} else if (kind === "public") {
+		check(ruleVersion?.trim() && eventRef?.trim(), 422, "PUBLIC_REFERENCE_REQUIRED");
+	}
 	const key = businessKeyFor({
 		kind,
 		recipientType: body.recipientType,
 		recipientId: body.recipientId,
-		taskId: body.taskId,
-		trialId: body.trialId,
-		eventRef: body.eventRef,
-		ruleVersion: body.ruleVersion,
+		taskId,
+		trialId,
+		eventRef,
+		ruleVersion,
+		proposalId,
 		scope: classId,
 	});
 	return db.$transaction(async (tx) => {
@@ -725,11 +839,11 @@ export async function settlePoints(user: User, classId: string, input: unknown) 
 					classId,
 					recipientType: body.recipientType,
 					recipientId: body.recipientId,
-					taskId: body.taskId,
-					ruleVersion: body.ruleVersion,
-					proposalId: body.proposalId,
-					trialId: body.trialId,
-					eventRef: body.eventRef,
+					taskId,
+					ruleVersion,
+					proposalId,
+					trialId,
+					eventRef,
 					points,
 					kind,
 					reason: body.reason,
@@ -777,14 +891,22 @@ export async function reviewPoints(user: User, classId: string, entryId: string,
 		check(entry, 404);
 		check(entry.status === "pending", 409);
 		if (body.approve && entry.kind === "improvement") {
+			const proposal = entry.proposalId
+				? await tx.improvementProposal.findFirst({ where: { id: entry.proposalId, classId } })
+				: null;
+			check(proposal, 422, "PROPOSAL_REQUIRED");
 			const trials = await tx.trialRun.findMany({
-				where: { proposalId: entry.proposalId ?? "", status: "completed" },
+				where: { proposalId: proposal.id, status: "completed" },
 			});
 			const groups = new Set(trials.map((t) => t.groupLabel));
-			const members = trials.map((t) => (t.memberIds as string[]).sort().join(","));
-			check(groups.size >= 2 && new Set(members).size >= 2, 409, "INSUFFICIENT_TRIALS");
+			const roster = await tx.classMember.findMany({
+				where: { classId },
+				select: { id: true, userId: true },
+			});
+			const memberSets = trials.map((t) => userIdsOf(roster, t.memberIds as string[]).join(","));
+			check(groups.size >= 2 && new Set(memberSets).size >= 2, 409, "INSUFFICIENT_TRIALS");
 			const checks = settlementChecks(entry.kind as PointKind, {
-				proposerIds: entry.proposalId ? [entry.operatorId] : [],
+				proposerIds: [proposal.createdBy],
 				trialGroupIds: trials.map((t) => t.groupLabel),
 				verificationTrialIds: trials.map((t) => t.id),
 				verificationRef: entry.trialId ?? "",
@@ -931,6 +1053,9 @@ export async function benefitFor(user: User, classId: string, proposalId?: strin
 // 将教师确认的有效反例脱敏为回归用例。
 export async function saveCounterExample(user: User, input: unknown) {
 	const body = c.counterExampleInput.parse(input);
+	// 班级反例：必须是该班教师；公开样例（classId 为空）：必须是在校教师或管理员。
+	if (body.classId) check(isTeacherRole(await role(user, body.classId)), 403, "TEACHER_REQUIRED");
+	else check(user.role === "TEACHER" || user.role === "SCHOOL_ADMIN" || user.role === "SYSTEM_ADMIN", 403, "TEACHER_REQUIRED");
 	return db.counterExample.create({
 		data: {
 			classId: body.classId ?? null,
@@ -968,9 +1093,18 @@ export async function listTrials(user: User, classId: string, proposalId: string
 }
 
 export async function listCounterExamples(user: User, input: unknown) {
-	const body = z.object({ template: z.string().max(64) }).parse(input);
+	const body = z
+		.object({ template: z.string().max(64), classId: z.string().max(100).optional() })
+		.parse(input);
+	// 读取班级记录前必须通过班级成员（或同校管理员）校验；未指定班级时只返回公开样例。
+	if (body.classId) await role(user, body.classId);
 	const rows = await db.counterExample.findMany({
-		where: { template: body.template },
+		where: {
+			template: body.template,
+			...(body.classId
+				? { OR: [{ classId: null }, { classId: body.classId }] }
+				: { classId: null }),
+		},
 		orderBy: { createdAt: "desc" },
 		take: 100,
 	});

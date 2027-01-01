@@ -1,5 +1,6 @@
 import { describe, test, expect } from "vitest";
 import { buildLessonPlan, practiceSummary } from "../src/lesson.js";
+import { registry } from "../src/tools.js";
 
 const mistakes = [
 	{ number: 1, prompt: "题1", topic: "二次函数", students: 3 },
@@ -43,4 +44,18 @@ describe("V4-03 讲评方案", () => {
 		expect(practiceSummary({ assignmentTitle: "第二周作业", title: "二次函数重练", numbers: [2, 3], generated: false })).toContain("原题重练");
 		expect(practiceSummary({ assignmentTitle: "第二周作业", title: "二次函数重练", numbers: [2, 3], generated: true })).toContain("AI 生成新题");
 	});
+});
+
+test("create_lesson_plan 的声明与执行共用参数 schema，duration 必填", () => {
+	const tool = registry.find((x) => x.name === "create_lesson_plan");
+	expect(tool).toBeTruthy();
+	expect(tool!.description).not.toContain("15 分钟");
+	expect(tool!.description).not.toContain("15分钟");
+	expect(tool!.description).toContain("duration");
+	const schema = tool!.inputSchema as { required?: string[] };
+	expect(schema.required).toEqual(expect.arrayContaining(["classId", "assignmentId", "duration"]));
+	expect(tool!.input.safeParse({ classId: "A", assignmentId: "hw", duration: 22 }).success).toBe(true);
+	expect(tool!.input.safeParse({ classId: "A", assignmentId: "hw" }).success).toBe(false);
+	expect(tool!.input.safeParse({ classId: "A", assignmentId: "hw", duration: 4 }).success).toBe(false);
+	expect(tool!.input.safeParse({ classId: "A", assignmentId: "hw", duration: 22, focus: ["二次函数"] }).success).toBe(true);
 });

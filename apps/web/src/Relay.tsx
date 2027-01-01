@@ -440,29 +440,33 @@ function TaskCard({
             {tr("接班")}
           </button>
         )}
-        {task.status === "running" && (
+        {(task.status === "running" || task.status === "needs_evidence") && (
           <>
             <button
               className="primary"
               disabled={busy}
               onClick={() => act({ action: "submit_evidence", evidence: { note: tr("已完成并提交") } })}
             >
-              {tr("提交佐证")}
+              {task.status === "needs_evidence" ? tr("补充佐证并重新提交") : tr("提交佐证")}
             </button>
-            <button
-              className="outlined"
-              disabled={busy}
-              onClick={() => act({ action: "report_issue", note: tr("执行中遇到问题") })}
-            >
-              {tr("报告问题")}
-            </button>
-            <button
-              className="outlined"
-              disabled={busy}
-              onClick={() => act({ action: "request_help", note: tr("请求帮助") })}
-            >
-              {tr("求助")}
-            </button>
+            {task.status === "running" && (
+              <>
+                <button
+                  className="outlined"
+                  disabled={busy}
+                  onClick={() => act({ action: "report_issue", note: tr("执行中遇到问题") })}
+                >
+                  {tr("报告问题")}
+                </button>
+                <button
+                  className="outlined"
+                  disabled={busy}
+                  onClick={() => act({ action: "request_help", note: tr("请求帮助") })}
+                >
+                  {tr("求助")}
+                </button>
+              </>
+            )}
           </>
         )}
         {isTeacher(role) &&
@@ -1218,20 +1222,74 @@ function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
   const [recipientId, setRecipientId] = useState("");
   const [reason, setReason] = useState("");
   const [appealReason, setAppealReason] = useState("");
+  const [taskId, setTaskId] = useState("");
+  const [proposalId, setProposalId] = useState("");
+  const [ruleVersion, setRuleVersion] = useState("");
+  const [trialId, setTrialId] = useState("");
+  const [eventRef, setEventRef] = useState("");
   const points = useData(
     "relay-points:" + classId,
     version,
     (signal) =>
       request("/classes/" + key(classId) + "/points", pointsSchema, undefined, "GET", signal),
   );
+  const pointTasks = useData(
+    "relay-point-tasks:" + classId,
+    version,
+    (signal) =>
+      request(
+        "/classes/" + key(classId) + "/tasks?status=completed",
+        z.array(taskSchema),
+        undefined,
+        "GET",
+        signal,
+      ),
+  );
+  const pointProposals = useData(
+    "relay-point-proposals:" + classId,
+    version,
+    (signal) =>
+      request(
+        "/classes/" + key(classId) + "/proposals",
+        z.array(proposalSchema),
+        undefined,
+        "GET",
+        signal,
+      ),
+  );
   const data: PointsData | undefined = points.data;
   const teacher = isTeacher(role);
+  // 按积分类型要求对应引用：履职需已完成班务；改进需提案；验证需试行与依据引用；公共积分需规则版本与目标引用。
+  const refsReady =
+    kind === "duty"
+      ? !!taskId
+      : kind === "improvement"
+        ? !!proposalId
+        : kind === "verification"
+          ? !!trialId.trim() && !!eventRef.trim()
+          : !!ruleVersion.trim() && !!eventRef.trim();
   const settle = () =>
     run(async () => {
+      const payload: Record<string, string> = {
+        kind,
+        recipientType,
+        recipientId: recipientId.trim(),
+        reason: reason.trim(),
+      };
+      if (kind === "duty") payload.taskId = taskId;
+      if (kind === "improvement") payload.proposalId = proposalId;
+      if (kind === "verification") {
+        payload.trialId = trialId.trim();
+        payload.eventRef = eventRef.trim();
+      }
+      if (kind === "public") {
+        payload.ruleVersion = ruleVersion.trim();
+        payload.eventRef = eventRef.trim();
+      }
       await request(
         "/classes/" + key(classId) + "/points/settle",
         z.looseObject({ id: z.string() }),
-        { kind, recipientType, recipientId: recipientId.trim(), reason: reason.trim() },
+        payload,
       );
       setReason("");
       setRecipientId("");
@@ -1324,13 +1382,98 @@ function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
                 </label>
                 <label>
                   {tr("对象标识")}
-                  <input value={recipientId} onChange={(e) => setRecipientId(e.target.value)} required placeholder={tr("成员或小组的编号")} />
+                  {recipientType === "person" ? (
+                    <select
+                      value={recipientId}
+                      onChange={(e) => setRecipientId(e.target.value)}
+                      aria-label={tr("对象标识")}
+                    >
+                      <option value="">{tr("请选择")}</option>
+                      {detail.members
+                        .filter((m) => m.active)
+                        .map((m) => (
+                          <option key={m.id} value={m.userId}>
+                            {m.label || m.userId.slice(0, 6)} · {roleLabel(m.role)}
+                          </option>
+                        ))}
+                    </select>
+                  ) : (
+                    <input
+                      value={recipientId}
+                      onChange={(e) => setRecipientId(e.target.value)}
+                      required
+                      placeholder={tr("成员或小组的编号")}
+                    />
+                  )}
                 </label>
+                {kind === "duty" && (
+                  <label>
+                    {tr("关联班务")}
+                    <select value={taskId} onChange={(e) => setTaskId(e.target.value)} aria-label={tr("关联班务")}>
+                      <option value="">{tr("请选择")}</option>
+                      {(pointTasks.data ?? []).map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {kind === "improvement" && (
+                  <label>
+                    {tr("关联提案")}
+                    <select value={proposalId} onChange={(e) => setProposalId(e.target.value)} aria-label={tr("关联提案")}>
+                      <option value="">{tr("请选择")}</option>
+                      {(pointProposals.data ?? []).map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.title} · {proposalStatus(p.status)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {kind === "verification" && (
+                  <>
+                    <label>
+                      {tr("关联试行编号")}
+                      <input
+                        value={trialId}
+                        onChange={(e) => setTrialId(e.target.value)}
+                        required
+                        placeholder={tr("例如：已验证的试行编号")}
+                      />
+                    </label>
+                    <label>
+                      {tr("验证依据引用")}
+                      <input
+                        value={eventRef}
+                        onChange={(e) => setEventRef(e.target.value)}
+                        required
+                        placeholder={tr("例如：独立复现记录或反例编号")}
+                      />
+                    </label>
+                  </>
+                )}
+                {kind === "public" && (
+                  <>
+                    <label>
+                      {tr("规则版本")}
+                      <input value={ruleVersion} onChange={(e) => setRuleVersion(e.target.value)} required />
+                    </label>
+                    <label>
+                      {tr("公共目标引用")}
+                      <input value={eventRef} onChange={(e) => setEventRef(e.target.value)} required />
+                    </label>
+                  </>
+                )}
                 <label>
                   {tr("入账原因")}
                   <input value={reason} onChange={(e) => setReason(e.target.value)} required placeholder={tr("例如：值日经核验完成")} />
                 </label>
-                <button className="primary" disabled={busy || !recipientId.trim() || !reason.trim()}>
+                <button
+                  className="primary"
+                  disabled={busy || !recipientId.trim() || !reason.trim() || !refsReady}
+                >
                   {tr("登记待审积分")}
                 </button>
                 {problemText(error)}

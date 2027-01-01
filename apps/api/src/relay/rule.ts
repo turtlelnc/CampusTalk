@@ -44,11 +44,26 @@ export function observe(rule: Rule, s: Scenario): Observations {
 		obs.verify_set = s.verify ? [...new Set(s.verify)].sort() : null;
 	}
 	for (const [k, v] of Object.entries(s.actors ?? {})) obs[`actor:${k}`] = v;
-	for (const [k, v] of Object.entries(s.at ?? {})) obs[`at:${k}`] = v;
+	// 时间观测统一为 { at: ISO 字符串 }，与 window / order 的读取方式一致。
+	for (const [k, v] of Object.entries(s.at ?? {})) obs[`at:${k}`] = { at: v };
 	return obs;
 }
 
 export type Verdict = "pass" | "fail" | "needs_evidence";
+
+// 时间观测既接受 { at: ISO } 对象，也接受裸 ISO 字符串，统一解析为毫秒时间戳。
+function timeOf(v: ObsValue | "missing"): number | null {
+	if (v === "missing" || v === null) return null;
+	if (typeof v === "string") {
+		const t = Date.parse(v);
+		return Number.isNaN(t) ? null : t;
+	}
+	if (typeof v === "object" && !Array.isArray(v) && typeof v.at === "string") {
+		const t = Date.parse(v.at);
+		return Number.isNaN(t) ? null : t;
+	}
+	return null;
+}
 
 const atKey = (k: string) => `at:${k}`;
 const actorKey = (k: string) => `actor:${k}`;
@@ -79,27 +94,17 @@ function evaluate(c: Check, o: Observations): boolean | "unknown" {
 				: true;
 		}
 		case "window": {
-			const v = value(c.key as string);
-			if (v === "missing" || typeof v !== "object" || !v) return "unknown";
-			const at = Date.parse((v as { at: string }).at);
-			if (Number.isNaN(at)) return "unknown";
+			const at = timeOf(value(c.key as string));
+			if (at === null) return "unknown";
 			if (c.after && at < Date.parse(c.after as string)) return false;
 			if (c.before && at > Date.parse(c.before as string)) return false;
 			return true;
 		}
 		case "order": {
-			const a = value(atKey(c.a as string)),
-				b = value(atKey(c.b as string));
-			if (
-				a === "missing" ||
-				b === "missing" ||
-				typeof a !== "object" ||
-				typeof b !== "object" ||
-				!a ||
-				!b
-			)
-				return "unknown";
-			return Date.parse((a as { at: string }).at) <= Date.parse((b as { at: string }).at);
+			const a = timeOf(value(atKey(c.a as string))),
+				b = timeOf(value(atKey(c.b as string)));
+			if (a === null || b === null) return "unknown";
+			return a <= b;
 		}
 		case "role_separation": {
 			const a = value(actorKey(c.a as string)),

@@ -387,3 +387,99 @@ describe("V5-05 积分账本", () => {
 		expect(s.persons).toEqual([]);
 	});
 });
+
+describe("审查回归：时间观测与需补证", () => {
+	const baseRule = {
+		...binaryRule1(T12),
+		template: "equipment-return",
+		steps: [],
+		dependencies: [],
+		exceptions: [],
+	};
+	const s = (id: string, at: Record<string, string>, actors?: Record<string, string>) => ({
+		...all181()[0],
+		id,
+		at,
+		...(actors ? { actors } : {}),
+	});
+	test("window 对完整 at 证据判定通过/失败，而不是需补证", () => {
+		const rule = { ...baseRule, checks: [{ op: "window", key: "at:handover", after: "2027-01-02T08:00:00.000Z", before: "2027-01-02T09:00:00.000Z" }] };
+		expect(verdict(rule as never, s("in", { handover: "2027-01-02T08:30:00.000Z" }))).toBe("pass");
+		expect(verdict(rule as never, s("late", { handover: "2027-01-02T09:30:00.000Z" }))).toBe("fail");
+		expect(verdict(rule as never, s("none", {}))).toBe("needs_evidence");
+	});
+	test("order 按时间先后判定，缺失时间才需补证", () => {
+		const rule = { ...baseRule, checks: [{ op: "order", a: "scan", b: "handover" }] };
+		expect(verdict(rule as never, s("ok", { scan: "2027-01-02T08:00:00.000Z", handover: "2027-01-02T08:10:00.000Z" }))).toBe("pass");
+		expect(verdict(rule as never, s("inverted", { scan: "2027-01-02T08:20:00.000Z", handover: "2027-01-02T08:10:00.000Z" }))).toBe("fail");
+		expect(verdict(rule as never, s("missing", { scan: "2027-01-02T08:00:00.000Z" }))).toBe("needs_evidence");
+	});
+	test("role_separation 识别同一人执行两个步骤", () => {
+		const rule = { ...baseRule, checks: [{ op: "role_separation", a: "verify", b: "report" }] };
+		expect(verdict(rule as never, s("same", {}, { verify: "u1", report: "u1" }))).toBe("fail");
+		expect(verdict(rule as never, s("diff", {}, { verify: "u1", report: "u2" }))).toBe("pass");
+		expect(verdict(rule as never, s("unknown", {}, { verify: "u1" }))).toBe("needs_evidence");
+	});
+});
+
+describe("审查回归：每轮内去重后跨轮汇总", () => {
+	const min = (m: number) => m * 60000;
+	const e = (person: string, start: number, end: number, role?: string): Effort => ({ person, start, end, role });
+	test("两轮复用占位人名与零起点：12→8 与 12→7 应得净节省 9 人分钟", () => {
+		const report = netBenefit([
+			{ original: [e("原流程", 0, min(12))], revised: [e("验证组", 0, min(8))], oneTime: [] },
+			{ original: [e("原流程", 0, min(12))], revised: [e("验证组", 0, min(7))], oneTime: [] },
+		]);
+		expect(report.status).toBe("complete");
+		expect(report.originalMinutes).toBe(24);
+		expect(report.revisedMinutes).toBe(15);
+		expect(report.netMinutes).toBe(9);
+	});
+	test("同一轮内同一人重叠区间仍去重，跨轮不合并", () => {
+		const report = netBenefit([
+			{ original: [e("A", 0, min(12))], revised: [e("A", 0, min(6)), e("A", min(3), min(8))], oneTime: [] },
+			{ original: [e("A", 0, min(12))], revised: [e("A", 0, min(5))], oneTime: [] },
+		]);
+		// 第 1 轮 revised 并集 0–8 = 8，第 2 轮 5，合计 13；original 24。
+		expect(report.revisedMinutes).toBe(13);
+		expect(report.netMinutes).toBe(11);
+	});
+});
+
+describe("审查回归：冲正成对相抵", () => {
+	test("已冲正原始 +2 与追加 -2 在个人汇总中相抵为 0", () => {
+		let ledger = settle([], {
+			id: "e1",
+			businessKey: "c1|duty|person|u1|t1",
+			kind: "duty",
+			points: 2,
+			recipientType: "person",
+			recipientId: "u1",
+			taskId: "t1",
+			reason: "值日完成",
+			evidence: {},
+			operatorId: "teacher",
+		}).ledger;
+		ledger[0] = { ...ledger[0], status: "approved" };
+		ledger = reverse(ledger, "e1", "admin", "核验有误").ledger;
+		const s = summaries(ledger);
+		const person = s.persons.find((p) => p.id === "u1");
+		expect(person?.points ?? 0).toBe(0);
+		// 待审批和已驳回不计入
+		let pending = settle([], {
+			id: "e2",
+			businessKey: "c1|duty|person|u2|t2",
+			kind: "duty",
+			points: 2,
+			recipientType: "person",
+			recipientId: "u2",
+			operatorId: "teacher",
+			reason: "待审",
+			evidence: {},
+		}).ledger;
+		expect(summaries(pending).persons).toEqual([]);
+		pending = pending.map((x) => ({ ...x, status: "approved" as const }));
+		expect(summaries(pending).persons).toEqual([{ id: "u2", points: 2 }]);
+	});
+});
+

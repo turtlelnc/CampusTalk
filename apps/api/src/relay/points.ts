@@ -47,11 +47,12 @@ export function businessKeyFor(input: {
 	trialId?: string;
 	eventRef?: string;
 	ruleVersion?: string;
+	proposalId?: string;
 	scope?: string;
 }) {
 	const parts = [input.scope ?? "", input.kind, input.recipientType, input.recipientId];
 	if (input.kind === "duty") parts.push(input.taskId ?? "");
-	if (input.kind === "improvement") parts.push(input.ruleVersion ?? "");
+	if (input.kind === "improvement") parts.push(input.proposalId ?? "", input.ruleVersion ?? "");
 	if (input.kind === "verification") parts.push(input.trialId ?? "", input.eventRef ?? "");
 	if (input.kind === "public") parts.push(input.ruleVersion ?? "", input.eventRef ?? "");
 	return parts.join("|");
@@ -167,7 +168,11 @@ export function summaries(ledger: LedgerEntry[], filter: (e: LedgerEntry) => boo
 	const byGroup = new Map<string, number>();
 	const byClass = new Map<string, number>();
 	let publicTotal = 0;
-	for (const e of ledger.filter(filter).filter((x) => x.status === "approved")) {
+	// 已入账与已冲正成对计入：原始 +2（reversed）与追加的 −2 冲正（approved）相抵，余额归零。
+	// 待审批、已驳回的条目不计入；冲正不会删除或改写原流水。
+	for (const e of ledger
+		.filter(filter)
+		.filter((x) => x.status === "approved" || x.status === "reversed")) {
 		const value = e.points;
 		if (e.recipientType === "person")
 			byPerson.set(e.recipientId, (byPerson.get(e.recipientId) ?? 0) + value);
