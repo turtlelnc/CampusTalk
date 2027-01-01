@@ -2,7 +2,7 @@
 
 ## 开发 AI 与产品 AI 分列
 
-- 开发 AI：DeepSeek Harness 中的 DeepSeek V4-Pro（前半段）与 DeepSeek Flash（后半段）单代理执行；无其他开发 AI 参与。PR #20 的静态审查意见（4 P1 + 6 P2）来自外部代码审查，已逐项修复并补测试后重新提交 PR #21。
+- 开发 AI：DeepSeek Harness 中的 DeepSeek V4-Pro（前半段）与 DeepSeek Flash（后半段）单代理执行；无其他开发 AI 参与。PR #20 的静态审查意见（4 P1 + 6 P2）来自外部代码审查，已逐项修复并补测试后重新提交 PR #21（已合并为 `ed7e7a6`）。
 - 产品内 AI：CampusTrace Harness 保持多提供商与能力探测；本轮未接入新的模型提供商、未读取开发宿主凭据、未强锁单一模型。应用内模型调用在本地测试中由 fixture provider 模拟，未做真实在线调用。
 
 ## 外部资源与许可证

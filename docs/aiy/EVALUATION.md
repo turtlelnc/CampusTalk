@@ -68,7 +68,7 @@
 | `SYSTEM_CHROME=1 pnpm e2e` | 21 通过（系统 Chrome；默认 headless shell 缓存版本不匹配属环境问题） |
 | `pnpm audit --audit-level high` | No known vulnerabilities found |
 | 真实栈浏览器验收 | 对照视图 169:0/0 → 181:12/0/0/100% → 移核验后 0/0/0；修复后：核验退回→补充佐证并重新提交→待核验→已完成；履职分选择关联班务后入账并审核通过 |
-| GitHub Actions CI | `08792b5` run `53191781260` success（含 docker build）；`b6c13a6` run `53194864527` success |
+| GitHub Actions CI | `08792b5` run `53191781260` success（含 docker build）；`b6c13a6` run `53194864527` success；合并提交 `ed7e7a6` run `53196144449` success |
 
 未在本地运行：`docker build`（本机无 Docker Desktop；同一构建在 CI 成功）。真实 MSH/MC/DeepSeek 在线联调与真实用户试用未执行。
 

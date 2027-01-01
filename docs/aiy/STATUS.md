@@ -3,7 +3,7 @@
 > 基线：`origin/main` = `4493e38`（v0.3.0 · build 27010102）。功能分支 `feat/campustalk-v0.5.0-relay`。
 > 本文件如实记录逐项状态、实现位置、证据与未解决风险；已完成的与未完成的分开列出。
 >
-> 当前交付：PR [#21](https://github.com/turtlelnc/CampusTalk/pull/21)（审查修复版，OPEN）；原 PR #20 已因审查关闭。CI：`08792b5` run `53191781260` success；`b6c13a6` run `53194864527` success。此后仅更新文档，文档提交后的新 head 以 PR 页面检查为准。已发布标签 `v0.5.0` 与 Release 指向修复前的 `08792b5`，保持不动。
+> 当前交付：PR [#21](https://github.com/turtlelnc/CampusTalk/pull/21)（审查修复版）已合并至 `main`（merge commit `ed7e7a6`）；原 PR #20 已因审查关闭。CI：`08792b5` run `53191781260` success；`b6c13a6` run `53194864527` success；合并提交 `ed7e7a6` run `53196144449` success。合并后同步的全量文档提交（`b830ec4`、`667c1fc` 等）通过仅含文档的后续 PR 合入 `main`，该 PR 的最终 head 与 CI 以 GitHub 页面为准。已发布标签 `v0.5.0` 与 Release 指向修复前的 `08792b5`，保持不动（Release 说明已加发布状态提示）。
 
 ## 执行环境
 
@@ -60,7 +60,7 @@
 | `pnpm contract` | 重新生成 `packages/contracts/openapi.yaml` 无漂移，`info.version` = 0.5.0 |
 | `SYSTEM_CHROME=1 pnpm e2e` | 21 个 Playwright 用例全部通过（本机已装 Google Chrome；审查修复后复跑仍 21 通过）。默认的无头 shell 版本缺失（缓存 chromium-1248 与要求的 headless shell 1260 不一致），属环境问题，非代码失败 |
 | `pnpm audit --audit-level high` | 本地执行：No known vulnerabilities found |
-| GitHub Actions `CampusTalk CI` | head `08792b5`：run `53191781260` success（14 步，含 contract 漂移、e2e、audit、docker build）；审查修复后 head `b6c13a6`：run `53194864527` success |
+| GitHub Actions `CampusTalk CI` | head `08792b5`：run `53191781260` success（14 步，含 contract 漂移、e2e、audit、docker build）；审查修复后 head `b6c13a6`：run `53194864527` success；合并提交 `ed7e7a6`：run `53196144449` success |
 | 本地 `docker build` | 未运行（本机无 Docker Desktop）；同一构建已在 CI 的 `docker build` 步骤成功 |
 | 真实栈浏览器验收·首轮（构建后的 API + 开发库 campustalk + Vite + 系统 Chrome，虚构学校） | 注册学校→创建班级→「规则与反例」：169 例误放 0、误拒 0；切 181 例误放 12、误拒 0、需补证 0、自动判定覆盖率 100%；点「把核验移到入柜时」后误放 0/误拒 0/需补证 0。页面无 `pageerror`；控制台仅 favicon 404 与登录前 `/auth/me` 401 |
 | 真实栈浏览器验收·审查修复后 | 班务 1 分派→接班→提交佐证→核验通过「已完成」；班务 2 核验退回「需补证」→出现「补充佐证并重新提交」→点击后「待核验」→核验通过「已完成」；「班级积分」履职分表单选择成员与关联班务后入账为「待审批」，审核通过变「已入账」，汇总显示个人 1 人；切换到改进分出现「关联提案」下拉、验证分出现「关联试行编号」「验证依据引用」；`pageerror` 为空。截图 `points-fixed.png` |
@@ -70,7 +70,7 @@
 
 ## 审查修复记录（PR #20 关闭后重新提交）
 
-PR #20 的静态审查提出 4 项 P1、6 项 P2；已逐项修复并补回归测试，修复后重新提交 PR。
+PR #20 的静态审查提出 4 项 P1、6 项 P2；已逐项修复并补回归测试，重新提交 PR #21 并已合并至 `main`（`ed7e7a6`）。合并后进一步同步了全部文档（见本节末与 README、SECURITY、api、architecture、design、development、operations 等）。
 
 | 级别 | 问题 | 修复位置与做法 | 回归测试 |
 | --- | --- | --- | --- |

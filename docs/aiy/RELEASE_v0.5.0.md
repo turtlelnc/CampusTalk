@@ -3,8 +3,8 @@
 ## 发布状态（请先阅读）
 
 - 标签 `v0.5.0` 与 GitHub Release `V0.5.0（build26010201）` 指向修复前的提交 `08792b5a7e1481089597419ea235d1a3f8ba12059e83aaadab3e6082cd846f21`（原 PR #20）。
-- 原 PR #20 已因静态审查关闭；审查提出的 4 项 P1、6 项 P2 已在分支 `feat/campustalk-v0.5.0-relay` 的后续提交中修复（PR #21）。按「不移动已发布标签」原则，`v0.5.0` 标签与 Release 保持不动；**旧 Release 不能作为审查修复后代码的发布证据**。是否需要为修复后的提交另发补丁版本由维护者决定。
-- 本说明中的版本号 `0.5.0` / 构建号 `26010201` 对 PR #21 仍适用；审查修复未新增迁移、未改 OpenAPI 结构。
+- 原 PR #20 已因静态审查关闭；审查提出的 4 项 P1、6 项 P2 已在分支 `feat/campustalk-v0.5.0-relay` 的后续提交中修复（PR #21，已合并为 `ed7e7a6`）。按「不移动已发布标签」原则，`v0.5.0` 标签与 Release 保持不动；**旧 Release 不能作为审查修复后代码的发布证据**。是否需要为修复后的提交另发补丁版本由维护者决定。
+- 本说明中的版本号 `0.5.0` / 构建号 `26010201` 对已合并的修复提交与文档同步仍适用；审查修复未新增迁移、未改 OpenAPI 结构。
 
 ## 概要
 
@@ -33,13 +33,13 @@
 - 本地 Windows 11 + Node.js v26.14.0 + pnpm 10.34.10 + MySQL 8.4.0 便携版（127.0.0.1：campustalk / campustalk_test）。
 - API 测试使用 fixture provider 与隔离 `campustalk_test`；测试替身不掩盖被测的数据库、HTTP 与 SSE 逻辑。
 - 本地实际执行：API 10 文件 96 测试、Web 2 文件 13 测试、`pnpm lint`、`pnpm typecheck`、`pnpm build`、`pnpm contract` 无漂移、`SYSTEM_CHROME=1 pnpm e2e` 21 通过、`pnpm audit --audit-level high` 无已知漏洞、真实栈浏览器验收。
-- GitHub Actions `CampusTalk CI`：`08792b5` run `53191781260` success（14 步含 contract 漂移、e2e、audit、docker build）；审查修复后 `b6c13a6` run `53194864527` success。
+- GitHub Actions `CampusTalk CI`：`08792b5` run `53191781260` success（14 步含 contract 漂移、e2e、audit、docker build）；审查修复后 `b6c13a6` run `53194864527` success；合并提交 `ed7e7a6` run `53196144449` success。
 
 ## 未验证环境
 
 - 本地 Windows 未运行 `docker build`（无 Docker Desktop）；同一构建在 CI 的 `docker build` 步骤成功。
 - 未做真实 MSH/MC/DeepSeek 在线联调；未做真实用户试用与完整 HIG 人工审计（对比度未用工具实测）。
-- 修复后的文档提交将触发新的 CI 运行，其最终 head 与结论以 PR #21 页面为准。
+- 合并后同步的全量文档提交通过仅含文档的后续 PR 合入，其最终 head 与 CI 结论以该 PR 页面为准。
 
 ## 审查修复（PR #21）
 
