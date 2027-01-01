@@ -58,8 +58,8 @@
 
 | 命令 | 结果 |
 | --- | --- |
-| `pnpm --filter @campustalk/api exec vitest run tests/relay-engine.test.ts` | 29/29 通过 |
-| `pnpm --filter @campustalk/api exec vitest run tests/relay-routes.test.ts` | 8/8 通过 |
+| `pnpm --filter @campustalk/api exec vitest run tests/relay-engine.test.ts` | 35/35 通过 |
+| `pnpm --filter @campustalk/api exec vitest run tests/relay-routes.test.ts` | 11/11 通过 |
 | `pnpm --filter @campustalk/api exec vitest run tests/lesson.test.ts` | 见最终交付说明 |
 | `pnpm --filter @campustalk/api test` | 见最终交付说明 |
 | `pnpm --filter @campustalk/web typecheck` / `lint` / `test` / `build` | 通过（13 个 web 单测） |

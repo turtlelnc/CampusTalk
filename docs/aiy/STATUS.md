@@ -50,7 +50,7 @@
 
 | 检查 | 结果 |
 | --- | --- |
-| `pnpm --filter @campustalk/api test` | 10 个测试文件，86 个测试全部通过（含 `relay-engine` 29、`relay-routes` 8、`lesson` 6 与既有 43） |
+| `pnpm --filter @campustalk/api test` | 10 个测试文件，96 个测试全部通过（含 `relay-engine` 35、`relay-routes` 11、`lesson` 6 与既有 44） |
 | `pnpm --filter @campustalk/web test` | 2 个文件，13 个测试通过 |
 | `pnpm lint` | 通过（API 23 warnings / 88 infos，0 errors；web 0 problems） |
 | `pnpm typecheck` | 通过（api、web） |
@@ -63,6 +63,30 @@
 `compare-181.png`（对照视图 181 例）、`compare-why-steps.png`（为何无法判断与新步骤）、`compare-dark.png`（深色模式）、`compare-mobile.png`（390px 窄屏）、`relay-empty.png`、`proposals.png`、`points.png`。
 
 未运行：`pnpm audit --audit-level high`、`docker build`（本机无 Docker Desktop，且环境说明不要求下载额外依赖）。以交付说明为准。
+
+## 审查修复记录（PR #20 关闭后重新提交）
+
+PR #20 的静态审查提出 4 项 P1、6 项 P2；已逐项修复并补回归测试，修复后重新提交 PR。
+
+| 级别 | 问题 | 修复位置与做法 | 回归测试 |
+| --- | --- | --- | --- |
+| P1 | 向其他班级/学校暴露班级反例 | `service.ts`：`listCounterExamples` 区分公开样例（`classId=null`）与班级记录；带 `classId` 读取先校验班级成员/同校管理员；未带时只返回公开样例。`saveCounterExample` 班级记录需该班教师，公开样例需教师/管理员 | `relay-routes.test.ts`「反例样例：公开与班级记录隔离…」 |
+| P1 | 试行成员使用 `ClassMember.id` 却与提案人 `User.id` 比较，未校验成员归属与有效性 | `service.ts`：`createTrial` 校验成员均属本班且 `active` 且未过期（422 `UNKNOWN_MEMBER` / `INACTIVE_MEMBER`），按 `User.id` 排除提案人（409 `PROPOSER_IN_GROUP`），与上轮按 `User.id` 比较（409 `SAME_MEMBERS`）；`proposalTransition(adopted)` 与 `reviewPoints` 同样按 `User.id` 判定两组不同人 | `relay-routes.test.ts` 提案用例 |
+| P1 | 已冲正原始 +2 被跳过、−2 被计入，余额变 −2 | `points.ts`：`summaries` 对 `approved` 与 `reversed` 成对计入，原始与追加负值相抵归零；待审/驳回仍不计 | `relay-engine.test.ts`「冲正成对相抵」；路由测试断言个人余额为 0 |
+| P1 | 讲评工具只声明 `assignment`，运行时要求 `duration`，说明仍是 15 分钟 | `tools.ts`：抽出共享 `lesson = assignment.extend({duration, focus})`，注册声明与执行解析共用；描述改为 duration 5–120 必填、全量错题 | `lesson.test.ts`：声明 `required` 含 `duration`、无 duration 解析失败、描述不含 15 分钟 |
+| P2 | 核验退回 `needs_evidence` 后不能补证 | `service.ts`：`submit_evidence` 允许 `running` 与 `needs_evidence` 的负责人；前端任务卡在 `needs_evidence` 显示「补充佐证并重新提交」 | 路由测试：退回 → 他人提交 403 → 负责人补证 → `needs_verification` → 复核通过 |
+| P2 | 保存草稿草率停用当前规则 | `service.ts`：`saveRule` 仅在新版本为 `active` 时把旧 `active` 置为 `superseded`；草稿只新增版本 | 路由测试：草稿后生效规则仍为 v1，激活 v3 后接管 |
+| P2 | 时间观测 ISO 字符串与 `window`/`order` 读取 `.at` 不一致 | `rule.ts`：`observe` 统一写 `{ at: ISO }`；新增 `timeOf` 同时兼容对象与裸 ISO；`window`/`order` 统一解析 | `relay-engine.test.ts`：window 通过/失败/需补证、order 正/逆/缺、role_separation |
+| P2 | 积分表单未提交任务/提案/规则版本引用 | `Relay.tsx`：按积分类型渲染必填引用（履职→已完成班务下拉；改进→提案下拉；验证→试行编号+依据引用；公共→规则版本+目标引用）并写入请求；个人接收人改为成员下拉。服务端 `settlePoints` 按类型强校验引用，改进业务键含 `proposalId` | 路由测试：缺引用 422、班务未完成 409、改进分结算与审批通过、验证分结算与审批通过 |
+| P2 | 同校管理员无成员记录时 `myRole` 缺失/详情被拒 | `service.ts`：`membership`/`role` 对同校 `SCHOOL_ADMIN` 无须成员记录即按班主任，否则校验学校归属、在岗、任期；`listClasses` 始终返回合法 `myRole` 并补齐同校班级 | 路由测试：管理员列出班级 `myRole=HOMEROOM`、读取详情；外校用户看不到也读不到 |
+| P2 | 两轮复用占位人名与零起点被合并区间低估收益 | `benefit.ts`：每轮内先按人去重，再跨轮相加（角色负担同理） | `relay-engine.test.ts`：12→8 与 12→7 得净节省 9；同轮重叠仍去重；路由测试收益核算 24/15/9 |
+
+修复后本地结果：API `10` 文件 `96` 测试通过；Web `13` 测试通过；`pnpm lint`、`pnpm typecheck`、`pnpm build` 通过；`pnpm contract` 无漂移；e2e 结果见交付说明。
+
+### 说明：已发布的 v0.5.0 标签与 Release
+
+- 既有标签 `v0.5.0` 与 Release `V0.5.0（build26010201）` 指向修复前的 `08792b5`，按「不移动已发布标签」原则保持不动；修复提交位于新的 PR 分支上。
+- 是否需要为修复后的提交另发补丁版本（例如 `v0.5.1`）由维护者决定；在合并新 PR 并重新发布前，不应把旧 Release 当作修复后代码的发布证据。
 
 ## 恢复入口
 
