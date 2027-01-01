@@ -95,7 +95,11 @@ function Action({
               Object.entries(values).filter(
                 ([key, val]) =>
                   val !== null &&
-                  (action.id !== "edit_record" || r?.values[key] !== val),
+                  (action.id !== "edit_record" ||
+                    (r?.values[key] ??
+                      r?.facts.find(
+                        (x) => x.field_id === key && x.status !== "superseded",
+                      )?.value) !== val),
               ),
             );
             if (!Object.keys(args).length)
@@ -143,8 +147,68 @@ function Action({
     </>
   );
 }
+function RowReview({ facts, refresh }: { facts: Fact[]; refresh: () => void }) {
+  const { run, busy, error } = useWrite(refresh);
+  if (
+    facts.length < 2 ||
+    !facts.every(
+      (f) => f.kind === "fact" && !f.proposal && !f.dependencies.length,
+    )
+  )
+    return null;
+  const undo = facts.every(
+    (f) =>
+      f.status === "confirmed" && f.evidence.at(-1)?.source_type === "confirm",
+  );
+  if (!undo && !facts.every((f) => f.status === "pending")) return null;
+  const [first, ...rest] = facts;
+  return (
+    <>
+      <button
+        disabled={busy}
+        className="outlined"
+        onClick={() =>
+          run(async () => {
+            await request(
+              "/facts/" + key(first.id) + "/resolve",
+              z.object({}),
+              {
+                decision: undo ? "undo" : "confirm",
+                expected_revision: first.revision,
+                related: rest.map((f) => ({
+                  id: f.id,
+                  expected_revision: f.revision,
+                })),
+              },
+            );
+          })
+        }
+      >
+        {undo ? "撤销确认" : "确认整行"}（{facts.length} 项）
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </>
+  );
+}
 function Table(p: Props) {
-  const { view: v, rows } = p;
+  const { view: v } = p;
+  const [sort, order] = useState({ key: "", dir: 1 });
+  const [pending, limit] = useState(false);
+  const rows = p.rows.filter(
+    (r) =>
+      !pending || r.facts.some((f) => f.proposal || f.status === "pending"),
+  );
+  const read = (r: Row) =>
+    String(
+      r.values[sort.key] ??
+        r.facts.find((f) => f.field_id === sort.key)?.value ??
+        "",
+    );
+  if (sort.key)
+    rows.sort(
+      (a, b) =>
+        sort.dir * read(a).localeCompare(read(b), "zh", { numeric: true }),
+    );
   return (
     <div className="scroll">
       {v.actions
@@ -152,11 +216,30 @@ function Table(p: Props) {
         .map((a) => (
           <Action key={a.id} p={p} action={a} />
         ))}
+      <button aria-pressed={pending} onClick={() => limit(!pending)}>
+        {pending ? "全部记录" : "仅待确认"}
+      </button>
       <table>
         <thead>
           <tr>
             {v.columns.map((c) => (
-              <th key={c.field_id}>{c.label}</th>
+              <th key={c.field_id}>
+                <button
+                  onClick={() =>
+                    order({
+                      key: c.field_id,
+                      dir: sort.key === c.field_id ? -sort.dir : 1,
+                    })
+                  }
+                >
+                  {c.label}
+                  {sort.key === c.field_id
+                    ? sort.dir === 1
+                      ? " ↑"
+                      : " ↓"
+                    : ""}
+                </button>
+              </th>
             ))}
             {!!v.actions.length && <th>操作</th>}
           </tr>
@@ -194,6 +277,7 @@ function Table(p: Props) {
               })}
               {!!v.actions.length && (
                 <td>
+                  <RowReview facts={r.facts} refresh={p.refresh} />
                   {v.actions.map((a) =>
                     a.id === "create_record" ? null : (
                       <Action key={a.id} p={p} r={r} action={a} />
@@ -341,7 +425,7 @@ export function Block({
   );
   const C = registry.get(definition.type);
   const metric = definition.type === "metric";
-  const [revision, remember] = useState(definition.revision);
+
   return (
     <section
       className={
@@ -355,12 +439,6 @@ export function Block({
           {definition.type === "chart" ? <ChartNoAxesCombined /> : <Table2 />}
           {definition.title}
         </h2>
-      )}
-      {definition.revision !== revision && (
-        <div role="status">
-          视图已更新至修订 {definition.revision}，请核对最新数据。
-          <button onClick={() => remember(definition.revision)}>知道了</button>
-        </div>
       )}
       <Load error={error} retry={rest.refresh}>
         {!C || data === null ? (

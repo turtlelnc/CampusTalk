@@ -16,6 +16,7 @@ export const session = z.object({
   revision: rev.optional(),
 });
 export const message = z.object({
+  task_id: id.optional(),
   id,
   content: z.string(),
   role: z.enum(["user", "assistant"]),
@@ -23,6 +24,8 @@ export const message = z.object({
 export const model = named.extend({
   configured: z.boolean().default(true),
   personal: z.boolean().optional(),
+  shared: z.boolean().optional(),
+  grant_revision: z.number().optional(),
   provider: id.optional(),
   model: z.string().optional(),
   baseURL: z.string().optional(),
@@ -30,7 +33,10 @@ export const model = named.extend({
   capabilities: z.object({ toolCalling: z.boolean() }).optional(),
   reasoning_efforts: z.array(z.string()).default([]),
 });
-export const integration = named.extend({ status: z.string() });
+export const integration = named.extend({
+  reason: z.string().optional(),
+  status: z.string(),
+});
 export const states = {
   queued: "排队中",
   running: "执行中",
@@ -62,13 +68,35 @@ export const clarification = z.object({
   question: z.string(),
 });
 export const task = z.object({
+  summary: z.string().optional(),
+  model_id: id.optional(),
+  started: z.string().optional(),
+  finished: z.string().optional(),
+  steps: z
+    .array(z.object({ name: z.string(), event: z.string(), at: z.string() }))
+    .optional(),
+  receipt: z
+    .object({
+      id: z.string().optional(),
+      submissionId: z.string().optional(),
+      recognized: z.boolean().optional(),
+    })
+    .optional(),
   id,
   session_id: id.optional(),
   status,
   last_seq: rev.optional(),
   artifacts: z
     .array(
-      z.object({ id, title: z.string(), type: z.string(), data: z.unknown() }),
+      z.object({
+        id,
+        title: z.string(),
+        type: z.string(),
+        data: z.unknown(),
+        sources: z
+          .array(z.object({ system: z.string(), queriedAt: z.string() }))
+          .optional(),
+      }),
     )
     .optional(),
   clarification: clarification.optional(),
@@ -119,7 +147,15 @@ export const statuses = {
   conflicted: "有冲突",
   superseded: "已取代",
 };
+const evidence = z.object({
+  source_type: id,
+  source_id: id,
+  reason: z.string().optional(),
+  quote: z.string().optional(),
+  at: z.string().optional(),
+});
 export const fact = z.object({
+  proposal: z.object({ value: scalar, evidence }).optional(),
   id,
   subject_id: id,
   field_id: id,
@@ -129,9 +165,7 @@ export const fact = z.object({
   schema_version: rev,
   revision: rev,
   dependencies: z.array(id),
-  evidence: z.array(
-    z.object({ source_type: id, source_id: id, reason: z.string().optional() }),
-  ),
+  evidence: z.array(evidence),
 });
 export type Fact = z.infer<typeof fact>;
 export const view = z.object({

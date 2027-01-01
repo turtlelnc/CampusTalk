@@ -119,8 +119,9 @@ export async function stream(
   last: number,
   signal: AbortSignal,
   receive: (p: Packet) => void,
+  kind: "tasks" | "spaces" = "tasks",
 ) {
-  const r = await fetch(root + "/tasks/" + key(task) + "/events", {
+  const r = await fetch(root + "/" + kind + "/" + key(task) + "/events", {
     signal,
     credentials: "same-origin",
     redirect: "error",

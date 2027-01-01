@@ -39,7 +39,7 @@ test("configure a model in place with an unsent homework draft", async ({
     buffer: Buffer.from("test"),
   });
   await expect(page.locator(".fileChip")).toBeVisible();
-  await page.getByText("添加提供商", { exact: true }).click();
+  await page.getByText("连接 AI 助手", { exact: true }).click();
   await page.getByLabel("模型 ID").fill("test");
   await page.getByLabel("API Key").fill("fixture-only");
   await page.getByText("保存模型").click();
@@ -82,6 +82,7 @@ test("existing duplicate names, task reload, empty evidence and returning to a d
   const message = page.getByLabel("消息", { exact: true });
   await expect(message).toHaveValue(/复习 · 2/);
   await message.fill("草稿 B");
+  await page.getByText("设置", { exact: true }).click();
   await page.getByText("模型提供商", { exact: true }).first().click();
   await page.locator("nav").getByText("AI 会话").click();
   await expect(message).toHaveValue("草稿 B");
@@ -103,6 +104,7 @@ test("don't copy a consumed invitation even before polling", async ({
     r.fulfill(reply({ code: "ABCDEF0123456789", expiresAt })),
   );
   await page.goto("/");
+  await page.getByText("设置", { exact: true }).click();
   await page.getByText("校园集成").click();
   await page.getByText("生成邀请码", { exact: true }).click();
   await expect(page.locator(".invite")).toBeVisible();

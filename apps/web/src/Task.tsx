@@ -20,9 +20,51 @@ const table = z.object({
 const report = z.object({
   sections: z.array(z.object({ heading: z.string(), body: z.string() })),
 });
+const tools: Record<string, string> = {
+  compare_mastery: "对比知识点正确率",
+  propose_schema_update: "建议增加列",
+  propose_archive: "准备归档",
+  create_space: "建立信息空间",
+  query_records: "核对记录",
+  list_spaces: "查找信息空间",
+  get_space: "读取表格结构",
+  propose_fact: "追加记录",
+  propose_fact_update: "提出更正",
+  refresh_space: "更新复习记录",
+  get_assignment_stats: "读取作业统计",
+  list_assignments: "查找作业",
+  create_practice_draft: "准备重练草稿",
+  grade_homework: "准备批改",
+  get_common_mistakes: "整理错题",
+  get_class_behavior: "读取班级德育记录",
+  create_lesson_plan: "整理讲评方案",
+  clarify: "等待补充信息",
+};
 function Results({ task }: { task: Task }) {
   return (
     <>
+      {!!task.steps?.length && (
+        <details className="steps">
+          <summary>查看执行步骤</summary>
+          {task.steps.map((s, i) => (
+            <p key={i}>
+              {new Date(s.at).toLocaleTimeString()}　
+              {tools[s.name] ?? "校园工具"}　
+              {s.event === "tool.started"
+                ? "开始"
+                : s.event === "tool.failed"
+                  ? "失败"
+                  : "完成"}
+            </p>
+          ))}
+        </details>
+      )}
+      {task.receipt && (
+        <p>
+          MSH 回执　{task.receipt.id ?? task.receipt.submissionId}{" "}
+          {task.receipt.recognized === false ? "识别结果待核实" : ""}
+        </p>
+      )}
       {task.artifacts?.map((item) => {
         const grid = table.safeParse(item.data),
           doc = report.safeParse(item.data);
@@ -31,6 +73,16 @@ function Results({ task }: { task: Task }) {
         return (
           <section key={item.id} className="panel outcome">
             <h3>{item.title}</h3>
+            {!!item.sources?.length && (
+              <details>
+                <summary>数据来源</summary>
+                {item.sources.map((x, i) => (
+                  <p key={i}>
+                    {x.system}　{new Date(x.queriedAt).toLocaleString()}
+                  </p>
+                ))}
+              </details>
+            )}
             {grid.success && (
               <table>
                 <thead>
@@ -113,6 +165,9 @@ export function TaskPanel({
       cursor.current = p.seq;
       warn("");
       const x = p.payload;
+      if (p.event === "tool.started" && typeof x.name === "string")
+        report("正在" + (tools[x.name] ?? "查询") + "…");
+      if (p.event === "tool.completed") report("正在整理回复…");
       if (x.name === "create_space") {
         if (p.event === "tool.started") report("正在校验空间字段和记录…");
         if (p.event === "tool.failed") report("记录未通过校验，正在核对原文…");
@@ -189,6 +244,28 @@ export function TaskPanel({
     return <Results task={snapshot} />;
   return (
     <section className="task">
+      {!compact && (
+        <>
+          <h3>{snapshot.summary ?? "历史任务"}</h3>
+          {snapshot.started && (
+            <p>
+              {new Date(snapshot.started).toLocaleString()}　
+              {snapshot.finished &&
+                (
+                  (Date.parse(snapshot.finished) -
+                    Date.parse(snapshot.started)) /
+                  1000
+                ).toFixed(1) + " 秒"}
+              　
+              {snapshot.model_id === "school-default"
+                ? "学校助手"
+                : snapshot.model_id && snapshot.model_id.length > 30
+                  ? "个人模型"
+                  : snapshot.model_id}
+            </p>
+          )}
+        </>
+      )}
       <header>
         <h3>
           <Activity />
@@ -220,17 +297,18 @@ export function TaskPanel({
       {error && <p role="alert">{error}</p>}
       {snapshot.status === "failed" && (
         <p role="alert">
-          {snapshot.error === "SPACE_NOT_CREATED"
-            ? "记录未通过校验，未创建空间。请补充原始记录，区分事实、推断和计划后重试。"
-            : snapshot.error === "INVALID_TOOL_RESPONSE"
-              ? "模型返回了无效工具指令，请检查空间列表后再试。"
-              : snapshot.error === "VERIFY_IN_MSH"
-                ? "请在 MSH 核实执行结果。"
-                : "未能完成请求，请检查授权或模型配置。"}
+          {snapshot.error === "CHANGE_NOT_SAVED"
+            ? "未能保存更改，请核对记录和来源后重试。"
+            : snapshot.error === "SPACE_NOT_CREATED"
+              ? "记录未通过校验，未创建空间。请补充原始记录，区分事实、推断和计划后重试。"
+              : snapshot.error === "INVALID_TOOL_RESPONSE"
+                ? "模型返回了无效工具指令，请检查空间列表后再试。"
+                : snapshot.error === "VERIFY_IN_MSH"
+                  ? "请在 MSH 核实执行结果。"
+                  : "未能完成请求，请检查授权或模型配置。"}
         </p>
       )}
-      {(snapshot.status === "completed" ||
-        snapshot.status === "waiting_approval") && <Results task={snapshot} />}
+      <Results task={snapshot} />
       {snapshot.status === "waiting_approval" && (
         <Load error={approvals.error} retry={() => retry((n) => n + 1)}>
           {requests.length ? (
@@ -238,7 +316,10 @@ export function TaskPanel({
               <div key={a.approval_id}>
                 <strong>{a.operation.summary}</strong>
                 <p>到期 {new Date(a.expires_at).toLocaleString()}</p>
-                <pre>{show(a.operation.arguments)}</pre>
+                <details>
+                  <summary>操作详情</summary>
+                  <pre>{show(a.operation.arguments)}</pre>
+                </details>
                 {submitted.includes(a.approval_id) && (
                   <p role="status">已提交决定，等待执行结果。</p>
                 )}

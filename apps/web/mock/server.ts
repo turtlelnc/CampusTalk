@@ -16,7 +16,10 @@ export function mock(): Plugin {
         "整理物理实验报告",
         "本周班级积分变化",
       ].map((title, i) => ({ id: String(i), title, revision: 1 }));
-      const messages = new Map(
+      const messages = new Map<
+        string,
+        { id: string; role: string; content: string; task_id?: string }[]
+      >(
         sessions.map((s) => [
           s.id,
           [{ id: "m" + s.id, content: s.title, role: "user" }],
@@ -357,13 +360,18 @@ export function mock(): Plugin {
             return send();
           }
           if (!post) return send(page(messages.get(id)!));
-          messages.get(id)!.push({
-            id: b.client_message_id,
-            role: "user",
-            content: b.content,
-          });
+          const taskId = crypto.randomUUID();
+          messages
+            .get(id)!
+            .push({
+              task_id: taskId,
+              id: b.client_message_id,
+              role: "user",
+              content: b.content,
+            });
           const t: Task = {
-            id: crypto.randomUUID(),
+            summary: b.content,
+            id: taskId,
             session_id: id,
             status: "running",
           };

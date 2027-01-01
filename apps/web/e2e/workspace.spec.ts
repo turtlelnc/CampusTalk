@@ -27,6 +27,7 @@ test("space, chart, form, table, revision conflict and fact lifecycle", async ({
   await button(page, "保存").click();
   await expect(page.getByLabel("复习内容")).toHaveValue("巩固");
   await page.locator(".queue .review").first().click();
+  await page.getByText("来源编号与版本", { exact: true }).click();
   await expect(page.getByText(/hw-0/)).toBeVisible();
   let writes = 0;
   await page.route("**/facts/f0/resolve", (route) => {
@@ -77,6 +78,7 @@ test("sessions, approvals, tools, clarification, cancellation and campus systems
   };
   await send("审批");
   await expect(page.getByText(/调用工具 · msh.analytics.query/)).toHaveCount(0);
+  await page.getByText("操作详情", { exact: true }).click();
   await expect(page.getByText(/rule_version/)).toBeVisible();
   await button(page, "批准操作").click();
   await expect(page.locator(".assistant")).toHaveCount(1);
@@ -87,6 +89,7 @@ test("sessions, approvals, tools, clarification, cancellation and campus systems
   await send("补充");
   await button(page, "停止任务").click();
   await expect(page.getByText(/已停止/)).toBeVisible();
+  await page.getByText("设置", { exact: true }).click();
   await button(page, "校园集成").click();
   await expect(page.getByText("学校信息")).toBeVisible();
   await button(page, "审批").click();
@@ -189,7 +192,7 @@ test("expired event history restores snapshot and resumes with cursor", async ({
   });
   await page.goto("/");
   await page.getByText("任务中心").click();
-  await expect(page.getByText(/已完成/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "已完成" })).toBeVisible();
   expect(cursor).toBe("8");
   await expect(page.getByText(/调用工具/)).toHaveCount(0);
 });
@@ -366,6 +369,7 @@ test("chat uploads an attachment and submits only its server id", async ({
   await page.getByLabel("消息", { exact: true }).fill("批改");
   await button(page, "发送").click();
   await expect.poll(() => attached).toEqual(["uploaded"]);
+  await page.getByText("设置", { exact: true }).click();
   await expect(button(page, "MSH 作业")).toHaveCount(1);
   await expect(button(page, "MC 德育")).toHaveCount(1);
 });
@@ -409,6 +413,7 @@ test("embedded MSH and MC workbenches remain reachable from the sidebar", async 
     }),
   );
   await page.goto("/");
+  await page.getByText("设置", { exact: true }).click();
   await button(page, "MSH 作业").click();
   await expect(page).toHaveURL(/#msh$/);
   await expect(page.getByTitle("MES-Homework")).toBeVisible();
