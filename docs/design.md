@@ -49,3 +49,9 @@ the same example.
 ## CampusRelay comparison view (v0.5.0)
 
 The 「同一份记录，两种结果」 view keeps the shared scan record on top and two physical-item grids side by side. Slots that agree stay quiet; the differing slot is outlined and announced as a sentence (for screen readers: 「扫码时 A07 正确，入柜时变为 B01」). Buttons expose the reason a rule cannot tell, move verification to hand-in, re-run the engine and show old versus new steps; every number comes from the same `/relay/verify` engine used by tests. Trials and formal adoption remain visibly separate. Styles use semantic tokens with independent dark values, 44 px targets, visible focus, reduced-motion support and a four-column grid that stays readable at 320–390 CSS px.
+
+### Duty, proposals and points surfaces (v0.5.0)
+
+- 今日班务 cards show status as text plus shape/colour; a task returned as 需补证 exposes 「补充佐证并重新提交」 to its assignee and re-enters 待核验 for teacher review. Colour is never the only carrier of status.
+- The 班级积分 settle form renders only the references required by the selected points kind: completed duty task (履职分), proposal (改进分), trial id + evidence reference (验证分), rule version + goal reference (公共积分); individual recipients are chosen from active class members instead of raw ids. Submitting is disabled until the required references are present, and the server re-validates them.
+- New labels and error paths are localised in Simplified Chinese, Traditional Chinese and English; interactive targets stay at 44 px and dark-mode tokens include the application shell around the Relay pages.

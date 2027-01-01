@@ -3,10 +3,12 @@
 English | [简体中文](SECURITY_zh.md) · [README](README.md)
 
 CampusTalk is early-stage software. **Codex GPT6.3-Astra** assisted with
-development. AI-generated code and documentation can contain mistakes.
-Automated tests and AI assistance provide no assurance of an independent
-security audit. Review the exact revision and school policy before using real
-student records. Start with fictional data.
+earlier development; the V0.5.0 work and its review fixes were produced with
+**DeepSeek Harness (DeepSeek V4 series)** and then statically reviewed by Codex
+on PR #20 (see `docs/aiy/DISCLOSURE.md`). AI-generated code and documentation
+can contain mistakes. Automated tests and AI assistance provide no assurance of
+an independent security audit. Review the exact revision and school policy
+before using real student records. Start with fictional data.
 
 ## Where information goes
 
@@ -16,6 +18,7 @@ student records. Start with fictional data.
 | Use voice input or read aloud | The browser may use a network speech service. Check device policy and review the transcript before sending. |
 | Import teachers | Optional model-assisted column mapping sends spreadsheet headers. Keep names and secrets out of headers. Verify the preview and distribute initial passwords privately. |
 | Submit work for grading | Attachments are stored in MySQL. After approval, CampusTalk sends selected files to MSH, which may call its own model and automatically review results. Check the student, assignment and files first. |
+| Run duties, trials and points (CampusRelay) | Class membership, duty events, rule versions, proposals and trial time records, points ledger entries and appeals, and counterexample samples are stored in MySQL. Teachers, administrators and assigned students can read their own class; other classes and schools receive 403. The model never writes points, decides appeals or changes an active rule. |
 
 Obtain the required permissions for minors’ data. Define who can access,
 export and delete messages, files, task events, audit records and backups.
@@ -83,3 +86,14 @@ Delegating connectors grants access to their data. Connected content and
 plugin prompts are untrusted. Inspect drafts before sending. Enabled memories,
 recalled messages and tool results may reach the chosen provider. Keep
 sensitive records out of preferences and chat. See [limits](docs/campustrace.md).
+
+## CampusRelay
+
+- **Class membership is checked on the server for every class route.** The class must belong to the caller's school. A member must be active and, when a term end is set, not expired; otherwise the API returns 403. A same-school `SCHOOL_ADMIN` without a `ClassMember` row is still treated as homeroom (synthetic id, cannot be assigned tasks), so administrators can list and open classes they were not added to, while other schools cannot.
+- **Counterexample samples are separated into public and class records.** A record with no `classId` is public: any signed-in user may read it and only teachers or administrators may create it. A class record is readable only by members of that class (or a same-school administrator); listing with `classId` checks membership first, listing without it returns public samples only. Creating a class record requires teacher rights in that class (403 `TEACHER_REQUIRED` / `NOT_CLASS_MEMBER`).
+- **Trials validate real class members.** `createTrial` takes `ClassMember.id` values, requires every id to belong to the class (`UNKNOWN_MEMBER`), be active and unexpired (`INACTIVE_MEMBER`), excludes the proposer by `User.id` (`PROPOSER_IN_GROUP`) and compares consecutive trials by `User.id` so renaming a group with the same people fails (`SAME_MEMBERS`). Adoption and improvement-point review repeat the distinct-member-set check; entering `trial`, `pending_settlement` or `adopted` requires a teacher.
+- **Draft rules never deactivate the active rule.** `saveRule` supersedes the current `active` version only when the new version is `active`; a `draft` adds a version without changing behaviour or falling back to defaults. Proposals and model tools never change the active rule.
+- **Points require typed references.** Duty points need a completed class task (`TASK_REFERENCE_REQUIRED` / `TASK_NOT_FOUND` / 409 `TASK_NOT_COMPLETED`); improvement points need a class proposal (`PROPOSAL_REFERENCE_REQUIRED` / `PROPOSAL_NOT_FOUND`, `ruleVersion` defaults to the proposal id); verification points need a class trial id plus an evidence reference; public points need a rule version plus a goal reference. Business keys are scoped to the class and include those references, so retries are idempotent. Reviewing an improvement requires two completed trials with distinct member sets and applies the anti-self-verification checks. Upheld appeals append a negative reversing entry; summaries count `approved` and `reversed` as pairs so the original and its reversal cancel to zero. Pending or rejected entries never count.
+- **Returned tasks can be resubmitted only by their assignee.** `submit_evidence` is allowed in `running` and `needs_evidence`; the task goes back to `needs_verification` for teacher review. Other members receive 403.
+- **Net benefit is computed per trial.** Overlapping intervals are merged per person inside each trial, then summed across trials, so reused placeholder names or zero start times in different rounds cannot understate savings. Missing hours or a missing original baseline yield `needs_evidence` rather than zero.
+- New tables (`ClassRoom`, `ClassMember`, `RelayTask`, `RelayEvent`, `WorkflowRule`, `ImprovementProposal`, `TrialRun`, `PointLedger`, `PointAppeal`, `CounterExample`) come from migration `20270101192550_relay_v05`; it only adds tables and contains no destructive statements. See [docs/aiy/SECURITY.md](docs/aiy/SECURITY.md) for the full matrix and [docs/aiy/STATUS.md](docs/aiy/STATUS.md) for the review fixes and test evidence.

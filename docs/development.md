@@ -126,11 +126,22 @@ CampusTalk uses [Semantic Versioning](https://semver.org/). During `0.y.z`
 development, use a patch for compatible fixes and a minor for new features
 or breaking changes. Document any migration in the release notes.
 
-1. Set `version` in the [root manifest](../package.json) to `MAJOR.MINOR.PATCH`.
+1. Set `version` in the [root manifest](../package.json) to `MAJOR.MINOR.PATCH`
+   and keep `buildNumber` in the `YYMMDDnn` form (it only distinguishes builds of
+   the same semantic version; a smaller new build number is not a downgrade).
    Use `-rc.1` and subsequent numbers for release candidates. Run `pnpm contract`
    to sync OpenAPI `info.version`. The API route prefix `/api/v1` is independent.
 2. Review the [CI checks](../.github/workflows/ci.yml), test the exact commit
    and open a PR with changes, migration steps and results.
 3. Tag the verified revision as `vMAJOR.MINOR.PATCH`. Publish notes with the
    revision and known limits. Mark only a regular release as Latest.
-   Keep release candidates as prereleases and do not reuse tags.
+   Keep release candidates as prereleases and do not reuse tags. Published tags
+   are immutable: if a review requires fixes after release, land them in a
+   follow-up PR and publish a new patch version only after the new commit is
+   re-verified. An existing Release must not be cited as evidence for a newer
+   commit that it does not point to.
+4. Keep the delivery records in [docs/aiy/STATUS.md](aiy/STATUS.md),
+   [EVALUATION.md](aiy/EVALUATION.md) and [SECURITY.md](aiy/SECURITY.md) current:
+   record the exact commands, their real results, skipped checks and review
+   fixes. Current release status for V0.5.0 is tracked in
+   [RELEASE_v0.5.0.md](aiy/RELEASE_v0.5.0.md).

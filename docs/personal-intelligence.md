@@ -1,5 +1,7 @@
 # Personal Intelligence 验收记录
 
+> 历史验收记录：本文对应 v0.2.x 时期基线 `f2a8599` 的 Personal Intelligence 验收，文中的测试数字、命令与截图是当时的记录，不代表 v0.5.0 的当前状态。v0.5.0 的状态、测试与审查修复见 [aiy/STATUS.md](aiy/STATUS.md) 与 [aiy/EVALUATION.md](aiy/EVALUATION.md)。
+
 基线为 main 的 f2a8599。此分支供评审，尚未达到交接单的全部发布条件。
 
 ## 实际发现与设计选择

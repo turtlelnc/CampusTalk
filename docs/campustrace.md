@@ -2,6 +2,8 @@
 
 CampusTalk v0.5.0 · build 26010201
 
+> 本页说明 CampusTrace Harness（记忆、学校分权、连接器、插件）。V0.5.0 新增的 CampusRelay / 交棒（班务、规则与反例、试行、积分、净收益）及其权限与校验见 [docs/aiy/STATUS.md](aiy/STATUS.md) 与 [docs/aiy/SECURITY.md](aiy/SECURITY.md)；`create_lesson_plan` 现需显式 `duration`（5–120 分钟）。
+
 ## 第一次使用
 
 在新会话或设置打开「新手引导」。进入 DeepSeek 控制台生成 API Key，在「模型提供商」选择 DeepSeek，核对账号支持的模型 ID，保存并测试。不要将密钥发给助手。自定义服务需要兼容 OpenAI 接口。部署者先设置 CT_MODEL_URLS 并重启 API，再从地址列表选择服务。接入前确认学校允许向该服务传输教学数据。

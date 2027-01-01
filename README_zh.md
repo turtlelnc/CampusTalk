@@ -4,6 +4,8 @@
 
 **v0.5.0 · build 26010201** · 在 v0.3.0 的 [CampusTrace Harness / 校迹明鉴](docs/campustrace.md) 之上新增 **CampusRelay / 交棒**：班务工作台（今日班务、交接、求助、核验）、受限规则与 181 例反例引擎、「同一份记录，两种结果」对照视图、提案-试行-采纳状态机、四类协作积分账本与净收益核算。状态见 [docs/aiy/STATUS.md](docs/aiy/STATUS.md)，升级说明见 [docs/aiy/RELEASE_v0.5.0.md](docs/aiy/RELEASE_v0.5.0.md)。
 
+> **当前状态**：审查修复版已通过 PR [#21](https://github.com/turtlelnc/CampusTalk/pull/21) 合并至 `main`（merge commit `ed7e7a6`；原 PR #20 因静态审查关闭；4 项 P1、6 项 P2 已逐项修复并补回归测试）；合并后的全量文档同步另经仅含文档的后续 PR 合入。已发布的 `v0.5.0` 标签与 Release 仍指向修复前的 `08792b5`，保持不动，不能作为修复后代码的发布证据。详见[发布状态](docs/aiy/RELEASE_v0.5.0.md)与交付记录：[STATUS](docs/aiy/STATUS.md) · [安全](docs/aiy/SECURITY.md) · [评测](docs/aiy/EVALUATION.md) · [方案](docs/aiy/SOLUTION.md) · [演示](docs/aiy/DEMO.md) · [披露](docs/aiy/DISCLOSURE.md) · [路线图](docs/aiy/ROADMAP.md)。
+
 校语是面向教师、学生和学校管理员的校园工作台。以数学复习为例，教师可以查看作业正确率的变化，点开一条复习建议核对依据，再决定是否把它加入学习计划。
 
 ![校语的数学复习跟踪页面，左侧是作业正确率趋势，右侧有三条待确认记录。图中均为虚构数据。](docs/assets/space.png)
@@ -48,6 +50,10 @@ GATEWAY=http://127.0.0.1:3001 pnpm dev:web --host 127.0.0.1 --port 5173 --strict
 - **会话与任务**　使用学校助手，或在「设置 → 模型提供商」中配置个人模型，通过任务中心查看进度、回答澄清问题并审核操作。
 - **信息空间**　用表格和图表整理记录，查看来源、更正条目，区分事实、推断和计划。
 - **可选集成**　教师经授权可通过 [MES-Homework](https://github.com/turtlelnc/MES-Homework)（MSH）生成练习草稿，确认后提交作业批改。[MES-MoralScore](https://github.com/turtlelnc/MES-MoralScore)（MC）工具提供只读查询，可用于起草报告。两个系统分别授权。
+- **班务与交棒（CampusRelay）**　打开「班务与交棒」（`#relay`）：七个班务模板；分派 → 接班 → 提交佐证 → 核验通过或退回需补证（负责人可「补充佐证并重新提交」），以及交接与轮换。「规则与反例」页签展示同一份扫码记录与两种入柜结果（扫码时 A07 正确、入柜变为 B01），可查看为何无法判断、把核验移到入柜时、重跑测试、查看新旧步骤；「改进与交接」走提案 → 两轮不同成员组试行 → 采纳；「班级积分」为四类账本，按类型要求对应引用（已完成班务、提案、试行+依据、规则版本+目标），冲正采用追加负值并在汇总中与原始流水相抵。班主任/管理员无需成员记录也按班主任解析，学生只接触获授权任务；反例样例区分公开样例与班级记录（跨班、跨校不可读写）。
+- **可核对记录**　版本、审查修复与测试数字均记录在 [docs/aiy/STATUS.md](docs/aiy/STATUS.md)，脱敏截图在 [docs/assets/relay](docs/assets/relay/)。
+
+![CampusRelay 对照视图：同一份扫码记录与两种入柜结果，高亮 A07 在入柜时变为 B01。图中为虚构数据。](docs/assets/relay/compare-181.png)
 
 ## 开发与维护
 

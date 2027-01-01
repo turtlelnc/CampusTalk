@@ -2,7 +2,7 @@
 
 ## 开发 AI 与产品 AI 分列
 
-- 开发 AI：DeepSeek Harness 中的 DeepSeek V4-Pro（前半段）与 DeepSeek Flash（后半段）单代理执行；无其他开发 AI 参与。
+- 开发 AI：DeepSeek Harness 中的 DeepSeek V4-Pro（前半段）与 DeepSeek Flash（后半段）单代理执行；无其他开发 AI 参与。PR #20 的静态审查意见（4 P1 + 6 P2）来自外部代码审查，已逐项修复并补测试后重新提交 PR #21（已合并为 `ed7e7a6`）。
 - 产品内 AI：CampusTrace Harness 保持多提供商与能力探测；本轮未接入新的模型提供商、未读取开发宿主凭据、未强锁单一模型。应用内模型调用在本地测试中由 fixture provider 模拟，未做真实在线调用。
 
 ## 外部资源与许可证
@@ -25,5 +25,7 @@
 ## 模拟与未完成项
 
 - 模拟：API 测试中的上游学校（MSH/MC）与模型提供者为本地 fixture；班务/规则/积分为真实数据库与真实服务逻辑。
-- 未完成：周期任务自动建单、通知提醒、公共奖励解锁、自然语言班规编译、真实模型与上游联调、Playwright 新界面 e2e、真实用户试用。详见 `STATUS.md`。
-- 历史开发过程中使用过 **Codex (GPT6.3-Astra)**（见 `SECURITY.md`），本轮为 DeepSeek 系模型；两者均如实披露。
+- 未完成：周期任务自动建单、通知提醒、公共奖励解锁、自然语言班规编译、真实模型与上游联调、将 Relay 新界面纳入 `pnpm e2e` 套件、真实用户试用。详见 `STATUS.md`。
+- 已完成验证：本地 API 96 测试、Web 13 测试、既有 Playwright 套件 21 用例、真实栈浏览器脚本（对照视图 + 补证再提交 + 履职分入账审核）、`pnpm audit --audit-level high`；GitHub Actions CI 在 `08792b5` 与 `b6c13a6` 均成功。
+- 历史开发过程中使用过 **Codex (GPT6.3-Astra)**（见 `SECURITY.md`），本轮为 DeepSeek 系模型；PR #20 的审查意见亦来自 Codex 静态审查。两者均如实披露。
+- 截图位于 `docs/assets/relay/`（虚构学校、随机账号），包括 `points-fixed.png`（审查修复后的积分表单入账/审核）。

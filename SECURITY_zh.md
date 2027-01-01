@@ -2,7 +2,7 @@
 
 [English](SECURITY.md) | 简体中文 · [项目说明](README_zh.md)
 
-校语仍在早期开发阶段，开发过程中使用了 **Codex (GPT 6.3-Astra)** 辅助。AI 生成的代码和文档可能有误。自动化测试和 AI 辅助均不能替代独立安全审计。请先用虚构数据试运行，处理真实学生资料前，按学校制度审查准备使用的具体版本。
+校语仍在早期开发阶段。早期开发使用了 **Codex (GPT 6.3-Astra)** 辅助；V0.5.0 的开发与审查修复由 **DeepSeek Harness（DeepSeek V4 系列）** 完成，随后在 PR #20 接受 Codex 静态审查（见 `docs/aiy/DISCLOSURE.md`）。AI 生成的代码和文档可能有误，自动化测试和 AI 辅助均不能替代独立安全审计。请先用虚构数据试运行，处理真实学生资料前，按学校制度审查准备使用的具体版本。
 
 ## 数据会去哪里
 
@@ -12,6 +12,7 @@
 | 语音输入或朗读 | 浏览器可能使用联网语音服务。先核对设备策略，发送前检查转写文本。 |
 | 导入教师 | 可选的模型辅助列匹配会发送表头。避免在表头中写入姓名和密钥。核对预览，通过私密渠道分发初始密码。 |
 | 提交作业批改 | 附件存入 MySQL。确认后，校语会把选定的文件发送给 MSH。MSH 可能调用自己的模型并自动复核。请先核对学生、作业和附件。 |
+| 使用班务、试行与积分（CampusRelay） | 班级成员、班务事件、规则版本、提案与试行工时、积分流水与申诉、反例样例存入 MySQL。教师、管理员与被分派的成员可读本班数据；其他班级与学校返回 403。模型不会写积分、裁决申诉或改变生效规则。 |
 
 处理未成年人数据前应取得必要授权。明确消息、附件、任务事件、审计记录和备份的访问、导出及删除权限。删除会话只会标记该会话已删除，不会清除所有关联数据。当前没有自动到期清理任务。
 
@@ -44,3 +45,14 @@
 连接器凭据加密绑定学校、类型和地址。授予连接器权限也会授予相应的数据访问权。
 外部内容和插件提示词不可信，请在发送前核对草稿。开启的记忆、检索到的消息和工具结果
 可能传给所选模型。请勿在偏好或会话中输入敏感记录。详见[使用限制](docs/campustrace.md)。
+
+## 班务与交棒（CampusRelay）
+
+- **每条班级路由都在服务端校验身份。** 班级必须属于调用者所在学校；成员必须处于在岗状态且未超过任期结束时间，否则返回 403。同校 `SCHOOL_ADMIN` 缺少 `ClassMember` 记录时仍按班主任处理（合成 id，不能被分派任务），因此管理员可列出并打开未被加入的班级，外校用户不能。`listClasses` 始终返回合法的 `myRole`。
+- **反例样例区分公开样例与班级记录。** `classId` 为空的记录是公开样例：任一登录用户可读，只有教师或管理员可创建。班级记录只有该班成员（或同校管理员）可读；带 `classId` 列出时先校验成员身份并返回公开样例 + 该班记录，不带时只返回公开样例。创建班级记录需要该班教师权限（403 `TEACHER_REQUIRED` / `NOT_CLASS_MEMBER`）。
+- **试行校验真实班级成员。** `createTrial` 接收 `ClassMember.id`，要求每个 id 属于本班（`UNKNOWN_MEMBER`）、在岗且未过期（`INACTIVE_MEMBER`）；按 `User.id` 排除提案人（`PROPOSER_IN_GROUP`），并与上一轮按 `User.id` 比较，换组名不换人返回 `SAME_MEMBERS`。采纳与改进分审核重复校验两组为不同人员集合；进入 `trial`、`pending_settlement`、`adopted` 需要教师身份。
+- **草稿规则不会停用生效规则。** `saveRule` 仅在新版本为 `active` 时停用旧 `active` 版本；`draft` 只新增版本，不改变行为也不回退默认规则。提案与模型工具不改变生效规则。
+- **积分按类型要求引用。** 履职分需要本班已完成的班务（`TASK_REFERENCE_REQUIRED` / `TASK_NOT_FOUND` / 409 `TASK_NOT_COMPLETED`）；改进分需要本班提案（`PROPOSAL_REFERENCE_REQUIRED` / `PROPOSAL_NOT_FOUND`，`ruleVersion` 缺省取提案 id）；验证分需要本班试行 id 与依据引用；公共积分需要规则版本与目标引用。业务键按班级作用域并包含这些引用，重试幂等。改进分审核要求两次已完成且成员集合不同的试行，并执行防自提自验检查。申诉成立追加负值冲正条目；汇总把 `approved` 与 `reversed` 成对计入，原始正值与负值相抵归零；待审、驳回不计入。
+- **核验退回的任务只能由负责人补证。** `submit_evidence` 允许 `running` 与 `needs_evidence` 两种状态，提交后回到 `needs_verification` 等待教师复核；其他成员返回 403。
+- **净收益按轮计算。** 每轮内先按人合并重叠区间，再把各轮结果相加，避免不同轮次复用占位人名或零起点而低估节省。缺工时或缺少原流程基线显示「待补证」，不按零处理。
+- 迁移 `20270101192550_relay_v05` 新增 `ClassRoom`、`ClassMember`、`RelayTask`、`RelayEvent`、`WorkflowRule`、`ImprovementProposal`、`TrialRun`、`PointLedger`、`PointAppeal`、`CounterExample` 十张表，仅新增，无破坏性语句。完整权限矩阵与审查修复记录见 [docs/aiy/SECURITY.md](docs/aiy/SECURITY.md) 与 [docs/aiy/STATUS.md](docs/aiy/STATUS.md)。
