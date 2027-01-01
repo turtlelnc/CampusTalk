@@ -71,6 +71,28 @@ export async function resolveModel(owner: string, id: string) {
 		return new Chat(
 			shared.config,
 			aad(shared.row.owner, shared.row.id, shared.config.provider),
+			async () => {
+				const current = await schoolDefault(user.schoolId);
+				const member = await db.user.findFirst({
+					where: {
+						id: owner,
+						active: true,
+						schoolId: user.schoolId,
+						role: user.role,
+					},
+					select: { id: true },
+				});
+				check(
+					member &&
+						current &&
+						current.grant.id === shared.grant.id &&
+						current.grant.revision === shared.grant.revision &&
+						current.row.id === shared.row.id &&
+						current.row.revision === shared.row.revision,
+					403,
+					"MODEL_ACCESS_CHANGED",
+				);
+			},
 		);
 	}
 	if (providers.includes(id)) {
@@ -188,7 +210,7 @@ export async function schoolDefault(schoolId: string) {
 		)
 	)
 		return;
-	return { row, config };
+	return { row, config, grant };
 }
 export async function shareModel(
 	user: import("@prisma/client").User,

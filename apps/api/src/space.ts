@@ -210,8 +210,7 @@ export function resolveFact(
 				),
 			);
 		s.versions.push(structuredClone(f));
-		Object.assign(f, { value: previous.value, revision: f.revision + 1 });
-		f.status = previous.status;
+		Object.assign(f, structuredClone(previous), { revision: f.revision + 1 });
 		f.evidence.push({
 			source_type: "undo",
 			source_id,

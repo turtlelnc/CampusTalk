@@ -22,6 +22,7 @@ type Reading = {
 };
 // One instance per run. Only the campus adapter supplies readings.
 export class EvidenceRegistry {
+	constructor(readonly selectedSpace?: string) {}
 	private readings = new Map<
 		string,
 		Reading & { owner: string; school: string }
@@ -77,7 +78,13 @@ export function excerpt(content: string, names: string[], name: unknown) {
 	const hits = [...content.matchAll(pattern)];
 	const parts = hits.flatMap((hit, i) =>
 		hit[0] === name
-			? [content.slice(hit.index, hits[i + 1]?.index).split(/[；;。\n]/)[0]]
+			? [
+					content
+						.slice(hit.index, hits[i + 1]?.index)
+						.split(
+							/[；;。\n、]|[，,](?!\s*(?:错|得分|成绩|分数|共做|总题数|错误数|错题数))/,
+						)[0],
+				]
 			: [],
 	);
 	check(parts.length, 422);
@@ -87,22 +94,17 @@ export function matches(text: string, value: unknown, label: string) {
 	if (typeof value !== "number")
 		return !!String(value).trim() && text.includes(String(value));
 	const numbers = [...text.matchAll(/-?\d+(?:\.\d+)?/g)];
-	return numbers.some((m) => {
-		if (m[0] !== String(value)) return false;
-		const before = text.slice(0, m.index),
-			after = text.slice((m.index ?? 0) + m[0].length);
-		if (/错题|错词|错误/.test(label))
-			return (
-				/错(?:了|题数|词数|误数)?[为是：:\s]*$/.test(before) ||
-				/^道?题/.test(after) ||
-				(before.includes(label) && numbers.length === 1)
-			);
-		if (/得分|分数|成绩/.test(label))
-			return (
-				/^分/.test(after) || /(得分|分数|成绩|得)[为是：:\s]*$/.test(before)
-			);
-		return true;
+	const errors = /错题|错词|错误/.test(label);
+	const scores = /得分|分数|成绩/.test(label);
+	if (!errors && !scores) return numbers.some((m) => m[0] === String(value));
+	const candidates = numbers.filter((m) => {
+		const before = text.slice(0, m.index);
+		const after = text.slice(m.index + m[0].length);
+		if (errors)
+			return /(?:错(?:了|题数|词数|误数|题|词|误)?)[为是：:\s]*$/.test(before);
+		return /^分/.test(after) || /(得分|分数|成绩|得)[为是：:\s]*$/.test(before);
 	});
+	return candidates.length === 1 && candidates[0][0] === String(value);
 }
 const target = c.o({ space_id: c.id });
 const change = target.extend({ expected_revision: c.rev });
@@ -175,6 +177,8 @@ async function importReadings(
 	};
 	const dedupe = hash(["review", user.id, collection]);
 	const previous = await tx.document.findUnique({ where: { dedupe } });
+	if (registry.selectedSpace)
+		check(previous?.id === registry.selectedSpace, 403, "SPACE_MISMATCH");
 	const s = previous
 		? (previous.body as unknown as Space)
 		: blank(collection.subject + "复习记录");
@@ -338,17 +342,15 @@ export async function memory(
 		return {
 			...meta,
 			total: records.length,
-			records: records
-				.slice(offset, offset + 20)
-				.map((r) => ({
-					...r,
-					facts: r.facts.map((f) => ({
-						...f,
-						evidence: f.evidence
-							.filter((_, i) => i === 0 || i === f.evidence.length - 1)
-							.map(({ quote: _, ...e }) => e),
-					})),
+			records: records.slice(offset, offset + 20).map((r) => ({
+				...r,
+				facts: r.facts.map((f) => ({
+					...f,
+					evidence: f.evidence
+						.filter((_, i) => i === 0 || i === f.evidence.length - 1)
+						.map(({ quote: _, ...e }) => e),
 				})),
+			})),
 		};
 	}
 	const analysis =

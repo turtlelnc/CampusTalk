@@ -9,6 +9,13 @@ test("scores and counts cannot cross the student or metric boundary", async () =
 	expect(matches(quote, 90, "得分")).toBe(true);
 	expect(matches(quote, 2, "得分")).toBe(false);
 	expect(matches(quote, 3, "错题数")).toBe(false);
+	const omitted = excerpt("张三90分，李四85分", ["张三"], "张三");
+	expect(matches(omitted, 85, "得分")).toBe(false);
+	expect(matches(omitted, 90, "得分")).toBe(true);
+	expect(matches("张三90分 李四85分", 85, "得分")).toBe(false);
+	const counts = excerpt("张三共做10道题，错2题", ["张三"], "张三");
+	expect(matches(counts, 10, "错题数")).toBe(false);
+	expect(matches(counts, 2, "错题数")).toBe(true);
 	const fields = ["姓名", "得分"].map((label, i) => ({
 		id: "f" + i,
 		key: "f" + i,

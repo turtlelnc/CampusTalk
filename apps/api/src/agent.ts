@@ -11,7 +11,7 @@ type Group = { system: string; id: string; students: { id: string }[] };
 // Per-task policy and model loop. No provider-specific response may execute a
 // tool directly, and retries apply to model generation only.
 export class PersonalAgent {
-	readonly evidence = new EvidenceRegistry();
+	readonly evidence: EvidenceRegistry;
 	private budget = 16;
 	private created = false;
 	private failed = new Set<string>();
@@ -23,6 +23,7 @@ export class PersonalAgent {
 		private signal: AbortSignal,
 		private selected?: string,
 	) {
+		this.evidence = new EvidenceRegistry(selected);
 		this.catalog = allowed(user).filter((tool) =>
 			tool.requiredPermissions.every((p) => {
 				const system = p.startsWith("homework:")

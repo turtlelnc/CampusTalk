@@ -76,17 +76,22 @@ the Express process. Model text never grants permissions or triggers an
 external write. The runtime stores steps and artifacts before the next turn.
 The provider must support streaming Chat Completions and native tool calls for
 these workflows. Text-only configurations are for conversation.
+Before each shared model request, including retries, the provider checks the
+member's current school, role and active status against the original grant
+and model revisions. A request already sent may finish after revocation.
 
 [Memory tools](../apps/api/src/memory.ts) read owner-scoped documents.
 The model can request a revision, which stays beside the current value until
-the user decides. User-entered grades are checked against the named student's
+the user decides. Undo restores the prior proposal and evidence while advancing
+the revision. User-entered grades are checked against the named student's
 excerpt and metric. This is a conservative Chinese text heuristic. Ambiguous
 input should be checked against the original message.
 
 MSH class statistics are handled separately. Each successful statistics call
 registers a random reference for the run. Import rechecks the mapping, binds
 the field path and upstream revision, and deduplicates by owner, school, class,
-subject and assignment. A changed snapshot of the same assignment conflicts.
+subject and assignment. When a space is selected, the import transaction
+requires an existing match for that exact space. A changed snapshot of the same assignment conflicts.
 A new assignment appends rows. Source correct rates are fractions from 0 to 1.
 The server subtracts the two confirmed rates in the requested order. Users
 should check the assignment order, topic and sample size. A class rate does

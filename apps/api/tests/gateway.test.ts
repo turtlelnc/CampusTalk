@@ -1,3 +1,4 @@
+import { resolveModel } from "../src/personal-models.js";
 import { zipSync, strToU8 } from "fflate";
 let recovered = false,
 	uploads = 0,
@@ -824,6 +825,8 @@ test("school creates a bound teacher and invitations are single-use", async () =
 	expect(options.text).not.toContain(apiKey);
 	expect(options.body.data.items[0].id).toBe("school-default");
 	await post("models/school-default/test", {}, bound).expect(200);
+	const member = await db.user.findUniqueOrThrow({ where: { username } });
+	const cached = await resolveModel(member.id, "school-default");
 	await post("models/school-default/test", {}, other).expect(403);
 	await post(
 		sharePath,
@@ -831,6 +834,9 @@ test("school creates a bound teacher and invitations are single-use", async () =
 		admin,
 	).expect(200);
 	await post("models/school-default/test", {}, bound).expect(403);
+	await expect(
+		cached.run([], [], new AbortController().signal, async () => {}),
+	).rejects.toMatchObject({ status: 403 });
 	expect((await get("school", bound)).body.data).toMatchObject({
 		canBind: false,
 		name: "测试学校",
@@ -1054,8 +1060,17 @@ test("verified MSH evidence is run scoped and new weeks append once", async () =
 	expect(forged.status).toBe("failed");
 	expect(forged.artifacts).toHaveLength(0);
 	expect(forged.steps.at(-1).event).toBe("tool.failed");
+	const unrelated = (await post("spaces", { title: "独立空间" })).body.data;
+	const refresh = async (space_id: string) =>
+		settled(
+			(await post("tasks", { ...msg("更新数学"), space_id }).expect(202)).body
+				.data.task_id,
+		);
+	expect((await refresh(unrelated.id)).status).toBe("failed");
 	const first = await settled(await start("更新数学"));
 	const id = first.artifacts.at(-1).id;
+	expect((await refresh(unrelated.id)).status).toBe("failed");
+	expect((await refresh(id)).status).toBe("completed");
 	for (const command of ["更新数学", "下一周"]) {
 		const next = await settled(await start(command));
 		expect(next.artifacts.at(-1).id).toBe(id);
@@ -1131,11 +1146,17 @@ test("cross-session correction retains original value until decision, batch and 
 	expect(result.artifacts[0].id).toBe(id);
 	expect((await read()).values.f2).toBe(2);
 	expect((await read()).facts[2].proposal.value).toBe(3);
+	const proposal = (await read()).facts[2].proposal;
 	const path = `facts/${c.id}/resolve`;
 	await post(path, { decision: "confirm", expected_revision: 2 }).expect(409);
 	await post(path, { decision: "confirm", expected_revision: 3 }).expect(200);
 	expect((await read()).values.f2).toBe(3);
 	await post(path, { decision: "undo", expected_revision: 4 }).expect(200);
+	expect((await read()).facts[2].proposal).toEqual(proposal);
+	await post(path, { decision: "reject", expected_revision: 5 }).expect(200);
+	await post(path, { decision: "undo", expected_revision: 6 }).expect(200);
+	expect((await read()).facts[2].proposal).toEqual(proposal);
+	await post(path, { decision: "reject", expected_revision: 7 }).expect(200);
 	expect((await read()).values.f2).toBe(2);
 	const snapshot = async () => (await get("spaces/" + id)).body.data;
 	const pathReview = "spaces/" + id + "/review";
