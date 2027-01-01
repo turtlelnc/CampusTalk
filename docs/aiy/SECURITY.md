@@ -10,7 +10,7 @@
 
 实现位置：`apps/api/src/relay/service.ts` 的 `membership()` / `role()` / `taskAction()` 允许表 / `proposalTransition()` / `reviewPoints()` / `decideAppeal()` / `saveCounterExample()` / `listCounterExamples()`。所有路由在 `apps/api/src/http/relay.ts` 经统一会话与 CSRF 中间件（`app.ts`）。
 
-- 身份解析（审查修复）：`membership()` 先校验班级存在且 `ClassRoom.schoolId === user.schoolId`；存在 `ClassMember` 记录时校验 `active` 且未超过 `untilAt`（过期返回 403 `TERM_EXPIRED`）；同校 `SCHOOL_ADMIN` 缺少成员记录时合成只读身份（`id` 为空，不可被分派任务）并按 `HOMEROOM` 处理。`listClasses` 对同校管理员补齐无成员记录的班级并始终返回合法 `myRole`。
+- 身份解析（审查修复）：`membership()` 先校验班级存在且 `ClassRoom.schoolId === user.schoolId`；存在 `ClassMember` 记录时校验 `active` 且未超过 `untilAt`（过期返回 403 `TERM_EXPIRED`）；同校 `SCHOOL_ADMIN` 缺少成员记录时合成身份（`id` 为空，不可被分派任务）并按 `HOMEROOM` 处理。`listClasses` 对同校管理员补齐无成员记录的班级并始终返回合法 `myRole`。
 - 审批与状态机顺序：进入 `trial`、`pending_settlement`、`adopted` 先校验教师身份，再校验合法性，避免向未授权者泄露状态机。
 - 采纳守卫（`adopted`）：至少两次 `completed` 试行、两个不同 `groupLabel`、两组 `memberIds` 解析为 `User.id` 后不完全相同。
 - `createTrial`（审查修复）：`memberIds` 为 `ClassMember.id`，必须全部属于该班（否则 422 `UNKNOWN_MEMBER`）、成员 `active` 且未过期（422 `INACTIVE_MEMBER`）；按 `User.id` 排除提案人 `proposal.createdBy`（409 `PROPOSER_IN_GROUP`）；与上一轮按 `User.id` 集合比较，换组名不换人返回 409 `SAME_MEMBERS`。
