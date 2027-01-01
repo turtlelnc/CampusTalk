@@ -164,6 +164,7 @@ export class Chat implements ModelProvider {
 	constructor(
 		private config: ModelConfig,
 		private keyContext = config.provider,
+		private authorize?: () => Promise<void>,
 	) {}
 	async run(
 		messages: object[],
@@ -171,6 +172,7 @@ export class Chat implements ModelProvider {
 		signal: AbortSignal,
 		delta: (text: string) => Promise<void>,
 	) {
+		await this.authorize?.();
 		const c = this.config,
 			cap = capabilities.parse(c.capabilities);
 		check(cap.streaming, 503);

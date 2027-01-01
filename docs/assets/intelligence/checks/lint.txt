@@ -1,0 +1,428 @@
+
+> campustalk@0.1.0 lint /workspace/CampusTalk
+> pnpm -r lint
+
+Scope: 3 of 4 workspace projects
+apps/api lint$ biome lint src tests ../../packages/contracts/src
+apps/web lint$ eslint .
+apps/api lint: src/agent.ts:36:49 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+apps/api lint:   i Template literals are preferred over string concatenation.
+apps/api lint:
+apps/api lint:     34 │ 					!system ||
+apps/api lint:     35 │ 					groups.some(
+apps/api lint:   > 36 │ 						(g) => g.system === system && process.env[system + "_BASE_URL"],
+apps/api lint:        │ 						                                          ^^^^^^^^^^^^^^^^^^^^
+apps/api lint:     37 │ 					)
+apps/api lint:     38 │ 				);
+apps/api lint:
+apps/api lint:   i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+apps/api lint:
+apps/api lint:   i Unsafe fix: Use a template literal.
+apps/api lint:
+apps/api lint:      34  34 │             !system ||
+apps/api lint:      35  35 │             groups.some(
+apps/api lint:      36     │ - → → → → → → (g)·=>·g.system·===·system·&&·process.env[system·+·"_BASE_URL"],
+apps/api lint:          36 │ + → → → → → → (g)·=>·g.system·===·system·&&·process.env[`${system}_BASE_URL`],
+apps/api lint:      37  37 │             )
+apps/api lint:      38  38 │           );
+apps/api lint:
+apps/api lint: src/memory.ts:180:11 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+apps/api lint:   i Template literals are preferred over string concatenation.
+apps/api lint:
+apps/api lint:     178 │ 	const s = previous
+apps/api lint:     179 │ 		? (previous.body as unknown as Space)
+apps/api lint:   > 180 │ 		: blank(collection.subject + "复习记录");
+apps/api lint:         │ 		        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps/api lint:     181 │ 	const row =
+apps/api lint:     182 │ 		previous ?? (await create(tx, user.id, "space", s, "", uid(), dedupe));
+apps/api lint:
+apps/api lint:   i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+apps/api lint:
+apps/api lint:   i Unsafe fix: Use a template literal.
+apps/api lint:
+apps/api lint:     178 178 │     const s = previous
+apps/api lint:     179 179 │       ? (previous.body as unknown as Space)
+apps/api lint:     180     │ - → → :·blank(collection.subject·+·"复习记录");
+apps/api lint:         180 │ + → → :·blank(`${collection.subject}复习记录`);
+apps/api lint:     181 181 │     const row =
+apps/api lint:     182 182 │       previous ?? (await create(tx, user.id, "space", s, "", uid(), dedupe));
+apps/api lint:
+apps/api lint: src/memory.ts:264:14 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+apps/api lint:   i Template literals are preferred over string concatenation.
+apps/api lint:
+apps/api lint:     262 │ 						source_type: "tool_result",
+apps/api lint:     263 │ 						source_id: ids[i],
+apps/api lint:   > 264 │ 						scope: collection.school + "/" + collection.group,
+apps/api lint:         │ 						       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps/api lint:     265 │ 						subject,
+apps/api lint:     266 │ 						path,
+apps/api lint:
+apps/api lint:   i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+apps/api lint:
+apps/api lint:   i Unsafe fix: Use a template literal.
+apps/api lint:
+apps/api lint:     262 262 │               source_type: "tool_result",
+apps/api lint:     263 263 │               source_id: ids[i],
+apps/api lint:     264     │ - → → → → → → scope:·collection.school·+·"/"·+·collection.group,
+apps/api lint:         264 │ + → → → → → → scope:·`${collection.school}/${collection.group}`,
+apps/api lint:     265 265 │               subject,
+apps/api lint:     266 266 │               path,
+apps/api lint:
+apps/api lint: src/memory.ts:387:19 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+apps/api lint:   i Template literals are preferred over string concatenation.
+apps/api lint:
+apps/api lint:     385 │ 					schema_version,
+apps/api lint:     386 │ 					field,
+apps/api lint:   > 387 │ 					description: "新增可选列「" + field.label + "」",
+apps/api lint:         │ 					             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps/api lint:     388 │ 				}),
+apps/api lint:     389 │ 			);
+apps/api lint:
+apps/api lint:   i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+apps/api lint:
+apps/api lint:   i Unsafe fix: Use a template literal.
+apps/api lint:
+apps/api lint:     385 385 │             schema_version,
+apps/api lint:     386 386 │             field,
+apps/api lint:     387     │ - → → → → → description:·"新增可选列「"·+·field.label·+·"」",
+apps/api lint:         387 │ + → → → → → description:·`新增可选列「${field.label}」`,
+apps/api lint:     388 388 │           }),
+apps/api lint:     389 389 │         );
+apps/api lint:
+apps/api lint: src/memory.ts:425:7 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+apps/api lint:   i Template literals are preferred over string concatenation.
+apps/api lint:
+apps/api lint:     423 │ 					record_revision: record.revision,
+apps/api lint:     424 │ 					description:
+apps/api lint:   > 425 │ 						"归档「" + subject + "」整行，共 " + record.facts.length + " 项",
+apps/api lint:         │ 						^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps/api lint:     426 │ 				}),
+apps/api lint:     427 │ 			);
+apps/api lint:
+apps/api lint:   i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+apps/api lint:
+apps/api lint:   i Unsafe fix: Use a template literal.
+apps/api lint:
+apps/api lint:     423 423 │             record_revision: record.revision,
+apps/api lint:     424 424 │             description:
+apps/api lint:     425     │ - → → → → → → "归档「"·+·subject·+·"」整行，共·"·+·record.facts.length·+·"·项",
+apps/api lint:         425 │ + → → → → → → `归档「${subject}」整行，共·${record.facts.length}·项`,
+apps/api lint:     426 426 │           }),
+apps/api lint:     427 427 │         );
+apps/api lint:
+apps/api lint: src/memory.ts:550:7 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+apps/api lint:   i Template literals are preferred over string concatenation.
+apps/api lint:
+apps/api lint:     548 │ 		data: {
+apps/api lint:     549 │ 			text: analysis
+apps/api lint:   > 550 │ 				? analysis.quote + "，差值 " + analysis.change + "。分析与计划待确认。"
+apps/api lint:         │ 				  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps/api lint:     551 │ 				: added
+apps/api lint:     552 │ 					? "有新内容待确认"
+apps/api lint:
+apps/api lint:   i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+apps/api lint:
+apps/api lint:   i Unsafe fix: Use a template literal.
+apps/api lint:
+apps/api lint:     548 548 │       data: {
+apps/api lint:     549 549 │         text: analysis
+apps/api lint:     550     │ - → → → → ?·analysis.quote·+·"，差值·"·+·analysis.change·+·"。分析与计划待确认。"
+apps/api lint:         550 │ + → → → → ?·`${analysis.quote}，差值·${analysis.change}。分析与计划待确认。`
+apps/api lint:     551 551 │           : added
+apps/api lint:     552 552 │             ? "有新内容待确认"
+apps/api lint:
+apps/api lint: src/teachers.ts:38:27 lint/complexity/noUselessEscapeInRegex  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+apps/api lint:   i The character doesn't need to be escaped.
+apps/api lint:
+apps/api lint:     36 │ 					++n > 128 ||
+apps/api lint:     37 │ 					total > 4194304 ||
+apps/api lint:   > 38 │ 					!/^([\w. -]+\/)*[\w. \[\]-]*$/.test(f.name) ||
+apps/api lint:        │ 					                     ^^
+apps/api lint:     39 │ 					f.name.includes("..")
+apps/api lint:     40 │ 				)
+apps/api lint:
+apps/api lint:   i The character should only be escaped if it is outside a character class or under the `v` flag.
+apps/api lint:
+apps/api lint:   i Safe fix: Unescape the character.
+apps/api lint:
+apps/api lint:     38 │ → → → → → !/^([\w.·-]+\/)*[\w.·\[\]-]*$/.test(f.name)·||
+apps/api lint:        │                                -
+apps/api lint: src/tools.ts:79:4 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+apps/api lint:   i Template literals are preferred over string concatenation.
+apps/api lint:
+apps/api lint:     77 │ 	if ("kpis" in data)
+apps/api lint:     78 │ 		return [
+apps/api lint:   > 79 │ 			data.range.from + " 至 " + data.range.to,
+apps/api lint:        │ 			^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps/api lint:     80 │ 			`共 ${data.kpis.recordCount} 条，加分 ${data.kpis.totalAdds}，扣分 ${data.kpis.totalDeducts}`,
+apps/api lint:     81 │ 			...data.categories.map(
+apps/api lint:
+apps/api lint:   i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+apps/api lint:
+apps/api lint:   i Unsafe fix: Use a template literal.
+apps/api lint:
+apps/api lint:      77  77 │     if ("kpis" in data)
+apps/api lint:      78  78 │       return [
+apps/api lint:      79     │ - → → → data.range.from·+·"·至·"·+·data.range.to,
+apps/api lint:          79 │ + → → → `${data.range.from}·至·${data.range.to}`,
+apps/api lint:      80  80 │         `共 ${data.kpis.recordCount} 条，加分 ${data.kpis.totalAdds}，扣分 ${data.kpis.totalDeducts}`,
+apps/api lint:      81  81 │         ...data.categories.map(
+apps/api lint:
+apps/api lint: src/tools.ts:592:6 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+apps/api lint:   i Template literals are preferred over string concatenation.
+apps/api lint:
+apps/api lint:     590 │ 				add(
+apps/api lint:     591 │ 					"table",
+apps/api lint:   > 592 │ 					"发布预览 · " + api.groupLabel,
+apps/api lint:         │ 					^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps/api lint:     593 │ 					{
+apps/api lint:     594 │ 						columns: ["题号", "题干"],
+apps/api lint:
+apps/api lint:   i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+apps/api lint:
+apps/api lint:   i Unsafe fix: Use a template literal.
+apps/api lint:
+apps/api lint:     590 590 │           add(
+apps/api lint:     591 591 │             "table",
+apps/api lint:     592     │ - → → → → → "发布预览···"·+·api.groupLabel,
+apps/api lint:         592 │ + → → → → → `发布预览···${api.groupLabel}`,
+apps/api lint:     593 593 │             {
+apps/api lint:     594 594 │               columns: ["题号", "题干"],
+apps/api lint:
+apps/api lint: src/workbench.ts:21:26 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+apps/api lint:   i Template literals are preferred over string concatenation.
+apps/api lint:
+apps/api lint:     19 │ 		"SCHOOL_NOT_LINKED",
+apps/api lint:     20 │ 	);
+apps/api lint:   > 21 │ 	const key = process.env[system + "_BRIDGE_KEY"],
+apps/api lint:        │ 	                        ^^^^^^^^^^^^^^^^^^^^^^
+apps/api lint:     22 │ 		base = process.env[system + "_BASE_URL"];
+apps/api lint:     23 │ 	check(key && key.length >= 32 && base, 503);
+apps/api lint:
+apps/api lint:   i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+apps/api lint:
+apps/api lint:   i Unsafe fix: Use a template literal.
+apps/api lint:
+apps/api lint:      19  19 │       "SCHOOL_NOT_LINKED",
+apps/api lint:      20  20 │     );
+apps/api lint:      21     │ - → const·key·=·process.env[system·+·"_BRIDGE_KEY"],
+apps/api lint:          21 │ + → const·key·=·process.env[`${system}_BRIDGE_KEY`],
+apps/api lint:      22  22 │       base = process.env[system + "_BASE_URL"];
+apps/api lint:      23  23 │     check(key && key.length >= 32 && base, 503);
+apps/api lint:
+apps/api lint: src/workbench.ts:22:22 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+apps/api lint:   i Template literals are preferred over string concatenation.
+apps/api lint:
+apps/api lint:     20 │ 	);
+apps/api lint:     21 │ 	const key = process.env[system + "_BRIDGE_KEY"],
+apps/api lint:   > 22 │ 		base = process.env[system + "_BASE_URL"];
+apps/api lint:        │ 		                   ^^^^^^^^^^^^^^^^^^^^
+apps/api lint:     23 │ 	check(key && key.length >= 32 && base, 503);
+apps/api lint:     24 │ 	const url = endpoint(base),
+apps/api lint:
+apps/api lint:   i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+apps/api lint:
+apps/api lint:   i Unsafe fix: Use a template literal.
+apps/api lint:
+apps/api lint:      20  20 │     );
+apps/api lint:      21  21 │     const key = process.env[system + "_BRIDGE_KEY"],
+apps/api lint:      22     │ - → → base·=·process.env[system·+·"_BASE_URL"];
+apps/api lint:          22 │ + → → base·=·process.env[`${system}_BASE_URL`];
+apps/api lint:      23  23 │     check(key && key.length >= 32 && base, 503);
+apps/api lint:      24  24 │     const url = endpoint(base),
+apps/api lint:
+apps/api lint: src/workbench.ts:45:31 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+apps/api lint:   i Template literals are preferred over string concatenation.
+apps/api lint:
+apps/api lint:     43 │ 	});
+apps/api lint:     44 │ 	const name = (profile?.body as { name?: string } | undefined)?.name;
+apps/api lint:   > 45 │ 	const response = await fetch(url + "/api/campus/provision", {
+apps/api lint:        │ 	                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps/api lint:     46 │ 		method: "POST",
+apps/api lint:     47 │ 		headers: { "Content-Type": "application/json", "X-Campus-Key": key },
+apps/api lint:
+apps/api lint:   i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+apps/api lint:
+apps/api lint:   i Unsafe fix: Use a template literal.
+apps/api lint:
+apps/api lint:      43  43 │     });
+apps/api lint:      44  44 │     const name = (profile?.body as { name?: string } | undefined)?.name;
+apps/api lint:      45     │ - → const·response·=·await·fetch(url·+·"/api/campus/provision",·{
+apps/api lint:          45 │ + → const·response·=·await·fetch(`${url}/api/campus/provision`,·{
+apps/api lint:      46  46 │       method: "POST",
+apps/api lint:      47  47 │       headers: { "Content-Type": "application/json", "X-Campus-Key": key },
+apps/api lint:
+apps/api lint: tests/gateway.test.ts:166:9 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+apps/api lint:   i Template literals are preferred over string concatenation.
+apps/api lint:
+apps/api lint:     164 │ 			const fields = ["姓名", "得分", "错题数"].map((label, i) => ({
+apps/api lint:     165 │ 				label,
+apps/api lint:   > 166 │ 				id: "f" + i,
+apps/api lint:         │ 				    ^^^^^^^
+apps/api lint:     167 │ 				key: "f" + i,
+apps/api lint:     168 │ 				type: i ? "integer" : "string",
+apps/api lint:
+apps/api lint:   i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+apps/api lint:
+apps/api lint:   i Unsafe fix: Use a template literal.
+apps/api lint:
+apps/api lint:      164  164 │         const fields = ["姓名", "得分", "错题数"].map((label, i) => ({
+apps/api lint:      165  165 │           label,
+apps/api lint:      166      │ - → → → → id:·"f"·+·i,
+apps/api lint:           166 │ + → → → → id:·`f${i}`,
+apps/api lint:      167  167 │           key: "f" + i,
+apps/api lint:      168  168 │           type: i ? "integer" : "string",
+apps/api lint:
+apps/api lint: tests/gateway.test.ts:167:10 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+apps/api lint:   i Template literals are preferred over string concatenation.
+apps/api lint:
+apps/api lint:     165 │ 				label,
+apps/api lint:     166 │ 				id: "f" + i,
+apps/api lint:   > 167 │ 				key: "f" + i,
+apps/api lint:         │ 				     ^^^^^^^
+apps/api lint:     168 │ 				type: i ? "integer" : "string",
+apps/api lint:     169 │ 				required: true,
+apps/api lint:
+apps/api lint:   i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+apps/api lint:
+apps/api lint:   i Unsafe fix: Use a template literal.
+apps/api lint:
+apps/api lint:      165  165 │           label,
+apps/api lint:      166  166 │           id: "f" + i,
+apps/api lint:      167      │ - → → → → key:·"f"·+·i,
+apps/api lint:           167 │ + → → → → key:·`f${i}`,
+apps/api lint:      168  168 │           type: i ? "integer" : "string",
+apps/api lint:      169  169 │           required: true,
+apps/api lint:
+apps/api lint: tests/gateway.test.ts:818:20 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+apps/api lint:   i Template literals are preferred over string concatenation.
+apps/api lint:
+apps/api lint:     816 │ 		admin,
+apps/api lint:     817 │ 	).expect(200);
+apps/api lint:   > 818 │ 	const sharePath = "models/" + saved.body.data.id + "/share";
+apps/api lint:         │ 	                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps/api lint:     819 │ 	const grant = { expected_revision: 1, grant_revision: 0, enable: true };
+apps/api lint:     820 │ 	await post(sharePath, grant, bound).expect(403);
+apps/api lint:
+apps/api lint:   i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+apps/api lint:
+apps/api lint:   i Unsafe fix: Use a template literal.
+apps/api lint:
+apps/api lint:      816  816 │       admin,
+apps/api lint:      817  817 │     ).expect(200);
+apps/api lint:      818      │ - → const·sharePath·=·"models/"·+·saved.body.data.id·+·"/share";
+apps/api lint:           818 │ + → const·sharePath·=·`models/${saved.body.data.id}/share`;
+apps/api lint:      819  819 │     const grant = { expected_revision: 1, grant_revision: 0, enable: true };
+apps/api lint:      820  820 │     await post(sharePath, grant, bound).expect(403);
+apps/api lint:
+apps/api lint: tests/gateway.test.ts:1043:15 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+apps/api lint:   i Template literals are preferred over string concatenation.
+apps/api lint:
+apps/api lint:     1041 │ 	expect(res.body.data?.items).toEqual([{ username, name: "测试教师" }]);
+apps/api lint:     1042 │ 	expect(res.body.data.ai).toBe(true);
+apps/api lint:   > 1043 │ 	const path = "school/imports/" + res.body.data.id + "/confirm";
+apps/api lint:          │ 	             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps/api lint:     1044 │ 	expect(await db.user.count({ where: { username } })).toBe(0);
+apps/api lint:     1045 │ 	await post(path, { confirm: false }, admin).expect(422);
+apps/api lint:
+apps/api lint:   i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+apps/api lint:
+apps/api lint:   i Unsafe fix: Use a template literal.
+apps/api lint:
+apps/api lint:     1041 1041 │     expect(res.body.data?.items).toEqual([{ username, name: "测试教师" }]);
+apps/api lint:     1042 1042 │     expect(res.body.data.ai).toBe(true);
+apps/api lint:     1043      │ - → const·path·=·"school/imports/"·+·res.body.data.id·+·"/confirm";
+apps/api lint:          1043 │ + → const·path·=·`school/imports/${res.body.data.id}/confirm`;
+apps/api lint:     1044 1044 │     expect(await db.user.count({ where: { username } })).toBe(0);
+apps/api lint:     1045 1045 │     await post(path, { confirm: false }, admin).expect(422);
+apps/api lint:
+apps/api lint: tests/gateway.test.ts:1083:14 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+apps/api lint:   i Template literals are preferred over string concatenation.
+apps/api lint:
+apps/api lint:     1081 │ 	for (const r of rows) {
+apps/api lint:     1082 │ 		const [first, ...others] = r.facts;
+apps/api lint:   > 1083 │ 		await post("facts/" + first.id + "/resolve", {
+apps/api lint:          │ 		           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps/api lint:     1084 │ 			decision: "confirm",
+apps/api lint:     1085 │ 			expected_revision: 1,
+apps/api lint:
+apps/api lint:   i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+apps/api lint:
+apps/api lint:   i Unsafe fix: Use a template literal.
+apps/api lint:
+apps/api lint:     1081 1081 │     for (const r of rows) {
+apps/api lint:     1082 1082 │       const [first, ...others] = r.facts;
+apps/api lint:     1083      │ - → → await·post("facts/"·+·first.id·+·"/resolve",·{
+apps/api lint:          1083 │ + → → await·post(`facts/${first.id}/resolve`,·{
+apps/api lint:     1084 1084 │         decision: "confirm",
+apps/api lint:     1085 1085 │         expected_revision: 1,
+apps/api lint:
+apps/api lint: tests/gateway.test.ts:1093:28 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+apps/api lint:   i Template literals are preferred over string concatenation.
+apps/api lint:
+apps/api lint:     1091 │ 	}
+apps/api lint:     1092 │ 	expect((await settled(await start("对比函数"))).status).toBe("completed");
+apps/api lint:   > 1093 │ 	const review = (await get("spaces/" + id + "/records")).body.data.items[2]
+apps/api lint:          │ 	                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+apps/api lint:     1094 │ 		.facts;
+apps/api lint:     1095 │ 	expect(review.map((x: { kind: string }) => x.kind)).toEqual([
+apps/api lint:
+apps/api lint:   i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+apps/api lint:
+apps/api lint:   i Unsafe fix: Use a template literal.
+apps/api lint:
+apps/api lint:     1091 1091 │     }
+apps/api lint:     1092 1092 │     expect((await settled(await start("对比函数"))).status).toBe("completed");
+apps/api lint:     1093      │ - → const·review·=·(await·get("spaces/"·+·id·+·"/records")).body.data.items[2]
+apps/api lint:          1093 │ + → const·review·=·(await·get(`spaces/${id}/records`)).body.data.items[2]
+apps/api lint:     1094 1094 │       .facts;
+apps/api lint:     1095 1095 │     expect(review.map((x: { kind: string }) => x.kind)).toEqual([
+apps/api lint:
+apps/api lint: tests/memory.test.ts:13:7 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+apps/api lint:   i Template literals are preferred over string concatenation.
+apps/api lint:
+apps/api lint:     11 │ 	expect(matches(quote, 3, "错题数")).toBe(false);
+apps/api lint:     12 │ 	const fields = ["姓名", "得分"].map((label, i) => ({
+apps/api lint:   > 13 │ 		id: "f" + i,
+apps/api lint:        │ 		    ^^^^^^^
+apps/api lint:     14 │ 		key: "f" + i,
+apps/api lint:     15 │ 		label,
+apps/api lint:
+apps/api lint:   i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+apps/api lint:
+apps/api lint:   i Unsafe fix: Use a template literal.
+apps/api lint:
+apps/api lint:     11 11 │     expect(matches(quote, 3, "错题数")).toBe(false);
+apps/api lint:     12 12 │     const fields = ["姓名", "得分"].map((label, i) => ({
+apps/api lint:     13    │ - → → id:·"f"·+·i,
+apps/api lint:        13 │ + → → id:·`f${i}`,
+apps/api lint:     14 14 │       key: "f" + i,
+apps/api lint:     15 15 │       label,
+apps/api lint:
+apps/api lint: tests/memory.test.ts:14:8 lint/style/useTemplate  FIXABLE  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+apps/api lint:   i Template literals are preferred over string concatenation.
+apps/api lint:
+apps/api lint:     12 │ 	const fields = ["姓名", "得分"].map((label, i) => ({
+apps/api lint:     13 │ 		id: "f" + i,
+apps/api lint:   > 14 │ 		key: "f" + i,
+apps/api lint:        │ 		     ^^^^^^^
+apps/api lint:     15 │ 		label,
+apps/api lint:     16 │ 		required: true,
+apps/api lint:
+apps/api lint:   i Template literals are easier to read than a chain of + operators and quotes, and they avoid mistakes with spaces and escaped quotes.
+apps/api lint:
+apps/api lint:   i Unsafe fix: Use a template literal.
+apps/api lint:
+apps/api lint:     12 12 │     const fields = ["姓名", "得分"].map((label, i) => ({
+apps/api lint:     13 13 │       id: "f" + i,
+apps/api lint:     14    │ - → → key:·"f"·+·i,
+apps/api lint:        14 │ + → → key:·`f${i}`,
+apps/api lint:     15 15 │       label,
+apps/api lint:     16 16 │       required: true,
+apps/api lint:
+apps/api lint: The number of diagnostics exceeds the limit allowed. Use --max-diagnostics to increase it.
+apps/api lint: Diagnostics not shown: 52.
+apps/api lint: Checked 41 files in 181ms. No fixes applied.
+apps/api lint: Found 72 infos.
+apps/api lint: Done
+apps/web lint: Done

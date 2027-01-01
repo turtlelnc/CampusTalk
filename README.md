@@ -47,7 +47,7 @@ testing, see [Development](docs/development.md).
 
 ## Connect a school
 
-- **Conversations and tasks.** Configure a model under 模型提供商. Track progress,
+- **Conversations and tasks.** Use the school assistant or configure a personal model under 设置 → 模型提供商. Track progress,
   answer questions and review proposed actions in the task center.
 - **Information spaces.** Organize records in tables and charts. Inspect sources,
   correct entries and distinguish observations from inferences and plans.

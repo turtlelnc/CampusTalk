@@ -21,8 +21,8 @@ import { message } from "./protocol";
 import { key, request, list } from "./api";
 export function Badge({ fact: f }: { fact: Fact }) {
   return (
-    <span className={"badge " + f.status}>
-      {kinds[f.kind]} · {statuses[f.status]}
+    <span className={"badge " + (f.proposal ? "pending" : f.status)}>
+      {kinds[f.kind]} · {f.proposal ? "更正待确认" : statuses[f.status]}
     </span>
   );
 }
@@ -61,7 +61,10 @@ export function Queue({
           >
             <Icon />
             <span>
-              <strong>{show(f.value)}</strong>
+              <strong>
+                {show(f.value)}
+                {f.proposal && " → " + show(f.proposal.value)}
+              </strong>
               <small>
                 {label(f)}　<Badge fact={f} />
               </small>
@@ -84,7 +87,7 @@ function Original({ session, source }: { session: string; source: string }) {
       "原始消息不可用",
   );
   return (
-    <details>
+    <details open>
       <summary>查看原始消息</summary>
       <p>{error ?? data ?? "正在获取消息…"}</p>
     </details>
@@ -105,8 +108,13 @@ export function Review({
   refresh: () => void;
   label: string;
 }) {
+  const stale =
+    f.status === "conflicted" &&
+    f.evidence.some((e) =>
+      ["model_inference", "calculation"].includes(e.source_type),
+    );
   const [edit, toggle] = useState(false),
-    [value, set] = useState(f.value),
+    [value, set] = useState(f.proposal?.value ?? f.value),
     [reason, explain] = useState("");
   const { busy, error, run } = useWrite(refresh);
   function decide(decision: string) {
@@ -122,16 +130,16 @@ export function Review({
   return (
     <Modal title="信息详情" close={close}>
       <Badge fact={f} />
+      {stale && <p>依据已变更，请拒绝旧建议并重新分析。</p>}
       <h3>
         {label} · {show(f.value)}
+        {f.proposal && " → " + show(f.proposal.value)}
       </h3>
-      <p>
-        主体 {f.subject_id} · 结构 v{f.schema_version} · 修订 {f.revision}
-      </p>
+
       <h3>来源与证据</h3>
       {sessionId &&
         f.evidence
-          .filter((x) => x.source_type === "user_message")
+          .filter((x) => !x.quote && x.source_type === "user_message")
           .map((x) => (
             <Original
               key={x.source_id}
@@ -140,28 +148,59 @@ export function Review({
             />
           ))}
       {f.evidence.length ? (
-        f.evidence.map((e, i) => (
+        [
+          ...f.evidence.filter((x) => x.source_type !== "existing_fact"),
+          ...(f.proposal ? [f.proposal.evidence] : []),
+        ].map((e, i) => (
           <p key={i}>
             {e.source_type === "user_message"
-              ? "教师原始消息"
-              : e.source_type === "correct"
-                ? "人工更正"
-                : e.source_type === "confirm"
-                  ? "人工确认"
-                  : e.source_type === "reject"
-                    ? "人工拒绝"
-                    : e.source_type}{" "}
-            · {e.source_id}
+              ? "原始消息"
+              : e.source_type === "calculation"
+                ? "按两次记录计算"
+                : e.source_type === "model_inference"
+                  ? "AI 建议"
+                  : e.source_type === "tool_result"
+                    ? "作业系统"
+                    : e.source_type === "undo"
+                      ? "已撤销"
+                      : e.source_type === "view_action"
+                        ? "手动录入"
+                        : e.source_type === "correct" ||
+                            e.source_type === "user_correction"
+                          ? "人工更正"
+                          : e.source_type === "confirm"
+                            ? "人工确认"
+                            : e.source_type === "reject"
+                              ? "人工拒绝"
+                              : e.source_type}{" "}
+            {e.at && new Date(e.at).toLocaleString()}
+            {e.quote && <q>{e.quote}</q>}
             {e.reason && <span>　更正依据：{e.reason}</span>}
           </p>
         ))
       ) : (
         <p>未提供证据</p>
       )}
-      {!!f.dependencies.length && <p>关联依据 {f.dependencies.join("、")}</p>}
+      <details>
+        <summary>来源编号与版本</summary>
+        {f.evidence.map((e, i) => (
+          <p key={i}>{e.source_id}</p>
+        ))}
+        版本 {f.revision}
+      </details>
+      {f.revision > 1 &&
+        !f.proposal &&
+        f.status !== "conflicted" &&
+        ["confirm", "reject", "user_correction", "correct"].includes(
+          f.evidence.at(-1)?.source_type ?? "",
+        ) && (
+          <button disabled={busy} onClick={() => decide("undo")}>
+            撤销上次审核
+          </button>
+        )}
       {f.kind === "inference" && <p>确认后仍保留为推断，不能替代教师评价。</p>}
       {error && <p role="alert">{error}</p>}
-      {["pending", "conflicted"].includes(f.status) &&
+      {(f.proposal || ["pending", "conflicted"].includes(f.status)) &&
         (edit && field ? (
           <form
             onSubmit={(e) => {
@@ -200,15 +239,18 @@ export function Review({
             >
               拒绝
             </button>
-            <button disabled={busy || !field} onClick={() => toggle(true)}>
+            <button
+              disabled={stale || busy || !field}
+              onClick={() => toggle(true)}
+            >
               更正
             </button>
             <button
-              disabled={busy || !field || !valid(field, f.value)}
+              disabled={stale || busy || !field || !valid(field, f.value)}
               className="primary"
               onClick={() => decide("confirm")}
             >
-              确认
+              {f.proposal ? "确认修改" : "确认"}
             </button>
           </footer>
         ))}

@@ -1,0 +1,19 @@
+
+> campustalk@0.1.0 test /workspace/CampusTalk
+> pnpm -r test
+
+Scope: 3 of 4 workspace projects
+apps/api test$ vitest run
+apps/web test$ vitest run src
+apps/web test:  RUN  v4.1.12 /workspace/CampusTalk/apps/web
+apps/api test:  RUN  v4.1.12 /workspace/CampusTalk/apps/api
+apps/web test:  Test Files  1 passed (1)
+apps/web test:       Tests  11 passed (11)
+apps/web test:    Start at  10:56:07
+apps/web test:    Duration  3.81s (transform 1.07s, setup 0ms, import 2.67s, tests 479ms, environment 0ms)
+apps/web test: Done
+apps/api test:  Test Files  6 passed (6)
+apps/api test:       Tests  38 passed (38)
+apps/api test:    Start at  10:56:08
+apps/api test:    Duration  58.71s (transform 2.45s, setup 0ms, import 9.76s, tests 41.54s, environment 1ms)
+apps/api test: Done

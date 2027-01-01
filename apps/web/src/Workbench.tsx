@@ -38,7 +38,14 @@ export function Workbench({ msh }: { msh: boolean }) {
           </a>
         )}
       </header>
-      <Load error={error} retry={() => retry(version + 1)}>
+      <Load
+        error={
+          error
+            ? "暂时无法打开，请联系学校管理员核对服务和账号授权。"
+            : undefined
+        }
+        retry={() => retry(version + 1)}
+      >
         {data ? (
           <iframe
             key={system}

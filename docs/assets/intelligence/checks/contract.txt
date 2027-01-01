@@ -1,0 +1,7 @@
+
+> campustalk@0.1.0 contract /workspace/CampusTalk
+> pnpm --filter @campustalk/api contract
+
+
+> @campustalk/api@ contract /workspace/CampusTalk/apps/api
+> tsx src/contract.ts

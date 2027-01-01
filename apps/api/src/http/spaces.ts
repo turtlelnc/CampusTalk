@@ -31,8 +31,9 @@ export function spacesRoutes({ route }: Routes) {
 				req,
 				kind === "pending"
 					? s.records.flatMap((r) =>
-							r.facts.filter((f) =>
-								["pending", "conflicted"].includes(f.status),
+							r.facts.filter(
+								(f) =>
+									!!f.proposal || ["pending", "conflicted"].includes(f.status),
 							),
 						)
 					: kind === "records"
@@ -72,6 +73,7 @@ export function spacesRoutes({ route }: Routes) {
 	});
 	for (const [path, kind] of Object.entries({
 		"/spaces/:id/schemas": "space:schema",
+		"/spaces/:id/review": "space:review",
 		"/spaces/:id/views": "space:view",
 		"/schemas/:id": "schema",
 		"/views/:id": "view",

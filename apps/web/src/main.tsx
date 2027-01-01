@@ -20,10 +20,27 @@ import {
   Trash2,
 } from "lucide-react";
 import { request, list, key, mock, GatewayError } from "./api";
-import { named, session, task, type Task } from "./protocol";
+import {
+  integration,
+  states,
+  named,
+  session,
+  task,
+  type Task,
+} from "./protocol";
 import { Load, useData, useWrite } from "./hooks";
 import { Modal } from "./Editor";
-import { Space } from "./Space";
+import { lazy, Suspense } from "react";
+function Preview({ children }: { children: import("react").ReactNode }) {
+  const [open, set] = useState(false);
+  return (
+    <details onToggle={(e) => set(e.currentTarget.open)}>
+      <summary>预览与审核</summary>
+      {open && <Suspense fallback={<p>加载中…</p>}>{children}</Suspense>}
+    </details>
+  );
+}
+const Space = lazy(async () => ({ default: (await import("./Space")).Space }));
 import { Workbench } from "./Workbench";
 import { Chat, type Draft } from "./Chat";
 import { TaskPanel } from "./Task";
@@ -70,7 +87,13 @@ function App() {
   }, []);
   const user = useData("auth" + epoch, 0, async (signal) => {
     try {
-      return await request("/auth/me", named, undefined, "GET", signal);
+      return await request(
+        "/auth/me",
+        named.extend({ role: z.string().optional() }),
+        undefined,
+        "GET",
+        signal,
+      );
     } catch (e) {
       if (e instanceof GatewayError && e.status === 401) return null;
       throw e;
@@ -86,13 +109,27 @@ function App() {
         {user.data === null ? (
           <Login refresh={reset} />
         ) : user.data ? (
-          <Workspace user={user.data.name} reset={reset} />
+          <Suspense fallback={<p role="status">加载中…</p>}>
+            <Workspace
+              student={user.data.role === "STUDENT"}
+              user={user.data.name}
+              reset={reset}
+            />
+          </Suspense>
         ) : undefined}
       </Load>
     </>
   );
 }
-function Workspace({ user, reset }: { user: string; reset: () => void }) {
+function Workspace({
+  user,
+  student,
+  reset,
+}: {
+  student: boolean;
+  user: string;
+  reset: () => void;
+}) {
   useEffect(() => {
     sessionStorage.removeItem("openCampus");
   }, []);
@@ -108,6 +145,12 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
     [menu, toggle] = useState(false),
     [dialog, prompt] = useState(""),
     [newTask, follow] = useState<Task>();
+  const [search, searchFor] = useState(""),
+    [filter, filterBy] = useState(""),
+    [stateFilter, filterState] = useState("");
+  const integrations = useData("links", version, (signal) =>
+    list("/integrations", integration, signal),
+  );
   const [modelId, choose] = useState("");
   const [nonce, next] = useState(0);
   const { data, error } = useData("home", version, async (signal) => {
@@ -213,6 +256,41 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
       "cancelling",
     ].includes(t.status),
   );
+  const panel = (t: Task) => (
+    <div className="turnResult" key={t.id}>
+      {!chat &&
+        t.session_id &&
+        data.sessions.some((s) => s.id === t.session_id) && (
+          <button onClick={() => go({ page: "AI 会话", id: t.session_id })}>
+            返回会话
+          </button>
+        )}
+      <TaskPanel compact={chat} initial={t} refresh={refresh} />
+      {data.spaces
+        .filter((s) =>
+          t.artifacts?.some((item) => item.type === "text" && item.id === s.id),
+        )
+        .map((s) => (
+          <div key={s.id}>
+            <Preview>
+              <Space
+                id={s.id}
+                ask={() => go({ page: "AI 会话", sourceId: s.id })}
+                {...live}
+              />
+            </Preview>
+            <button
+              className="outlined"
+              key={s.id}
+              onClick={() => go({ page: "空间", id: s.id })}
+            >
+              <Folder />
+              打开空间 · {spaceLabel(s)}
+            </button>
+          </div>
+        ))}
+    </div>
+  );
   return (
     <div
       className={"shell " + (menu ? "flip" : "")}
@@ -241,16 +319,6 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
           新会话
         </button>
         <nav>
-          {(["MSH 作业", "MC 德育"] as const).map((page) => (
-            <button
-              key={page}
-              className={route.page === page ? "on" : ""}
-              onClick={() => go({ page })}
-            >
-              <Plug />
-              {page}
-            </button>
-          ))}
           <button className={chat ? "on" : ""} onClick={() => go(lastChat)}>
             <MessagesSquare />
             AI 会话
@@ -262,13 +330,75 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
             <Workflow />
             任务中心{!!active.length && <small>{active.length}</small>}
           </button>
-          <button
-            className={route.page === "校园集成" ? "on" : ""}
-            onClick={() => go({ page: "校园集成" })}
-          >
-            <Plug />
-            校园集成
-          </button>
+          <input
+            type="search"
+            className="search"
+            placeholder="搜索会话与空间"
+            aria-label="搜索会话与空间"
+            value={search}
+            onChange={(e) => searchFor(e.target.value)}
+          />{" "}
+          <h4>
+            信息空间
+            <button aria-label="创建空间" onClick={() => prompt("创建空间")}>
+              <Plus />
+            </button>
+          </h4>
+          {data.spaces
+            .filter((s) => s.name.includes(search))
+            .map((s) => (
+              <button
+                key={s.id}
+                className={space?.id === s.id ? "on" : ""}
+                onClick={() => go({ page: "空间", id: s.id })}
+              >
+                <Folder />
+                <span>{spaceLabel(s)}</span>
+              </button>
+            ))}
+          {!data.spaces.length && (
+            <button onClick={() => prompt("创建空间")}>创建第一个空间</button>
+          )}
+          <h4>最近会话</h4>
+          {data.sessions
+            .filter((s) => s.title.includes(search))
+            .map((s) => (
+              <button
+                key={s.id}
+                onClick={() => go({ page: "AI 会话", id: s.id })}
+              >
+                <MessageCircle />
+                <span>{s.title}</span>
+              </button>
+            ))}
+        </nav>
+        <details className="settings">
+          <summary>
+            <Settings2 />
+            设置
+          </summary>
+          {!student && (
+            <>
+              {" "}
+              <button
+                className={route.page === "校园集成" ? "on" : ""}
+                onClick={() => go({ page: "校园集成" })}
+              >
+                <Plug />
+                校园集成
+              </button>
+              {(["MSH 作业", "MC 德育"] as const).map((page) => (
+                <button
+                  key={page}
+                  className={route.page === page ? "on" : ""}
+                  onClick={() => go({ page })}
+                >
+                  <Plug />
+                  {page}
+                </button>
+              ))}
+            </>
+          )}{" "}
           <button
             className={route.page === "模型提供商" ? "on" : ""}
             onClick={() => go({ page: "模型提供商" })}
@@ -276,39 +406,10 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
             <Settings2 />
             模型提供商
           </button>
-          <h4>
-            信息空间
-            <button aria-label="创建空间" onClick={() => prompt("创建空间")}>
-              <Plus />
-            </button>
-          </h4>
-          {data.spaces.map((s) => (
-            <button
-              key={s.id}
-              className={space?.id === s.id ? "on" : ""}
-              onClick={() => go({ page: "空间", id: s.id })}
-            >
-              <Folder />
-              <span>{spaceLabel(s)}</span>
-            </button>
-          ))}
-          {!data.spaces.length && (
-            <button onClick={() => prompt("创建空间")}>创建第一个空间</button>
-          )}
-          <h4>最近会话</h4>
-          {data.sessions.map((s) => (
-            <button
-              key={s.id}
-              onClick={() => go({ page: "AI 会话", id: s.id })}
-            >
-              <MessageCircle />
-              <span>{s.title}</span>
-            </button>
-          ))}
-        </nav>
+        </details>
         <footer>
           <b>{user.slice(0, 1)}</b>
-          {user}
+          <span>{user}</span>
           <button
             aria-label="退出登录"
             onClick={() =>
@@ -332,13 +433,23 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
           <button aria-label="切换导航" onClick={() => toggle(!menu)}>
             <PanelLeft />
           </button>
-          {title !== route.page && (
+          {!chat && title !== route.page && (
             <>
               {space ? "信息空间" : route.page}
               <ChevronRight />
             </>
           )}
-          <span>{title}</span>
+          <span>{chat && !route.id ? "校语" : title}</span>
+          {current && (
+            <>
+              <button aria-label="重命名" onClick={() => prompt("重命名")}>
+                <SquarePen />
+              </button>
+              <button aria-label="删除会话" onClick={() => prompt("删除会话")}>
+                <Trash2 />
+              </button>
+            </>
+          )}
           <button aria-label="刷新" onClick={refresh}>
             <RefreshCw />
           </button>
@@ -399,6 +510,11 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
             </button>
           ) : chat ? (
             <Chat
+              student={student}
+              links={integrations.data ?? []}
+              tasks={queue.filter((t) => route.id && t.session_id === route.id)}
+              panel={panel}
+              campus={() => go({ page: "校园集成" })}
               modelId={modelId}
               choose={choose}
               drafts={drafts}
@@ -424,6 +540,19 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
           ) : route.page === "校园集成" ? (
             <div className="campusGrid">
               <SchoolPanel {...live} />
+              <section className="panel">
+                <h2>校园服务</h2>
+                {integrations.data?.map((link) => (
+                  <p key={link.id}>
+                    {link.name}　
+                    {link.status === "configured"
+                      ? "已授权"
+                      : link.reason === "unconfigured"
+                        ? "学校尚未接入，请联系管理员配置服务"
+                        : "请联系管理员授权班级和作业"}
+                  </p>
+                ))}
+              </section>
             </div>
           ) : !tasks.data && !tasks.error ? (
             <p>正在加载任务…</p>
@@ -441,34 +570,45 @@ function Workspace({ user, reset }: { user: string; reset: () => void }) {
           ) : null}
         </article>
         <div className="tasks">
-          {tasks.error && <Load error={tasks.error} retry={refresh} />}
-          {queue.map((t) => (
-            <div
-              key={t.id}
-              hidden={
-                route.page !== "任务中心" &&
-                !(chat && route.id && route.id === t.session_id)
-              }
-            >
-              <TaskPanel compact={chat} initial={t} refresh={refresh} />
-              {data.spaces
-                .filter((s) =>
-                  t.artifacts?.some(
-                    (item) => item.type === "text" && item.id === s.id,
-                  ),
-                )
-                .map((s) => (
-                  <button
-                    className="outlined"
-                    key={s.id}
-                    onClick={() => go({ page: "空间", id: s.id })}
-                  >
-                    <Folder />
-                    打开空间 · {spaceLabel(s)}
-                  </button>
-                ))}
+          {route.page === "任务中心" && (
+            <div className="filters">
+              <input
+                type="search"
+                value={filter}
+                onChange={(e) => filterBy(e.target.value)}
+                placeholder="搜索任务"
+                aria-label="搜索任务"
+              />
+              <select
+                aria-label="按状态筛选"
+                value={stateFilter}
+                onChange={(e) => filterState(e.target.value)}
+              >
+                <option value="">全部状态</option>
+                {Object.entries(states)
+                  .filter(([key]) => key !== "awaiting_approval")
+                  .map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+              </select>
             </div>
-          ))}
+          )}
+          {tasks.error && <Load error={tasks.error} retry={refresh} />}
+          {!chat &&
+            queue
+              .filter((t) =>
+                route.page === "任务中心"
+                  ? (t.summary ?? "").includes(filter) &&
+                    (!stateFilter || stateFilter === t.status)
+                  : active.includes(t),
+              )
+              .map((t) => (
+                <div key={t.id} hidden={route.page !== "任务中心"}>
+                  {panel(t)}
+                </div>
+              ))}{" "}
         </div>
       </main>
       {dialog && (

@@ -11,7 +11,9 @@ export const scope = z.object({
 			externalId: id,
 			label,
 			assignments: z.array(id).default([]),
-			students: z.array(z.object({ id, externalId: id })).default([]),
+			students: z
+				.array(z.object({ id, externalId: id, label: label.optional() }))
+				.default([]),
 		}),
 	),
 });
@@ -33,7 +35,7 @@ const stats = z.object({
 	}),
 	highFrequencyQuestions: z.array(question),
 	knowledgePoints: z.array(
-		z.object({ title: z.string(), correctRate: z.number() }),
+		z.object({ title: z.string(), correctRate: z.number().min(0).max(1) }),
 	),
 	reasonDistribution: z
 		.array(
@@ -183,6 +185,9 @@ export async function connect(
 	}
 	return {
 		homework,
+		groupLabel: group.label,
+		studentLabel: (key: string) =>
+			group.students.find((x) => x.id === key)?.label,
 		target(a: string, key: string) {
 			check(system === "MSH" && group.assignments.includes(a), 403);
 			return {

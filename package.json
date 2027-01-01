@@ -1,6 +1,7 @@
 {
   "name": "campustalk",
-  "version": "0.1.0",
+  "version": "0.2.1",
+  "buildNumber": "27010101",
   "private": true,
   "packageManager": "pnpm@10.34.10",
   "scripts": {

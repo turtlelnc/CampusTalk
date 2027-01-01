@@ -99,7 +99,10 @@ function Setup({
         </label>
         {target && (
           <fieldset key={provider} disabled={busy}>
-            <small>服务地址　{target.baseURL}</small>
+            <details>
+              <summary>服务地址</summary>
+              {target.baseURL}
+            </details>
             <label>
               模型 ID
               <input
@@ -107,7 +110,17 @@ function Setup({
                 required
                 maxLength={191}
                 pattern="[^\s<>]+"
-                defaultValue={retain ? current.model : ""}
+                defaultValue={
+                  retain
+                    ? current.model
+                    : ((
+                        {
+                          deepseek: "deepseek-flash",
+                          openai: "gpt-4o-mini",
+                          qwen: "qwen-plus",
+                        } as Record<string, string>
+                      )[provider] ?? "")
+                }
                 placeholder="填写提供商控制台中的模型 ID"
               />
             </label>
@@ -134,9 +147,6 @@ function Setup({
               />
               启用工具调用
             </label>
-            <small>
-              请选择支持流式对话的模型。密钥由服务器加密保存，仅供当前账号使用。
-            </small>
           </fieldset>
         )}
         {error && <p role="alert">{error}</p>}
@@ -158,6 +168,7 @@ function Row({
   refresh,
 }: { item: Model; edit: () => void } & Actions) {
   const [confirm, ask] = useState(false);
+  const [sharing, share] = useState(false);
   const [tested, set] = useState(false);
   const { busy, error, run } = useWrite(refresh);
   return (
@@ -173,6 +184,52 @@ function Row({
         </div>
       </header>
       <div className="providerActions">
+        {item.grant_revision !== undefined && (
+          <button
+            disabled={busy || (!tested && !item.shared)}
+            onClick={() => share(true)}
+          >
+            {item.shared ? "停止共享" : "设为学校助手"}
+          </button>
+        )}
+        {sharing && (
+          <Modal
+            title={item.shared ? "停止共享" : "设为学校助手"}
+            close={() => share(false)}
+          >
+            <p>
+              {item.shared
+                ? "本校成员将无法继续使用此配置。"
+                : "本校师生的消息和授权数据将发送给 " +
+                  item.name +
+                  " 所在的服务，调用费用由此密钥承担。确认已取得授权并替换当前学校助手？"}
+            </p>
+            <footer>
+              <button onClick={() => share(false)}>取消</button>
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    await request(
+                      "/models/" + key(item.id) + "/share",
+                      z.object({ enabled: z.boolean() }),
+                      {
+                        expected_revision: item.revision,
+                        grant_revision: item.grant_revision,
+                        enable: !item.shared,
+                      },
+                    );
+                    share(false);
+                  })
+                }
+              >
+                确认
+              </button>
+            </footer>
+            {error && <p role="alert">{error}</p>}
+          </Modal>
+        )}
         {tested && <span role="status">连接成功</span>}
         <button
           disabled={busy}
@@ -206,7 +263,7 @@ function Row({
           </>
         )}
       </div>
-      {error && !confirm && <p role="alert">{error}</p>}
+      {error && !sharing && !confirm && <p role="alert">{error}</p>}
       {confirm && (
         <Modal title="移除模型" close={() => ask(false)}>
           <p>将删除「{item.name}」及其个人密钥。已有会话记录会保留。</p>

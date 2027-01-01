@@ -1,0 +1,9 @@
+
+> campustalk@0.1.0 typecheck /workspace/CampusTalk
+> pnpm -r typecheck
+
+Scope: 3 of 4 workspace projects
+apps/web typecheck$ tsc --noEmit
+apps/api typecheck$ tsc --noEmit
+apps/api typecheck: Done
+apps/web typecheck: Done

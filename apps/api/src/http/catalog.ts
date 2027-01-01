@@ -1,6 +1,10 @@
+import { scope } from "../campus.js";
+import { permissions } from "../core.js";
 import { type Routes, page, fail } from "./routes.js";
 import {
 	choices,
+	shareModel,
+	schoolDefault,
 	configureModel,
 	personalModels,
 	testModel,
@@ -21,6 +25,9 @@ export function catalogRoutes({ route, router }: Routes) {
 		attachments: true,
 	}));
 	route("get", "/model-providers", () => ({ items: choices() }));
+	route("post", "/models/:id/share", (u, id, req) =>
+		shareModel(u, id, req.body),
+	);
 	route("post", "/models", (u, _id, req) => configureModel(u.id, req.body));
 	router.post(
 		"/models/:id/test",
@@ -36,8 +43,33 @@ export function catalogRoutes({ route, router }: Routes) {
 	);
 	route("get", "/models", async (u, _id, req) => {
 		const configs = await db.modelConfig.findMany();
+		const shared = await schoolDefault(u.schoolId);
+		const admin = u.role === "SCHOOL_ADMIN";
+		const grant = admin
+			? await db.document.findFirst({
+					where: { owner: u.id, kind: "school-default", parent: u.schoolId },
+				})
+			: null;
 		return page(req, [
-			...(await personalModels(u.id)),
+			...(shared
+				? [
+						{
+							id: "school-default",
+							name: "学校助手",
+							configured: true,
+							capabilities: shared.config.capabilities,
+						},
+					]
+				: []),
+			...(await personalModels(u.id)).map((item) =>
+				admin
+					? {
+							...item,
+							shared: item.id === shared?.row.id,
+							grant_revision: grant?.revision ?? 0,
+						}
+					: item,
+			),
 			...[...providers]
 				.sort(
 					(a, b) =>
@@ -65,8 +97,23 @@ export function catalogRoutes({ route, router }: Routes) {
 			["MSH", "MC"].map((id) => ({
 				name: id,
 				id,
+				reason: !process.env[id + "_BASE_URL"]
+					? "unconfigured"
+					: !links.some((x) => x.system === id)
+						? "unlinked"
+						: "linked",
 				status:
-					process.env[`${id}_BASE_URL`] && links.some((x) => x.system === id)
+					permissions(u.role).includes(
+						id === "MSH" ? "homework:read" : "moralscore:read",
+					) &&
+					process.env[id + "_BASE_URL"] &&
+					links.some(
+						(x) =>
+							x.system === id &&
+							scope
+								.parse(x.externalScope)
+								.classes.some((g) => id === "MC" || g.assignments.length),
+					)
 						? "configured"
 						: "disconnected",
 			})),

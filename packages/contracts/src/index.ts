@@ -64,12 +64,17 @@ export const action = o({
 	dependencies: z.array(id).max(32).optional(),
 });
 export const resolve = o({
-	decision: z.enum(["confirm", "reject", "correct"]),
+	decision: z.enum(["confirm", "reject", "correct", "undo"]),
+	related: z
+		.array(o({ id, expected_revision: rev }))
+		.max(63)
+		.optional(),
 	expected_revision: rev,
 	value: value.optional(),
 	reason: label.optional(),
 });
 export const message = o({
+	space_id: id.optional(),
 	content: z.string().trim().min(1).max(8000),
 	client_message_id: id,
 	model_id: id,
@@ -190,6 +195,10 @@ export const binding = o({
 		.regex(/^[A-F0-9]{16}$/),
 });
 export const modelRevision = o({ expected_revision: rev });
+export const sharing = modelRevision.extend({
+	enable: z.boolean(),
+	grant_revision: z.int().nonnegative(),
+});
 export const modelInput = o({
 	id: id.optional(),
 	expected_revision: rev.optional(),
@@ -210,10 +219,33 @@ export const modelInput = o({
 		.optional(),
 	toolCalling: z.boolean(),
 });
+export const spaceChange = z.discriminatedUnion("type", [
+	o({
+		type: z.literal("archive"),
+		id,
+		record_id: id,
+		record_revision: rev,
+		description: label,
+	}),
+	o({
+		type: z.literal("column"),
+		id,
+		schema_id: id,
+		schema_version: rev,
+		field: field.extend({ required: z.literal(false) }),
+		description: label,
+	}),
+]);
+export const reviewChange = o({
+	expected_revision: rev,
+	id,
+	decision: z.enum(["confirm", "reject", "restore"]),
+});
 export const inputs: Record<string, z.ZodType> = {
 	"auth/login": login,
 	models: modelInput,
 	"models/{id}/test": o({}),
+	"models/{id}/share": sharing,
 	"models/{id}/remove": modelRevision,
 	"auth/register": register,
 	"school/teachers": account,
@@ -232,6 +264,7 @@ export const inputs: Record<string, z.ZodType> = {
 	"clarifications/{id}/answer": answer,
 	spaces: titleBody,
 	"spaces/{id}/schemas": schema,
+	"spaces/{id}/review": reviewChange,
 	"schemas/{id}": schema.extend({ expected_revision: rev }),
 	"spaces/{id}/views": view,
 	"views/{id}": view.extend({ expected_revision: rev }),
@@ -247,13 +280,31 @@ export const task = z.object({
 	model_id: id,
 	revision: rev,
 	artifacts: z.array(artifact),
+	summary: z.string().optional(),
+	started: z.iso.datetime().optional(),
+	finished: z.iso.datetime().optional(),
+	steps: z
+		.array(o({ name: id, event: z.string(), at: z.iso.datetime() }))
+		.optional(),
 });
 export const accepted = o({
 	message_id: id,
 	task_id: id,
 	status: z.literal("queued"),
 });
+export const evidence = o({
+	source_type: id,
+	source_id: id,
+	reason: label.optional(),
+	scope: z.string().optional(),
+	subject: id.optional(),
+	path: z.string().optional(),
+	version: z.string().optional(),
+	at: z.iso.datetime().optional(),
+	quote: z.string().optional(),
+});
 export const fact = o({
+	proposal: o({ value, evidence }).optional(),
 	id,
 	subject_id: id,
 	field_id: id,
@@ -263,7 +314,5 @@ export const fact = o({
 	schema_version: rev,
 	revision: rev,
 	dependencies: z.array(id),
-	evidence: z.array(
-		o({ source_type: id, source_id: id, reason: label.optional() }),
-	),
+	evidence: z.array(evidence),
 });

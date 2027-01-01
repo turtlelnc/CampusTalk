@@ -1,0 +1,9 @@
+
+> campustalk@0.1.0 build /workspace/CampusTalk
+> pnpm -r build
+
+Scope: 3 of 4 workspace projects
+apps/api build$ tsc -p tsconfig.build.json
+apps/web build$ tsc --noEmit && vite build
+apps/api build: Done
+apps/web build: Done

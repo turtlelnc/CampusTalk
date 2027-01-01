@@ -27,7 +27,6 @@ export function Login({ refresh }: { refresh: () => void }) {
             <br />
             到下一次教学安排。
           </h1>
-          <p>在个人空间整理作业、核对学习记录，和 AI 一起制定复习计划。</p>
         </div>
         <div className="campusLinks">
           <button onClick={() => change("school")}>
@@ -71,7 +70,7 @@ function Credentials({
               named,
               login ? fields : { ...fields, kind: mode },
             );
-            if (!login) sessionStorage.setItem("openCampus", "1");
+            if (school) sessionStorage.setItem("openCampus", "1");
           } catch (e) {
             if (e instanceof GatewayError && e.status === 409)
               throw new GatewayError(422, "账号已被使用，请换一个账号或登录。");
@@ -86,7 +85,7 @@ function Credentials({
       <h1>{login ? "登录工作空间" : school ? "注册学校" : "注册教师账号"}</h1>
       <p>
         {login
-          ? "使用你的校园账号继续。"
+          ? ""
           : school
             ? "创建学校管理员账号，登录后可生成教师邀请码。"
             : "注册后，在校园集成中输入学校管理员提供的邀请码。"}

@@ -35,7 +35,7 @@ GATEWAY=http://127.0.0.1:3001 pnpm dev:web --host 127.0.0.1 --port 5173 --strict
 
 ## 接入学校
 
-- **会话与任务**　在「模型提供商」中配置模型，通过任务中心查看进度、回答澄清问题并审核操作。
+- **会话与任务**　使用学校助手，或在「设置 → 模型提供商」中配置个人模型，通过任务中心查看进度、回答澄清问题并审核操作。
 - **信息空间**　用表格和图表整理记录，查看来源、更正条目，区分事实、推断和计划。
 - **可选集成**　教师经授权可通过 [MES-Homework](https://github.com/turtlelnc/MES-Homework)（MSH）生成练习草稿，确认后提交作业批改。[MES-MoralScore](https://github.com/turtlelnc/MES-MoralScore)（MC）工具提供只读查询，可用于起草报告。两个系统分别授权。
 

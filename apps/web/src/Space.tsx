@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { z } from "zod";
+import { useState, useEffect } from "react";
 import { LayoutDashboard, Layers3, NotebookText } from "lucide-react";
 import { schema, view, row, fact, type Fact } from "./protocol";
-import { key, list } from "./api";
-import { useData, Load } from "./hooks";
+import { key, list, stream, request, mock } from "./api";
+import { useData, Load, useWrite } from "./hooks";
 import { Queue, Review } from "./Review";
 import { Block } from "./Views";
 export type Live = {
@@ -20,6 +21,59 @@ export function Space({
     [selected, inspect] = useState<Fact>(),
     [pendingOnly, filter] = useState(false);
   const url = "/spaces/" + key(id);
+  const refresh = live.refresh;
+  const write = useWrite(refresh);
+  const snapshot = useData(url + "changes", live.version, (signal) =>
+    mock
+      ? Promise.resolve(undefined)
+      : request(
+          url,
+          z.object({
+            revision: z.number(),
+            changes: z
+              .array(z.object({ id: z.string(), description: z.string() }))
+              .optional(),
+            archived: z.array(row.omit({ values: true })).optional(),
+          }),
+          undefined,
+          "GET",
+          signal,
+        ),
+  );
+  const review = (id: string, decision: string) =>
+    write.run(async () => {
+      await request(url + "/review", z.object({}), {
+        id,
+        decision,
+        expected_revision: snapshot.data?.revision,
+      });
+    });
+  useEffect(() => {
+    if (mock) return;
+    const ctl = new AbortController();
+    let timer: number;
+    async function subscribe() {
+      try {
+        const snapshot = await request(
+          url,
+          z.object({ seq: z.number() }),
+          undefined,
+          "GET",
+          ctl.signal,
+        );
+        refresh();
+        await stream(id, snapshot.seq, ctl.signal, refresh, "spaces");
+      } catch {
+        if (ctl.signal.aborted) return;
+      }
+      if (!ctl.signal.aborted) timer = window.setTimeout(subscribe, 3000);
+    }
+    void subscribe();
+    return () => {
+      ctl.abort();
+      clearTimeout(timer);
+    };
+  }, [id, url, refresh]);
   const { data, error } = useData(url, live.version, async (signal) => {
     const [schemas, views, records, pending] = await Promise.all([
       list(url + "/schemas", schema, signal),
@@ -32,7 +86,8 @@ export function Space({
       views: views.filter((v) => v.space_id === id),
       records,
       pending: pending.filter(
-        (f) => f.status === "pending" || f.status === "conflicted",
+        (f) =>
+          f.proposal || f.status === "pending" || f.status === "conflicted",
       ),
     };
   });
@@ -40,7 +95,7 @@ export function Space({
   const { schemas, views, records, pending } = data;
   const field = (f: Fact) =>
     schemas
-      .filter((s) => s.version === f.schema_version)
+      .filter((s) => s.version >= f.schema_version)
       .flatMap((s) => s.fields)
       .find((x) => x.id === f.field_id);
   const label = (f: Fact) => {
@@ -64,8 +119,8 @@ export function Space({
       [...records.flatMap((r) => r.facts), ...pending].map((f) => [f.id, f]),
     ).values(),
   ];
-  const unresolved = facts.filter((f) =>
-    ["pending", "conflicted"].includes(f.status),
+  const unresolved = facts.filter(
+    (f) => !!f.proposal || ["pending", "conflicted"].includes(f.status),
   );
   const block = (v: (typeof views)[number], index: number) => (
     <Block
@@ -81,6 +136,43 @@ export function Space({
   const current = facts.find((f) => f.id === selected?.id);
   return (
     <>
+      {write.error && <p role="alert">{write.error}</p>}
+      {snapshot.data?.changes?.map((item) => (
+        <section className="panel" key={item.id}>
+          <h3>{item.description}</h3>
+          <footer>
+            <button
+              disabled={write.busy}
+              onClick={() => review(item.id, "reject")}
+            >
+              拒绝
+            </button>
+            <button
+              className="primary"
+              disabled={write.busy}
+              onClick={() => review(item.id, "confirm")}
+            >
+              确认修改
+            </button>
+          </footer>
+        </section>
+      ))}
+      {!!snapshot.data?.archived?.length && (
+        <details>
+          <summary>已归档</summary>
+          {snapshot.data.archived.map((r) => (
+            <p key={r.id}>
+              {r.facts.map((f) => String(f.value)).join("　")}
+              <button
+                disabled={write.busy}
+                onClick={() => review(r.id, "restore")}
+              >
+                恢复记录
+              </button>
+            </p>
+          ))}
+        </details>
+      )}
       <div className="tabs">
         {(
           [

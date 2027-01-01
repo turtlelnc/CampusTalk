@@ -1,0 +1,36 @@
+
+> campustalk@0.1.0 e2e /workspace/CampusTalk
+> pnpm --filter @campustalk/web e2e
+
+
+> @campustalk/web@ e2e /workspace/CampusTalk/apps/web
+> playwright test
+
+[WebServer] (node:7733) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] (node:7781) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 17 tests using 1 worker
+
+(node:7840) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 e2e/audit.spec.ts:6:1 › configure a model in place with an unsent homework draft (8.2s)
+  ✓   2 e2e/audit.spec.ts:50:1 › existing duplicate names, task reload, empty evidence and returning to a draft (8.1s)
+  ✓   3 e2e/audit.spec.ts:92:1 › don't copy a consumed invitation even before polling (4.1s)
+  ✓   4 e2e/audit.spec.ts:116:1 › generated required values remain reviewable while unconfirmed (4.0s)
+  ✓   5 e2e/audit.spec.ts:148:1 › chat reload keeps the session and renders only inert markdown (7.3s)
+  ✓   6 e2e/workspace.spec.ts:8:1 › space, chart, form, table, revision conflict and fact lifecycle (10.0s)
+  ✓   7 e2e/workspace.spec.ts:70:1 › sessions, approvals, tools, clarification, cancellation and campus systems (6.2s)
+  ✓   8 e2e/workspace.spec.ts:98:1 › mobile navigation, reduced motion, keyboard, network recovery, empty space (3.2s)
+  ✓   9 e2e/workspace.spec.ts:130:1 › loading, invalid payload retry, safe unknown component (2.2s)
+  ✓  10 e2e/workspace.spec.ts:157:1 › expired event history restores snapshot and resumes with cursor (3.2s)
+  ✓  11 e2e/workspace.spec.ts:199:1 › view action retries keep a stable id only for unchanged arguments (2.1s)
+  ✓  12 e2e/workspace.spec.ts:228:1 › live schema, fact and view events refetch the workspace independently (5.5s)
+  ✓  13 e2e/workspace.spec.ts:281:1 › session expiry, sign in, sign out (1.4s)
+  ✓  14 e2e/workspace.spec.ts:308:1 › validated chart variants and inert markdown (2.4s)
+  ✓  15 e2e/workspace.spec.ts:350:1 › chat uploads an attachment and submits only its server id (1.6s)
+  ✓  16 e2e/workspace.spec.ts:377:1 › voice transcription leaves an editable unsent draft (1.3s)
+  ✓  17 e2e/workspace.spec.ts:400:1 › embedded MSH and MC workbenches remain reachable from the sidebar (1.9s)
+
+  17 passed (1.4m)

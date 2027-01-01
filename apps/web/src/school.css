@@ -170,3 +170,28 @@
   color: #075ec0;
   font-weight: 600;
 }
+.access {
+  background: white;
+  color: #182c2b;
+}
+.access .blueprint {
+  background: #e9f5f1;
+  color: #182c2b;
+}
+.access .credentials {
+  box-shadow: none;
+  border: 0;
+}
+.access .credentials footer,
+.access .credentials strong,
+.access .wordmark svg {
+  color: var(--green);
+}
+.access .primary,
+.schoolPanel .primary {
+  background: var(--green);
+}
+.access .campusLinks button {
+  border: 1px solid #bbcfc9;
+  background: transparent;
+}

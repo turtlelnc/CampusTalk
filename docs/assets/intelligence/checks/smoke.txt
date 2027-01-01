@@ -1,0 +1,5 @@
+MC overview and student OK
+Smart Campus v0.2.4-rc1: http://127.0.0.1:35329
+Math weeks 1–3: 9 records, replay: 0, week 4: +3, confirmed rate change: +0.5
+Verified MSH receipt: 4a8f7deb-3bbe-4631-8161-b781a2811218 questions: 3
+MSH list, reviewed statistics and isolated upload OK
