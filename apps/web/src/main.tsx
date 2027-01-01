@@ -21,6 +21,8 @@ import {
   Layers,
   MessageCircle,
   Trash2,
+  Handshake,
+  Award,
 } from "lucide-react";
 import { request, list, key, mock, GatewayError } from "./api";
 import {
@@ -49,6 +51,7 @@ const Space = lazy(async () => ({ default: (await import("./Space")).Space }));
 import { Workbench } from "./Workbench";
 import { Chat, type Draft } from "./Chat";
 import { TaskPanel } from "./Task";
+import { Relay } from "./Relay";
 import "./style.css";
 import { Login, SchoolPanel } from "./School";
 import "./school.css";
@@ -62,7 +65,9 @@ type Route = {
     | "模型提供商"
     | "MSH 作业"
     | "MC 德育"
-    | "插件";
+    | "插件"
+    | "班务与交棒"
+    | "班级积分";
   id?: string;
   sourceId?: string;
 };
@@ -71,6 +76,8 @@ function initialRoute(): Route {
   if (location.hash === "#plugins") return { page: "插件" };
   if (location.hash === "#tasks") return { page: "任务中心" };
   if (location.hash === "#spaces") return { page: "空间" };
+  if (location.hash === "#relay") return { page: "班务与交棒" };
+  if (location.hash === "#points") return { page: "班级积分" };
   if (location.hash === "#msh") return { page: "MSH 作业" };
   if (location.hash === "#mc") return { page: "MC 德育" };
   const target = /^#(spaces|sessions)\/([a-zA-Z0-9_-]{1,100})$/.exec(
@@ -205,8 +212,12 @@ function Workspace({
       "",
       location.pathname +
         location.search +
-        (r.page === "插件"
-          ? "#plugins"
+        (r.page === "班务与交棒"
+          ? "#relay"
+          : r.page === "班级积分"
+            ? "#points"
+            : r.page === "插件"
+              ? "#plugins"
           : r.page === "任务中心"
             ? "#tasks"
             : r.page === "MSH 作业"
@@ -348,6 +359,20 @@ function Workspace({
             <Workflow />
             {tr("任务中心")}
             {!!active.length && <small>{active.length}</small>}
+          </button>
+          <button
+            className={route.page === "班务与交棒" ? "on" : ""}
+            onClick={() => go({ page: "班务与交棒" })}
+          >
+            <Handshake />
+            {tr("班务与交棒")}
+          </button>
+          <button
+            className={route.page === "班级积分" ? "on" : ""}
+            onClick={() => go({ page: "班级积分" })}
+          >
+            <Award />
+            {tr("班级积分")}
           </button>
           <button
             className={route.page === "插件" ? "on" : ""}
@@ -574,6 +599,10 @@ function Workspace({
               }}
               {...live}
             />
+          ) : route.page === "班务与交棒" ? (
+            <Relay initialTab="tasks" canCreateClass={!student} />
+          ) : route.page === "班级积分" ? (
+            <Relay initialTab="points" canCreateClass={!student} />
           ) : route.page === "MSH 作业" || route.page === "MC 德育" ? (
             <>
               <div className="segments">

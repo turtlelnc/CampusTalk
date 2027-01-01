@@ -1,0 +1,353 @@
+/* CampusRelay 界面样式：语义令牌 + 独立深色值 + 减少动态 + 44px 触控目标 */
+.relay {
+  --r-text: #182c2b;
+  --r-accent: #08796b;
+  --r-accent-strong: #065f54;
+  --r-muted: #586968;
+  --r-line: #e1e8e6;
+  --r-wash: #f5f8f7;
+  --r-surface: #ffffff;
+  --r-warn: #8a4b00;
+  --r-warn-bg: #fff3e0;
+  --r-bad: #a0211b;
+  --r-bad-bg: #fbeceb;
+  --r-ok: #065f54;
+  --r-ok-bg: #e0f2ec;
+  --r-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--r-text);
+}
+.relayTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.relayTop label, .relayForm label, .relayFilters label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.92rem;
+  color: var(--r-muted);
+}
+.relay select, .relay input {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--r-line);
+  border-radius: var(--r-radius);
+  background: var(--r-surface);
+  color: var(--r-text);
+}
+.relay select:focus-visible, .relay input:focus-visible, .relay button:focus-visible {
+  outline: 3px solid var(--r-accent);
+  outline-offset: 2px;
+}
+.relayTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 2px solid var(--r-line);
+  padding-bottom: 4px;
+}
+.relayTabs button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: var(--r-radius) var(--r-radius) 0 0;
+  color: var(--r-muted);
+  font-weight: 550;
+}
+.relayTabs button[aria-selected="true"] {
+  color: var(--r-accent);
+  background: var(--r-ok-bg);
+  box-shadow: inset 0 -3px 0 var(--r-accent);
+}
+.relayPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--r-surface);
+  border: 1px solid var(--r-line);
+  border-radius: var(--r-radius);
+  padding: 18px;
+}
+.relayPanel h2 { margin: 0; font-size: 1.15rem; }
+.relayPanel h3 { margin: 0 0 6px; font-size: 1rem; }
+.relayMeta { color: var(--r-muted); font-size: 0.9rem; margin: 0; }
+.relayForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 12px;
+  background: var(--r-wash);
+  border-radius: var(--r-radius);
+}
+.relayForm fieldset {
+  border: 1px solid var(--r-line);
+  border-radius: var(--r-radius);
+  padding: 8px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.relayActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.relayActions button, .relay .primary, .relay .outlined {
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: var(--r-radius);
+}
+.relay .primary {
+  background: var(--r-accent);
+  color: #ffffff;
+  font-weight: 550;
+}
+.relay .primary:hover { background: var(--r-accent-strong); }
+.relay .outlined {
+  border: 1px solid var(--r-line);
+  background: var(--r-surface);
+}
+.relay .inline {
+  border: 0;
+  color: var(--r-accent);
+  text-decoration: underline;
+  min-height: 44px;
+}
+.relayList, .relayCandidates, .relaySteps, .relayEvents {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.relaySteps, .relayEvents { padding-left: 20px; list-style: decimal; }
+.relayTask, .relayProposal, .relayEntry {
+  border: 1px solid var(--r-line);
+  border-radius: var(--r-radius);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.relayTaskHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.relayStatus {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 550;
+  border: 1px solid currentColor;
+}
+.st-draft, .st-paused, .st-pending_approval { color: var(--r-warn); background: var(--r-warn-bg); }
+.st-assigned, .st-running, .st-proposed, .st-trial, .st-pending_settlement, .st-pending { color: var(--r-accent-strong); background: var(--r-ok-bg); }
+.st-completed, .st-adopted, .st-approved { color: var(--r-ok); background: var(--r-ok-bg); }
+.st-needs_verification, .st-needs_evidence { color: var(--r-warn); background: var(--r-warn-bg); }
+.st-cancelled, .st-rejected, .st-superseded, .st-reversed { color: var(--r-muted); background: var(--r-wash); }
+.relayFlag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  color: var(--r-bad);
+  background: var(--r-bad-bg);
+  border: 1px solid currentColor;
+  margin-left: 6px;
+}
+.relayEmpty { color: var(--r-muted); padding: 12px 0; }
+.relayNote {
+  background: var(--r-wash);
+  border-left: 3px solid var(--r-accent);
+  border-radius: var(--r-radius);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* 对照视图：同一份记录，两种结果 */
+.relayRecord {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.relayChips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.relayChips li {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--r-wash);
+  border: 1px solid var(--r-line);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9rem;
+}
+.relayGrids {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+.relayScene {
+  border: 1px solid var(--r-line);
+  border-radius: var(--r-radius);
+  padding: 12px;
+}
+.relayVerdict {
+  display: inline-flex;
+  margin-left: 8px;
+  padding: 1px 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 550;
+}
+.relayVerdict.ok { color: var(--r-ok); background: var(--r-ok-bg); }
+.relayVerdict.bad { color: var(--r-bad); background: var(--r-bad-bg); }
+.relaySlots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.relaySlots .slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border-radius: 6px;
+  border: 1px solid var(--r-line);
+  color: var(--r-muted);
+  background: var(--r-wash);
+  font-variant-numeric: tabular-nums;
+}
+.relaySlots .slot.diff {
+  color: var(--r-bad);
+  background: var(--r-bad-bg);
+  border: 2px solid var(--r-bad);
+  font-weight: 700;
+}
+.relayExplain {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--r-radius);
+  background: var(--r-bad-bg);
+  color: var(--r-bad);
+  font-weight: 550;
+}
+.relayControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+.relayRules {
+  border: 1px solid var(--r-line);
+  border-radius: var(--r-radius);
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.relayRadio {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.relayRadio input { min-height: 24px; width: 24px; }
+.relaySeg { display: inline-flex; gap: 6px; }
+.relaySeg button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--r-line);
+  border-radius: var(--r-radius);
+  background: var(--r-surface);
+}
+.relaySeg button[aria-pressed="true"] {
+  background: var(--r-accent);
+  color: #ffffff;
+  border-color: var(--r-accent);
+}
+.relayMetricsWrap { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.relayMetrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+}
+.relayMetrics div {
+  min-width: 92px;
+  padding: 8px 12px;
+  border-radius: var(--r-radius);
+  background: var(--r-wash);
+  border: 1px solid var(--r-line);
+}
+.relayMetrics dt { font-size: 0.8rem; color: var(--r-muted); }
+.relayMetrics dd { margin: 0; font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.relayTotals { display: flex; flex-wrap: wrap; gap: 12px; }
+.relayTotals div { min-width: 120px; padding: 10px 14px; border-radius: var(--r-radius); background: var(--r-wash); border: 1px solid var(--r-line); display: flex; flex-direction: column; gap: 4px; }
+.relayTotals span { font-size: 0.82rem; color: var(--r-muted); }
+.relayTotals strong { font-size: 1.3rem; }
+.relayInlineInput { min-height: 44px; min-width: 160px; }
+.relayEventType { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; color: var(--r-muted); }
+
+/* 深色模式：独立深色值，实测对比度 */
+@media (prefers-color-scheme: dark) {
+  .relay {
+    --r-text: #e7efed;
+    --r-accent: #4bc5b3;
+    --r-accent-strong: #37ad9c;
+    --r-muted: #a4b5b3;
+    --r-line: #2b3b3a;
+    --r-wash: #162221;
+    --r-surface: #101a19;
+    --r-warn: #ffc078;
+    --r-warn-bg: #3a2a0c;
+    --r-bad: #ff9a8f;
+    --r-bad-bg: #3a1715;
+    --r-ok: #7fe0cd;
+    --r-ok-bg: #12332c;
+  }
+  .relay .primary { color: #06201c; }
+  .relaySeg button[aria-pressed="true"] { color: #06201c; }
+}
+
+/* 减少动态：只保留必要的焦点与状态反馈，无循环动画 */
+@media (prefers-reduced-motion: reduce) {
+  .relay * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
+
+/* 窄屏：对照格保持 4 列可读，按钮可换行，触控目标不缩小 */
+@media (max-width: 420px) {
+  .relayPanel { padding: 12px; }
+  .relaySlots { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .relaySlots .slot { font-size: 0.86rem; }
+}
+
+/* 大屏：从远处也能辨认岗位与状态 */
+@media (min-width: 1200px) and (min-height: 720px) {
+  .relayPanel { padding: 22px; }
+  .relayTask strong, .relayProposal strong { font-size: 1.1rem; }
+  .relayStatus { font-size: 0.92rem; padding: 4px 12px; }
+}
+

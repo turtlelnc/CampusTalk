@@ -318,7 +318,7 @@ export function Settings({
                 <Language />
               </div>
               <div className="traceRow">
-                <span>CampusTalk</span>v0.3.0 · 27010102
+                <span>CampusTalk</span>v0.5.0 · 26010201
               </div>
               <h3>CampusTrace Harness / 校迹明鉴</h3>
             </>
