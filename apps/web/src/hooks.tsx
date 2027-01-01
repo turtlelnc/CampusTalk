@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { describe, GatewayError } from "./api";
 export function useData<T>(
@@ -61,8 +62,8 @@ export function Load({
   if (error)
     return (
       <div role="alert">
-        {error} <button onClick={retry}>重试</button>
+        {error} <button onClick={retry}>{tr("重试")}</button>
       </div>
     );
-  return children ?? <p role="status">加载中…</p>;
+  return children ?? <p role="status">{tr("加载中…")}</p>;
 }

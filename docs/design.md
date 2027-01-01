@@ -19,7 +19,7 @@ conflicts with usability, prioritize the HIG.
 
 - Lead with the task and the relevant school, class or student. Keep one
   primary action visible. Put supporting metadata and history a step away.
-- Use the same Chinese verb throughout a flow. For a grading confirmation,
+- Use the same verb throughout a flow in each locale. For a grading confirmation,
   name the assignment, student, files and destination. Give cancel and review
   actions clear labels. Preserve drafts when opening model settings.
 - Distinguish pending, confirmed and failed states with text and shape.

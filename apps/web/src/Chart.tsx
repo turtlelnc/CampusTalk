@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useId, useState } from "react";
 import type { Props } from "./Views";
 const colors = ["#0b9984", "#6990cf", "#efac58", "#9e86cb", "#d66874"];
@@ -13,13 +14,13 @@ export function Chart({ view, rows }: Props) {
     !values.every((n) => typeof n === "number") ||
     !view.chart_type
   )
-    return <p>图表字段不匹配</p>;
+    return <p>{tr("图表字段不匹配")}</p>;
   const labels = rows.map((r) => String(r.values[a.field_id]));
   const total = values.reduce((x, y) => x + y, 0);
   const pie = view.chart_type === "pie",
     bar = view.chart_type === "bar";
   if (pie && (total <= 0 || values.some((n) => n < 0)))
-    return <p>占比数据无效</p>;
+    return <p>{tr("占比数据无效")}</p>;
   const low = values.reduce((a, b) => Math.min(a, b), 0),
     high = values.reduce((a, b) => Math.max(a, b), view.unit === "%" ? 100 : 1);
   const x = (i: number) =>
@@ -31,7 +32,7 @@ export function Chart({ view, rows }: Props) {
     .map((v, i) => (i ? "L" : "M") + x(i) + " " + y(v))
     .join(" ");
   if (!Number.isFinite(high - low) || !Number.isFinite(total))
-    return <p>数值超出图表范围</p>;
+    return <p>{tr("数值超出图表范围")}</p>;
   const fmt = (n: number) => Number(n.toFixed(2)) + (view.unit ?? "");
   return (
     <div className="plot">

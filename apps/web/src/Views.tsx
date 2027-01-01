@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { clientId } from "./api";
 import { useState, useRef, type ComponentType } from "react";
 import Markdown from "react-markdown";
@@ -39,7 +40,13 @@ export type Props = {
   track: (id: string) => void;
 };
 const display = (v: unknown) =>
-  v == null ? "—" : typeof v === "boolean" ? (v ? "是" : "否") : String(v);
+  v == null
+    ? "—"
+    : typeof v === "boolean"
+      ? v
+        ? tr("是")
+        : tr("否")
+      : String(v);
 function Metric({ rows, view, index }: Props) {
   const v = rows[0].values[view.columns[0]?.field_id];
   const Icon = [BookOpen, Target, CalendarDays, Activity][index % 4];
@@ -71,7 +78,8 @@ function Action({
   const last = useRef({ payload: "", client: "" });
   const { busy, error, run } = useWrite(p.refresh);
   const { view, fields } = p;
-  const label = action.label + (action.requires_approval ? " · 需审批" : "");
+  const label =
+    action.label + (action.requires_approval ? tr(" · 需审批") : "");
   const form = (
     <>
       <Fields
@@ -103,7 +111,7 @@ function Action({
               ),
             );
             if (!Object.keys(args).length)
-              throw new GatewayError(422, "请填写需要保存的内容。");
+              throw new GatewayError(422, tr("请填写需要保存的内容。"));
             const payload = JSON.stringify(args);
             if (last.current.payload !== payload)
               last.current = { payload, client: clientId() };
@@ -131,7 +139,7 @@ function Action({
     action.id === "edit_record" &&
     r?.facts.some((x) => x.status === "pending" || x.status === "conflicted")
   )
-    return <small>请先逐项审核</small>;
+    return <small>{tr("请先逐项审核")}</small>;
   if (view.type === "form") return form;
   return (
     <>
@@ -184,7 +192,9 @@ function RowReview({ facts, refresh }: { facts: Fact[]; refresh: () => void }) {
           })
         }
       >
-        {undo ? "撤销确认" : "确认整行"}（{facts.length} 项）
+        {undo ? tr("撤销确认") : tr("确认整行")}
+        {tr("（")}
+        {facts.length} {tr("项）")}
       </button>
       {error && <p role="alert">{error}</p>}
     </>
@@ -217,7 +227,7 @@ function Table(p: Props) {
           <Action key={a.id} p={p} action={a} />
         ))}
       <button aria-pressed={pending} onClick={() => limit(!pending)}>
-        {pending ? "全部记录" : "仅待确认"}
+        {pending ? tr("全部记录") : tr("仅待确认")}
       </button>
       <table>
         <thead>
@@ -241,7 +251,7 @@ function Table(p: Props) {
                 </button>
               </th>
             ))}
-            {!!v.actions.length && <th>操作</th>}
+            {!!v.actions.length && <th>{tr("操作")}</th>}
           </tr>
         </thead>
         <tbody>
@@ -355,7 +365,7 @@ export const registry = new Map<string, ComponentType<Props>>([
           <Action key={a.id} p={p} action={a} r={p.rows[0]} />
         ))
       ) : (
-        <p>没有可提交的操作</p>
+        <p>{tr("没有可提交的操作")}</p>
       ),
   ],
 ]);
@@ -442,7 +452,7 @@ export function Block({
       )}
       <Load error={error} retry={rest.refresh}>
         {!C || data === null ? (
-          <p>暂不支持此视图或结构版本</p>
+          <p>{tr("暂不支持此视图或结构版本")}</p>
         ) : data ? (
           data.rows.length ||
           definition.type === "form" ||
@@ -455,7 +465,7 @@ export function Block({
               rows={data.rows}
             />
           ) : (
-            <p>暂无数据</p>
+            <p>{tr("暂无数据")}</p>
           )
         ) : undefined}
       </Load>

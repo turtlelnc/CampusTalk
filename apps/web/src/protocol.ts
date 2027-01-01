@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { z } from "zod";
 export const id = z
   .string()
@@ -38,16 +39,36 @@ export const integration = named.extend({
   status: z.string(),
 });
 export const states = {
-  queued: "排队中",
-  running: "执行中",
-  awaiting_approval: "等待审批",
-  waiting_approval: "等待审批",
-  waiting_input: "等待补充",
-  cancelling: "停止中",
-  completed: "已完成",
-  failed: "失败",
-  cancelled: "已停止",
-  interrupted: "意外中断",
+  get queued() {
+    return tr("排队中");
+  },
+  get running() {
+    return tr("执行中");
+  },
+  get awaiting_approval() {
+    return tr("等待审批");
+  },
+  get waiting_approval() {
+    return tr("等待审批");
+  },
+  get waiting_input() {
+    return tr("等待补充");
+  },
+  get cancelling() {
+    return tr("停止中");
+  },
+  get completed() {
+    return tr("已完成");
+  },
+  get failed() {
+    return tr("失败");
+  },
+  get cancelled() {
+    return tr("已停止");
+  },
+  get interrupted() {
+    return tr("意外中断");
+  },
 };
 export const status = z.enum(statesKeys());
 function statesKeys() {
@@ -140,12 +161,30 @@ export const schema = named.extend({
     .array(field)
     .refine((fs) => new Set(fs.map((f) => f.id)).size === fs.length),
 });
-export const kinds = { fact: "事实", inference: "AI 推断", plan: "计划" };
+export const kinds = {
+  get fact() {
+    return tr("事实");
+  },
+  get inference() {
+    return tr("AI 推断");
+  },
+  get plan() {
+    return tr("计划");
+  },
+};
 export const statuses = {
-  confirmed: "已确认",
-  pending: "待确认",
-  conflicted: "有冲突",
-  superseded: "已取代",
+  get confirmed() {
+    return tr("已确认");
+  },
+  get pending() {
+    return tr("待确认");
+  },
+  get conflicted() {
+    return tr("有冲突");
+  },
+  get superseded() {
+    return tr("已取代");
+  },
 };
 const evidence = z.object({
   source_type: id,

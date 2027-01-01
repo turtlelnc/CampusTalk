@@ -1,3 +1,4 @@
+import { tr, locale } from "./i18n";
 import { useEffect, useState, useRef } from "react";
 import { Mic, Square, Volume2 } from "lucide-react";
 type Recognition = {
@@ -36,7 +37,7 @@ export function Dictate({
       webkitSpeechRecognition?: Engine;
     };
     const Recognize = w.SpeechRecognition ?? w.webkitSpeechRecognition;
-    if (!Recognize) return fail("浏览器不支持语音识别，请使用键盘输入。");
+    if (!Recognize) return fail(tr("浏览器不支持语音识别，请使用键盘输入。"));
     if (ref.current) {
       ref.current.stop();
       return;
@@ -45,7 +46,7 @@ export function Dictate({
     try {
       const r = new Recognize();
       ref.current = r;
-      r.lang = "zh-CN";
+      r.lang = locale();
       r.onresult = (e) => {
         if (ref.current === r) append(e.results[0][0].transcript);
       };
@@ -56,14 +57,14 @@ export function Dictate({
         }
       };
       r.onerror = () => {
-        if (ref.current === r) fail("识别失败，请检查麦克风权限和网络。");
+        if (ref.current === r) fail(tr("识别失败，请检查麦克风权限和网络。"));
       };
       r.start();
       set(true);
     } catch {
       ref.current = null;
       set(false);
-      fail("无法启动语音识别。");
+      fail(tr("无法启动语音识别。"));
     }
   }
   return (
@@ -72,8 +73,8 @@ export function Dictate({
         type="button"
         aria-pressed={active}
         disabled={disabled && !active}
-        aria-label={active ? "停止录音" : "语音输入"}
-        title="普通话语音输入，浏览器可能使用在线识别"
+        aria-label={active ? tr("停止录音") : tr("语音输入")}
+        title={tr("普通话语音输入，浏览器可能使用在线识别")}
         onClick={toggle}
       >
         {active ? <Square /> : <Mic />}
@@ -99,7 +100,7 @@ export function ReadAloud({ text }: { text: string }) {
   return (
     <button
       type="button"
-      aria-label={active ? "停止朗读" : "朗读回复"}
+      aria-label={active ? tr("停止朗读") : tr("朗读回复")}
       onClick={() => {
         window.speechSynthesis.cancel();
         if (active) {
@@ -108,7 +109,7 @@ export function ReadAloud({ text }: { text: string }) {
           return;
         }
         const speech = new SpeechSynthesisUtterance(text);
-        speech.lang = "zh-CN";
+        speech.lang = locale();
         current.current = speech;
         speech.onend = speech.onerror = () => {
           if (current.current === speech) {

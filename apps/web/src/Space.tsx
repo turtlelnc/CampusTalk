@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { z } from "zod";
 import { useState, useEffect } from "react";
 import { LayoutDashboard, Layers3, NotebookText } from "lucide-react";
@@ -145,21 +146,21 @@ export function Space({
               disabled={write.busy}
               onClick={() => review(item.id, "reject")}
             >
-              拒绝
+              {tr("拒绝")}
             </button>
             <button
               className="primary"
               disabled={write.busy}
               onClick={() => review(item.id, "confirm")}
             >
-              确认修改
+              {tr("确认修改")}
             </button>
           </footer>
         </section>
       ))}
       {!!snapshot.data?.archived?.length && (
         <details>
-          <summary>已归档</summary>
+          <summary>{tr("已归档")}</summary>
           {snapshot.data.archived.map((r) => (
             <p key={r.id}>
               {r.facts.map((f) => String(f.value)).join("　")}
@@ -167,7 +168,7 @@ export function Space({
                 disabled={write.busy}
                 onClick={() => review(r.id, "restore")}
               >
-                恢复记录
+                {tr("恢复记录")}
               </button>
             </p>
           ))}
@@ -190,7 +191,7 @@ export function Space({
             }}
           >
             <I />
-            {name}
+            {tr(name)}
           </button>
         ))}
       </div>
@@ -202,22 +203,25 @@ export function Space({
               checked={pendingOnly}
               onChange={(e) => filter(e.target.checked)}
             />
-            只看待处理信息
+            {tr("只看待处理信息")}
           </label>
           {pendingOnly && !unresolved.length ? (
             <p>
-              没有待确认的信息。
-              <button onClick={() => filter(false)}>查看全部记录</button>
+              {tr("没有待确认的信息。")}
+              <button onClick={() => filter(false)}>
+                {tr("查看全部记录")}
+              </button>
             </p>
           ) : !facts.length ? (
             <section className="panel">
-              <h2>暂无记录</h2>
+              <h2>{tr("暂无记录")}</h2>
               <p>
-                向 AI
-                描述要跟踪的学习情况。记录保存后，可在这里核对事实、推断、计划和来源证据。
+                {tr(
+                  "向 AI 描述要跟踪的学习情况。记录保存后，可在这里核对事实、推断、计划和来源证据。",
+                )}
               </p>
               <button className="outlined" onClick={ask}>
-                向 AI 描述学习情况
+                {tr("向 AI 描述学习情况")}
               </button>
             </section>
           ) : (
@@ -234,14 +238,14 @@ export function Space({
               </summary>
               {s.fields.map((f) => (
                 <p key={f.id}>
-                  {f.label} · {f.type} {f.required ? "必填" : ""}
+                  {f.label} · {f.type} {f.required ? tr("必填") : ""}
                 </p>
               ))}
             </details>
           ))}
         </>
       ) : !views.length && !pending.length ? (
-        <p>空间里还没有视图。向 AI 描述你想跟踪的内容。</p>
+        <p>{tr("空间里还没有视图。向 AI 描述你想跟踪的内容。")}</p>
       ) : (
         <>
           {!!metrics.length && (
@@ -276,8 +280,8 @@ export function Space({
       {selected &&
         (current && current.revision !== selected.revision ? (
           <div role="alert">
-            版本冲突，请重新打开最新记录。
-            <button onClick={() => inspect(undefined)}>关闭</button>
+            {tr("版本冲突，请重新打开最新记录。")}
+            <button onClick={() => inspect(undefined)}>{tr("关闭")}</button>
           </div>
         ) : (
           <Review

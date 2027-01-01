@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useState } from "react";
 import { z } from "zod";
 import { request } from "./api";
@@ -34,14 +35,14 @@ export function Workbench({ msh }: { msh: boolean }) {
         <strong>{name}</strong>
         {data && (
           <a href={data.url} target="_blank" rel="noreferrer">
-            在新窗口打开 ↗
+            {tr("在新窗口打开 ↗")}
           </a>
         )}
       </header>
       <Load
         error={
           error
-            ? "暂时无法打开，请联系学校管理员核对服务和账号授权。"
+            ? tr("暂时无法打开，请联系学校管理员核对服务和账号授权。")
             : undefined
         }
         retry={() => retry(version + 1)}
@@ -55,7 +56,7 @@ export function Workbench({ msh }: { msh: boolean }) {
             allow="camera 'none'; microphone 'none'"
           />
         ) : (
-          <p>正在验证校园账号…</p>
+          <p>{tr("正在验证校园账号…")}</p>
         )}
       </Load>
     </section>

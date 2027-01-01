@@ -1,3 +1,5 @@
+import { Language } from "./Language";
+import { tr, locale } from "./i18n";
 import { useEffect, useState } from "react";
 import {
   BookOpen,
@@ -23,23 +25,24 @@ export function Login({ refresh }: { refresh: () => void }) {
         </div>
         <div className="pitch">
           <h1>
-            从课堂记录，
+            {tr("从课堂记录，")}
             <br />
-            到下一次教学安排。
+            {tr("到下一次教学安排。")}
           </h1>
         </div>
         <div className="campusLinks">
           <button onClick={() => change("school")}>
             <School />
-            注册学校
+            {tr("注册学校")}
           </button>
           <button onClick={() => change("teacher")}>
             <GraduationCap />
-            校园集成
+            {tr("校园集成")}
           </button>
         </div>
       </div>
       <div className="accessBody">
+        <Language />
         <Credentials key={mode} mode={mode} change={change} refresh={refresh} />
       </div>
     </div>
@@ -73,48 +76,57 @@ function Credentials({
             if (school) sessionStorage.setItem("openCampus", "1");
           } catch (e) {
             if (e instanceof GatewayError && e.status === 409)
-              throw new GatewayError(422, "账号已被使用，请换一个账号或登录。");
+              throw new GatewayError(
+                422,
+                tr("账号已被使用，请换一个账号或登录。"),
+              );
             if (e instanceof GatewayError && e.status === 401)
-              throw new GatewayError(401, "账号或密码错误");
+              throw new GatewayError(401, tr("账号或密码错误"));
             throw e;
           }
         });
       }}
     >
-      {mode === "teacher" && <strong>校园集成</strong>}
-      <h1>{login ? "登录工作空间" : school ? "注册学校" : "注册教师账号"}</h1>
+      {mode === "teacher" && <strong>{tr("校园集成")}</strong>}
+      <h1>
+        {login
+          ? tr("登录工作空间")
+          : school
+            ? tr("注册学校")
+            : tr("注册教师账号")}
+      </h1>
       <p>
         {login
           ? ""
           : school
-            ? "创建学校管理员账号，登录后可生成教师邀请码。"
-            : "注册后，在校园集成中输入学校管理员提供的邀请码。"}
+            ? tr("创建学校管理员账号，登录后可生成教师邀请码。")
+            : tr("注册后，在校园集成中输入学校管理员提供的邀请码。")}
       </p>
       {school && (
         <label>
-          学校名称
+          {tr("学校名称")}
           <input
             name="schoolName"
             maxLength={120}
             required
             pattern="[^<>]*[^<>\s][^<>]*"
-            placeholder="学校全称"
+            placeholder={tr("学校全称")}
           />
         </label>
       )}
       <label>
-        {school ? "管理员账号" : "校园账号"}
+        {school ? tr("管理员账号") : tr("校园账号")}
         <input
           required
           name="username"
           autoComplete="username"
           pattern="[a-zA-Z0-9_\-]{1,100}"
-          title="使用字母、数字、下划线或短横线"
-          placeholder="字母、数字、下划线或短横线"
+          title={tr("使用字母、数字、下划线或短横线")}
+          placeholder={tr("字母、数字、下划线或短横线")}
         />
       </label>
       <label>
-        密码
+        {tr("密码")}
         <input
           required
           name="password"
@@ -122,26 +134,26 @@ function Credentials({
           minLength={login ? 1 : 12}
           maxLength={256}
           autoComplete={login ? "current-password" : "new-password"}
-          placeholder={login ? "输入密码" : "至少 12 个字符"}
+          placeholder={login ? tr("输入密码") : tr("至少 12 个字符")}
         />
       </label>
       {error && <p role="alert">{error}</p>}
       <button className="primary" disabled={busy}>
-        {login ? "登录" : school ? "创建学校" : "注册教师账号"}
+        {login ? tr("登录") : school ? tr("创建学校") : tr("注册教师账号")}
       </button>
       <footer>
         {login ? (
           <>
             <button type="button" onClick={() => change("school")}>
-              注册学校
+              {tr("注册学校")}
             </button>
             <button type="button" onClick={() => change("teacher")}>
-              教师注册
+              {tr("教师注册")}
             </button>
           </>
         ) : (
           <button type="button" onClick={() => change("login")}>
-            返回登录
+            {tr("返回登录")}
           </button>
         )}
       </footer>
@@ -213,7 +225,7 @@ export function SchoolPanel({
         <section className="panel schoolPanel">
           <h2>
             <School />
-            {data.name ?? (data.canBind ? "绑定学校" : "学校信息")}
+            {data.name ?? (data.canBind ? tr("绑定学校") : tr("学校信息"))}
           </h2>
           {data.admin && (
             <>
@@ -224,17 +236,19 @@ export function SchoolPanel({
           {data.admin && (
             <>
               <p>
-                将邀请码交给一名教师。有效期 24 小时，重新生成会使旧码失效。
+                {tr(
+                  "将邀请码交给一名教师。有效期 24 小时，重新生成会使旧码失效。",
+                )}
               </p>
               {invite && !busy && !active && (
                 <p role="status">
                   {Date.parse(invite.expiresAt) <= Date.now()
-                    ? "邀请码已过期"
+                    ? tr("邀请码已过期")
                     : data.expires === "inactive"
-                      ? "邀请码已使用"
+                      ? tr("邀请码已使用")
                       : data.expires
-                        ? "邀请码已被替换"
-                        : "无法验证邀请码，请刷新重试"}
+                        ? tr("邀请码已被替换")
+                        : tr("无法验证邀请码，请刷新重试")}
                 </p>
               )}
               {invite && active && (
@@ -242,7 +256,7 @@ export function SchoolPanel({
                   <div className="invite">
                     <code>{invite.code}</code>
                     <button
-                      aria-label="复制邀请码"
+                      aria-label={tr("复制邀请码")}
                       disabled={busy}
                       onClick={() =>
                         run(async () => {
@@ -256,18 +270,21 @@ export function SchoolPanel({
                           }
                           try {
                             await navigator.clipboard.writeText(invite.code);
-                            setCopy("已复制");
+                            setCopy(tr("已复制"));
                           } catch {
-                            setCopy("请手动复制");
+                            setCopy(tr("请手动复制"));
                           }
                         })
                       }
                     >
-                      {copy === "已复制" ? <Check /> : <Copy />}
+                      {copy === tr("已复制") ? <Check /> : <Copy />}
                       {copy}
                     </button>
                   </div>
-                  <p>有效至 {new Date(invite.expiresAt).toLocaleString()}</p>
+                  <p>
+                    {tr("有效至")}{" "}
+                    {new Date(invite.expiresAt).toLocaleString(locale())}
+                  </p>
                 </>
               )}
               <button
@@ -281,9 +298,9 @@ export function SchoolPanel({
                 }
               >
                 <KeyRound />
-                {invite ? "重新生成邀请码" : "生成邀请码"}
+                {invite ? tr("重新生成邀请码") : tr("生成邀请码")}
               </button>
-              <p>教师也可以从登录页进入「校园集成」自行注册。</p>
+              <p>{tr("教师也可以从登录页进入「校园集成」自行注册。")}</p>
             </>
           )}
           {data.canBind ? (
@@ -302,7 +319,7 @@ export function SchoolPanel({
               }}
             >
               <label>
-                学校邀请码
+                {tr("学校邀请码")}
                 <input
                   name="code"
                   aria-required="true"
@@ -310,27 +327,28 @@ export function SchoolPanel({
                   aria-invalid={attempted && invalid}
                   value={code}
                   onChange={(e) => enter(e.target.value.trim().toUpperCase())}
-                  placeholder="粘贴学校邀请码"
+                  placeholder={tr("粘贴学校邀请码")}
                 />
               </label>
               <small id="inviteHelp">
-                请输入学校管理员提供的 16 位邀请码，仅限数字和字母 A–F。
+                {tr("请输入学校管理员提供的 16 位邀请码，仅限数字和字母 A–F。")}
               </small>
               {attempted && invalid && (
                 <p role="alert">
-                  邀请码格式不正确，请检查字符和位数（当前 {code.length} 位）。
+                  {tr("邀请码格式不正确，请检查字符和位数（当前")} {code.length}{" "}
+                  {tr("位）。")}
                 </p>
               )}
               <button className="primary" disabled={busy}>
-                绑定学校
+                {tr("绑定学校")}
               </button>
             </form>
           ) : (
             !data.admin && (
               <p>
                 {data.name
-                  ? "已绑定学校"
-                  : "请联系学校管理员核对现有校园授权。"}
+                  ? tr("已绑定学校")
+                  : tr("请联系学校管理员核对现有校园授权。")}
               </p>
             )
           )}
@@ -346,7 +364,7 @@ function TeacherRegistration() {
   const { busy, error, run } = useWrite(() => {});
   return (
     <details className="teacherForm">
-      <summary>注册教师账号</summary>
+      <summary>{tr("注册教师账号")}</summary>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -365,17 +383,17 @@ function TeacherRegistration() {
         }}
       >
         <label>
-          教师账号
+          {tr("教师账号")}
           <input
             name="username"
             autoComplete="off"
             required
             pattern="[a-zA-Z0-9_\-]{1,100}"
-            placeholder="字母、数字、下划线或短横线"
+            placeholder={tr("字母、数字、下划线或短横线")}
           />
         </label>
         <label>
-          密码
+          {tr("密码")}
           <input
             type="password"
             autoComplete="new-password"
@@ -383,16 +401,17 @@ function TeacherRegistration() {
             required
             minLength={12}
             maxLength={256}
-            placeholder="至少 12 个字符"
+            placeholder={tr("至少 12 个字符")}
           />
         </label>
         <button disabled={busy} className="primary">
-          创建教师账号
+          {tr("创建教师账号")}
         </button>
         {error && <p role="alert">{error}</p>}
         {created && (
           <p role="status">
-            已创建 {created}。已绑定本校，请使用校园账号进入工作台。
+            {tr("已创建")} {created}
+            {tr("。已绑定本校，请使用校园账号进入工作台。")}
           </p>
         )}
       </form>
