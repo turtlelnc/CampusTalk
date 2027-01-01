@@ -135,3 +135,16 @@ and schoolRevision for school mutations. Reload on 409. POST /trace/catalog
 takes {source} and POST /trace/read takes {kind}. All require a session and
 writes retain CSRF protection. See [OpenAPI](../packages/contracts/openapi.yaml)
 and the [operator guide](campustrace.md).
+
+## CampusRelay
+
+All routes are relative to `/api/v1` and require a session plus the usual CSRF headers on writes.
+
+- `GET /classes`, `POST /classes`, `GET /classes/{id}`, `PATCH /classes/{id}` — class list/create/view/update. Non-members receive 403.
+- `POST /classes/{id}/members` adds a member by username; `PATCH /classes/{id}/members/{memberId}` updates role, label or active state.
+- `GET /relay/templates` lists the built-in duty templates; `GET /relay/demo` returns the four binary rules, the normal/post-scan-swap pair and their metrics; `POST /relay/verify` runs a rule against `first169` or `all181` scenarios and returns metrics, counterexample pairs and edit candidates.
+- `GET|POST /classes/{id}/rules` reads the active rule version or saves a new one; `GET|POST /classes/{id}/tasks`, `GET /classes/{id}/tasks/{taskId}` and `POST /classes/{id}/tasks/{taskId}/actions` drive the duty task lifecycle. Allowed actions depend on the caller's role and the task status; invalid actions return 403, illegal transitions 409.
+- `GET|POST /classes/{id}/proposals`, `POST /classes/{id}/proposals/{proposalId}/transition`, `GET .../handover`, `GET|POST .../trials`, `POST .../trials/{trialId}/complete` cover improvement proposals. Entering `trial` or `adopted` requires a teacher; adoption requires two completed trials from distinct member sets.
+- `GET /classes/{id}/points`, `POST /classes/{id}/points/settle`, `POST /classes/{id}/points/{entryId}/review`, `POST /classes/{id}/points/{entryId}/appeal`, `POST /classes/{id}/points/appeals/{appealId}/decide` cover the points ledger. Settlement is idempotent by business key scoped to the class; upheld appeals append a negative reversing entry and keep the original row.
+- `GET /classes/{id}/benefit?proposalId=…` returns net benefit or `needs_evidence`.
+- See [OpenAPI](../packages/contracts/openapi.yaml) for request schemas.

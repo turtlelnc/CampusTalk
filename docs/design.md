@@ -45,3 +45,7 @@ reduced motion. Check empty, loading, error, conflict and success states.
 Include screenshots of changed layouts in the PR after checking for personal
 data. For documentation, provide descriptive alt text and a text route to
 the same example.
+
+## CampusRelay comparison view (v0.5.0)
+
+The 「同一份记录，两种结果」 view keeps the shared scan record on top and two physical-item grids side by side. Slots that agree stay quiet; the differing slot is outlined and announced as a sentence (for screen readers: 「扫码时 A07 正确，入柜时变为 B01」). Buttons expose the reason a rule cannot tell, move verification to hand-in, re-run the engine and show old versus new steps; every number comes from the same `/relay/verify` engine used by tests. Trials and formal adoption remain visibly separate. Styles use semantic tokens with independent dark values, 44 px targets, visible focus, reduced-motion support and a four-column grid that stays readable at 320–390 CSS px.
