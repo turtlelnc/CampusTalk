@@ -351,3 +351,32 @@
   .relayStatus { font-size: 0.92rem; padding: 4px 12px; }
 }
 
+
+/* 深色模式下的应用外壳：提高选择器特异性，确保覆盖既有浅色外壳（仅声明明暗双主题下的新约束）。 */
+@media (prefers-color-scheme: dark) {
+  html body { background: #0b1413; color: #e7efed; }
+  html body .shell, html body .shell main { background: #0b1413; color: #e7efed; }
+  html body aside { background: #101a19; border-color: #2b3b3a; color: #e7efed; }
+  html body .bar { background: #101a19; border-color: #2b3b3a; color: #e7efed; }
+  html body aside button, html body aside footer span, html body aside footer b, html body .brand, html body aside h4, html body aside summary, html body .heading h1, html body main h1, html body main h2, html body main h3, html body main h4 { color: #e7efed; }
+  html body aside button:hover { background: #1b2a28; }
+  html body aside button.on { background: #12332c; color: #7fe0cd; }
+  html body .search, html body main input:not([type="radio"]):not([type="checkbox"]), html body main select { background: #162221; color: #e7efed; border-color: #2b3b3a; }
+  html body main p, html body main label, html body main span, html body main li, html body main td, html body main th { color: inherit; }
+}
+
+
+/* 深色模式：覆盖 trace.css 中 .shell 作用域的浅色侧栏（权重 0,1,2）。 */
+@media (prefers-color-scheme: dark) {
+  html body .shell aside { background: #101a19; border-color: #2b3b3a; color: #e7efed; }
+  html body .shell .brand, html body .shell nav > button, html body .shell .settings summary, html body .shell .new, html body .shell nav span, html body .shell aside footer span { color: #e7efed; }
+  html body .shell nav > button:hover, html body .shell .settings summary:hover, html body .shell .new:hover { background: #1b2a28; color: #e7efed; }
+  html body .shell nav > button.on { background: #12332c; color: #7fe0cd; }
+  html body .shell .search { background: #162221; color: #e7efed; border-color: #2b3b3a; }
+  html body .shell aside footer b { background: #12332c; color: #7fe0cd; }
+  html body .shell aside footer button { color: #c7d6d4; }
+  html body .bar span { color: #c7d6d4; }
+  html body .bar > svg { color: #9fb2af; }
+  html body main h1, html body main h2, html body main h3, html body main h4 { color: #e7efed; }
+}
+
