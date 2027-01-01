@@ -121,7 +121,7 @@ export function settle(
 	ledger: LedgerEntry[],
 	entry: Omit<LedgerEntry, "status" | "createdAt"> & { createdAt?: string },
 ): { ledger: LedgerEntry[]; created?: LedgerEntry; duplicateOf?: LedgerEntry } {
-	const existing = ledger.find((e) => e.businessKey === entry.businessKey && e.status !== "reversed");
+	const existing = ledger.find((e) => e.businessKey === entry.businessKey);
 	if (existing) return { ledger, duplicateOf: existing };
 	const created: LedgerEntry = {
 		...entry,
@@ -139,10 +139,10 @@ export function reverse(
 	reason: string,
 ): { ledger: LedgerEntry[]; reversal?: LedgerEntry } {
 	const original = ledger.find((e) => e.id === originalId);
-	if (!original || original.status === "reversed") return { ledger };
+	if (!original || original.status !== "approved" || original.reversingOf) return { ledger };
 	const reversal: LedgerEntry = {
 		id: "rev-" + originalId,
-		businessKey: "rev|" + original.businessKey + "|" + reason,
+		businessKey: "rev|" + original.id,
 		kind: original.kind,
 		points: -original.points,
 		recipientType: original.recipientType,
@@ -166,7 +166,6 @@ export function reverse(
 export function summaries(ledger: LedgerEntry[], filter: (e: LedgerEntry) => boolean = () => true) {
 	const byPerson = new Map<string, number>();
 	const byGroup = new Map<string, number>();
-	const byClass = new Map<string, number>();
 	let publicTotal = 0;
 	// 已入账与已冲正成对计入：原始 +2（reversed）与追加的 −2 冲正（approved）相抵，余额归零。
 	// 待审批、已驳回的条目不计入；冲正不会删除或改写原流水。

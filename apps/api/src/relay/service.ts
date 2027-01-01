@@ -7,14 +7,7 @@ import { metrics, type Rule, type Step } from "./rule.js";
 import { all181, first169, targetIds, binaryRules, demoTwist } from "./cases.js";
 import { findCounterexamples, enumerateCandidates, evaluateEdit } from "./optimize.js";
 import { netBenefit, type Effort } from "./benefit.js";
-import {
-	businessKeyFor,
-	defaultConfig,
-	settlementChecks,
-	summaries,
-	type LedgerEntry,
-	type PointKind,
-} from "./points.js";
+import { businessKeyFor, defaultConfig, settlementChecks, type PointKind } from "./points.js";
 import { templates, templateById } from "./templates.js";
 
 // CampusRelay 领域服务：任务与排班、规则版本与试行、交接与验证、积分与申诉。
@@ -35,7 +28,7 @@ async function membership(user: User, classId: string, tx: Tx = db) {
 		where: { id: classId, schoolId: user.schoolId },
 		select: { id: true },
 	});
-	check(room, 403, "NOT_CLASS_MEMBER");
+	check(room?.id === classId, 403, "NOT_CLASS_MEMBER");
 	const member = await tx.classMember.findUnique({
 		where: { classId_userId: { classId, userId: user.id } },
 	});
@@ -107,7 +100,11 @@ async function activeMember(
 			OR: [{ untilAt: null }, { untilAt: { gt: new Date() } }],
 		},
 	});
-	check(member, 422, "INACTIVE_MEMBER");
+	check(
+		member && ("id" in ref ? member.id === ref.id : member.userId === ref.userId),
+		422,
+		"INACTIVE_MEMBER",
+	);
 	return member;
 }
 
@@ -967,73 +964,82 @@ export async function handoverCard(user: User, classId: string, proposalId: stri
 
 // ---- 积分 ----
 export async function settlePoints(user: User, classId: string, input: unknown) {
-	check(isTeacherRole(await role(user, classId)), 403);
 	const body = c.pointsSettle.parse(input);
-	const kind = body.kind as PointKind;
+	const { kind, recipientType } = body;
+	const recipientId = body.recipientId.trim();
 	const points = body.points ?? defaultConfig[kind].points;
-	// 按积分类型校验并规范化引用：保证唯一业务键稳定（不会因缺引用而冲突），审核也可追溯。
-	let taskId = body.taskId;
-	const proposalId = body.proposalId;
-	let trialId = body.trialId;
-	const eventRef = body.eventRef;
-	let ruleVersion = body.ruleVersion;
-	if (kind === "duty") {
-		check(taskId?.trim(), 422, "TASK_REFERENCE_REQUIRED");
-		const task = await db.relayTask.findFirst({ where: { id: taskId, classId } });
-		check(task, 422, "TASK_NOT_FOUND");
-		check(task.status === "completed", 409, "TASK_NOT_COMPLETED");
-		taskId = task.id;
-	} else if (kind === "improvement") {
-		check(proposalId?.trim(), 422, "PROPOSAL_REFERENCE_REQUIRED");
-		const proposal = await db.improvementProposal.findFirst({
-			where: { id: proposalId, classId },
+	return writeClass(user, classId, async (tx, actor) => {
+		check(isTeacherRole(actor.role), 403);
+		check(recipientId && !recipientId.includes("|"), 422);
+		if (recipientType === "person")
+			await activeMember(tx, classId, user.schoolId, { userId: recipientId });
+		if (recipientType === "class") check(recipientId === classId, 422);
+		const taskId = kind === "duty" ? body.taskId : undefined;
+		const proposalId = kind === "improvement" ? body.proposalId : undefined;
+		const trialId = kind === "verification" ? body.trialId : undefined;
+		const eventRef = kind === "public" || kind === "verification" ? body.eventRef?.trim() : undefined;
+		let ruleVersion = kind === "public" ? body.ruleVersion?.trim() : undefined;
+		if (kind === "duty") {
+			check(taskId, 422, "TASK_REFERENCE_REQUIRED");
+			const task = await tx.relayTask.findFirst({ where: { id: taskId, classId } });
+			check(task && task.id === taskId, 422, "TASK_NOT_FOUND");
+			check(task.status === "completed", 409, "TASK_NOT_COMPLETED");
+		} else if (kind === "improvement") {
+			check(proposalId, 422, "PROPOSAL_REFERENCE_REQUIRED");
+			const proposal = await tx.improvementProposal.findFirst({ where: { id: proposalId, classId } });
+			check(proposal && proposal.id === proposalId, 422, "PROPOSAL_NOT_FOUND");
+			ruleVersion = body.ruleVersion?.trim() || proposal.id;
+		} else if (kind === "verification") {
+			check(trialId && eventRef, 422, "VERIFICATION_REFERENCE_REQUIRED");
+			const trial = await tx.trialRun.findFirst({ where: { id: trialId, classId } });
+			check(trial && trial.id === trialId, 422, "TRIAL_NOT_FOUND");
+			check(trial.status === "completed", 409, "TRIAL_NOT_COMPLETED");
+		} else check(ruleVersion && eventRef, 422, "PUBLIC_REFERENCE_REQUIRED");
+
+		check(!ruleVersion?.includes("|") && !eventRef?.includes("|"), 422);
+		const references = { taskId, trialId, eventRef, ruleVersion, proposalId };
+		const identity = { kind, recipientType, recipientId, ...references, scope: classId };
+		// Preserve old keys and database collation. Only oversized keys, which
+		// previously could not be stored, use a fixed-length digest.
+		const legacy = businessKeyFor(identity);
+		const businessKey = legacy.length <= 191 ? legacy : "relay:" + hash(identity);
+		const existing = await tx.pointLedger.findFirst({
+			where: {
+				classId,
+				kind,
+				recipientType,
+				recipientId,
+				...references,
+				// One adopted proposal represents one contribution. A supplied
+				// label cannot create another credit for the same recipient.
+				ruleVersion: kind === "improvement" ? undefined : ruleVersion,
+				reversingOf: null,
+			},
 		});
-		check(proposal, 422, "PROPOSAL_NOT_FOUND");
-		ruleVersion = ruleVersion?.trim() || proposal.id;
-	} else if (kind === "verification") {
-		check(trialId?.trim() && eventRef?.trim(), 422, "VERIFICATION_REFERENCE_REQUIRED");
-		const trial = await db.trialRun.findFirst({ where: { id: trialId, classId } });
-		check(trial, 422, "TRIAL_NOT_FOUND");
-		trialId = trial.id;
-	} else if (kind === "public") {
-		check(ruleVersion?.trim() && eventRef?.trim(), 422, "PUBLIC_REFERENCE_REQUIRED");
-	}
-	const key = businessKeyFor({
-		kind,
-		recipientType: body.recipientType,
-		recipientId: body.recipientId,
-		taskId,
-		trialId,
-		eventRef,
-		ruleVersion,
-		proposalId,
-		scope: classId,
-	});
-	return db.$transaction(async (tx) => {
-		const existing = await tx.pointLedger.findUnique({ where: { businessKey: key } });
-		if (existing) return ledgerView(existing);
-		return ledgerView(
-			await tx.pointLedger.create({
-				data: {
-					schoolId: user.schoolId,
-					classId,
-					recipientType: body.recipientType,
-					recipientId: body.recipientId,
-					taskId,
-					ruleVersion,
-					proposalId,
-					trialId,
-					eventRef,
-					points,
-					kind,
-					reason: body.reason,
-					evidence: json(body.evidence ?? {}),
-					status: "pending",
-					businessKey: key,
-					operatorId: user.id,
-				},
-			}),
-		);
+		if (existing) {
+			check(existing.points === points, 409, "SETTLEMENT_CONFLICT");
+			if (kind === "improvement" && body.ruleVersion?.trim())
+				check(existing.ruleVersion === ruleVersion, 409, "SETTLEMENT_CONFLICT");
+			return ledgerView(existing);
+		}
+		const entry = await tx.pointLedger.create({
+			data: {
+				schoolId: user.schoolId,
+				classId,
+				recipientType,
+				recipientId,
+				...references,
+				points,
+				kind,
+				reason: body.reason,
+				evidence: json(body.evidence ?? {}),
+				status: "pending",
+				businessKey,
+				operatorId: user.id,
+			},
+		});
+		await audit(tx, user.id, entry.id, "relay.points.pending", { classId, kind, points });
+		return ledgerView(entry);
 	});
 }
 
@@ -1064,9 +1070,9 @@ function ledgerView(e: {
 }
 
 export async function reviewPoints(user: User, classId: string, entryId: string, input: unknown) {
-	check(isTeacherRole(await role(user, classId)), 403);
 	const body = c.pointsReview.parse(input);
-	return db.$transaction(async (tx) => {
+	return writeClass(user, classId, async (tx, actor) => {
+		check(isTeacherRole(actor.role), 403);
 		const entry = await tx.pointLedger.findFirst({ where: { id: entryId, classId } });
 		check(entry, 404);
 		check(entry.status === "pending", 409);
@@ -1075,6 +1081,7 @@ export async function reviewPoints(user: User, classId: string, entryId: string,
 				? await tx.improvementProposal.findFirst({ where: { id: entry.proposalId, classId } })
 				: null;
 			check(proposal, 422, "PROPOSAL_REQUIRED");
+			check(["pending_settlement", "adopted"].includes(proposal.status), 409, "INSUFFICIENT_TRIALS");
 			const trials = await tx.trialRun.findMany({
 				where: { proposalId: proposal.id, status: "completed" },
 			});
@@ -1085,9 +1092,14 @@ export async function reviewPoints(user: User, classId: string, entryId: string,
 			});
 			const memberSets = trials.map((t) => userIdsOf(roster, t.memberIds as string[]).join(","));
 			check(groups.size >= 2 && new Set(memberSets).size >= 2, 409, "INSUFFICIENT_TRIALS");
+			check(
+				!trials.some((t) => userIdsOf(roster, t.memberIds as string[]).includes(proposal.createdBy)),
+				409,
+				"SELF_VERIFICATION",
+			);
 			const checks = settlementChecks(entry.kind as PointKind, {
 				proposerIds: [proposal.createdBy],
-				trialGroupIds: trials.map((t) => t.groupLabel),
+				trialGroupIds: trials.flatMap((t) => userIdsOf(roster, t.memberIds as string[])),
 				verificationTrialIds: trials.map((t) => t.id),
 				verificationRef: entry.trialId ?? "",
 			});
@@ -1098,95 +1110,100 @@ export async function reviewPoints(user: User, classId: string, entryId: string,
 			where: { id: entryId },
 			data: { status: body.approve ? "approved" : "rejected", reviewerId: user.id },
 		});
+		await audit(tx, user.id, entry.id, "relay.points.reviewed", { classId, status: updated.status });
 		return ledgerView(updated);
 	});
 }
 
 export async function pointsSummary(user: User, classId: string) {
-	await role(user, classId);
-	const rows = await db.pointLedger.findMany({
-		where: { classId },
-		orderBy: { createdAt: "desc" },
-		take: 200,
+	return db.$transaction(async (tx) => {
+		const actor = await membership(user, classId, tx);
+		const staff = isTeacherRole(actor.role);
+		const where: Prisma.PointLedgerWhereInput = {
+			classId,
+			schoolId: user.schoolId,
+			...(staff
+				? {}
+				: { OR: [{ recipientType: "person", recipientId: user.id }, { recipientType: "class" }] }),
+		};
+		const rows = await tx.pointLedger.findMany({
+			where,
+			orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+			take: 200,
+		});
+		// History is a bounded window. Balances cover every booked row in
+		// the same database snapshot, including both halves of a reversal.
+		const amounts = await tx.pointLedger.groupBy({
+			by: ["recipientType", "recipientId"],
+			where: { ...where, status: { in: ["approved", "reversed"] } },
+			_sum: { points: true },
+		});
+		const totals = (type: string) =>
+			amounts
+				.filter((row) => row.recipientType === type)
+				.map((row) => ({ id: row.recipientId, points: row._sum.points ?? 0 }));
+		const appeals = await tx.pointAppeal.findMany({
+			where: { ledger: where, claimantId: staff ? undefined : user.id },
+			orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+			take: 100,
+		});
+		return {
+			persons: totals("person"),
+			groups: totals("group"),
+			public: totals("class").reduce((sum, row) => sum + row.points, 0),
+			entries: rows.map(ledgerView),
+			appeals: appeals.map((a) => ({
+				...a,
+				createdAt: a.createdAt.toISOString(),
+				decidedAt: a.decidedAt?.toISOString() ?? null,
+			})),
+		};
 	});
-	const s = summaries(rows.map(ledgerToEntry));
-	const appeals = await db.pointAppeal.findMany({
-		where: { ledger: { classId } },
-		orderBy: { createdAt: "desc" },
-		take: 100,
-	});
-	return {
-		...s,
-		entries: rows.map(ledgerView),
-		appeals: appeals.map((a) => ({
-			...a,
-			createdAt: a.createdAt.toISOString(),
-			decidedAt: a.decidedAt?.toISOString() ?? null,
-		})),
-	};
-}
-
-function ledgerToEntry(e: {
-	id: string;
-	businessKey: string;
-	kind: string;
-	points: number;
-	recipientType: string;
-	recipientId: string;
-	taskId: string | null;
-	ruleVersion: string | null;
-	trialId: string | null;
-	eventRef: string | null;
-	reason: string;
-	evidence: unknown;
-	status: string;
-	operatorId: string;
-	reviewerId: string | null;
-	createdAt: Date;
-}): LedgerEntry {
-	return {
-		id: e.id,
-		businessKey: e.businessKey,
-		kind: e.kind as PointKind,
-		points: e.points,
-		recipientType: e.recipientType as "person" | "group" | "class",
-		recipientId: e.recipientId,
-		taskId: e.taskId ?? undefined,
-		ruleVersion: e.ruleVersion ?? undefined,
-		trialId: e.trialId ?? undefined,
-		eventRef: e.eventRef ?? undefined,
-		reason: e.reason,
-		evidence: e.evidence as Record<string, unknown>,
-		status: e.status as LedgerEntry["status"],
-		operatorId: e.operatorId,
-		reviewerId: e.reviewerId ?? undefined,
-		createdAt: e.createdAt.toISOString(),
-	};
 }
 
 export async function appealPoints(user: User, classId: string, entryId: string, input: unknown) {
-	await role(user, classId);
 	const body = c.appealCreate.parse(input);
-	const entry = await db.pointLedger.findFirst({ where: { id: entryId, classId } });
-	check(entry, 404);
-	check(entry.status === "approved", 409, "NOT_SETTLED");
-	return db.pointAppeal.upsert({
-		where: { ledgerId: entryId },
-		create: { ledgerId: entryId, claimantId: user.id, reason: body.reason, status: "open" },
-		update: { reason: body.reason, status: "open" },
+	return writeClass(user, classId, async (tx, actor) => {
+		const entry = await tx.pointLedger.findFirst({ where: { id: entryId, classId } });
+		check(entry, 404);
+		check(
+			isTeacherRole(actor.role) ||
+				entry.recipientType === "class" ||
+				(entry.recipientType === "person" && entry.recipientId === user.id),
+			403,
+		);
+		check(entry.status === "approved" && !entry.reversingOf, 409, "NOT_SETTLED");
+		const previous = await tx.pointAppeal.findUnique({ where: { ledgerId: entry.id } });
+		if (previous) {
+			check(
+				previous.status === "open" && previous.claimantId === user.id && previous.reason === body.reason,
+				409,
+				"APPEAL_EXISTS",
+			);
+			return previous;
+		}
+		const appeal = await tx.pointAppeal.create({
+			data: { ledgerId: entry.id, claimantId: user.id, reason: body.reason, status: "open" },
+		});
+		await audit(tx, user.id, appeal.id, "relay.appeal.opened", { classId, entryId });
+		return appeal;
 	});
 }
 
 export async function decideAppeal(user: User, classId: string, appealId: string, input: unknown) {
-	check(isTeacherRole(await role(user, classId)), 403);
 	const body = c.appealDecide.parse(input);
-	return db.$transaction(async (tx) => {
+	return writeClass(user, classId, async (tx, actor) => {
+		check(isTeacherRole(actor.role), 403);
 		const appeal = await tx.pointAppeal.findUnique({
 			where: { id: appealId },
 			include: { ledger: true },
 		});
 		check(appeal && appeal.ledger.classId === classId, 404);
-		check(appeal.status === "open", 409);
+		check(
+			appeal.status === "open" && appeal.ledger.status === "approved" && !appeal.ledger.reversingOf,
+			409,
+		);
+		check(appeal.claimantId !== user.id, 403, "SELF_REVIEW");
 		const updated = await tx.pointAppeal.update({
 			where: { id: appealId },
 			data: { status: "resolved", decision: body.decision, decidedBy: user.id, decidedAt: new Date() },
@@ -1194,8 +1211,8 @@ export async function decideAppeal(user: User, classId: string, appealId: string
 		if (body.decision === "upheld") {
 			// 有依据的追加冲正：新增负值条目，原条目保留。
 			const entry = appeal.ledger;
-			const key = "rev|" + entry.businessKey + "|" + appealId;
-			await tx.pointLedger.create({
+			const key = "rev|" + entry.id;
+			const reversal = await tx.pointLedger.create({
 				data: {
 					schoolId: entry.schoolId,
 					classId: entry.classId,
@@ -1214,9 +1231,14 @@ export async function decideAppeal(user: User, classId: string, appealId: string
 			});
 			await tx.pointLedger.update({
 				where: { id: entry.id },
-				data: { status: "reversed", reversedBy: appealId },
+				data: { status: "reversed", reversedBy: reversal.id },
 			});
 		}
+		await audit(tx, user.id, appealId, "relay.appeal.decided", {
+			classId,
+			decision: body.decision,
+			reason: body.reason,
+		});
 		return updated;
 	});
 }

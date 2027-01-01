@@ -1293,7 +1293,7 @@ function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
       const payload: Record<string, string> = {
         kind,
         recipientType,
-        recipientId: recipientId.trim(),
+        recipientId: recipientType === "class" ? classId : recipientId.trim(),
         reason: reason.trim(),
       };
       if (kind === "duty") payload.taskId = taskId;
@@ -1402,7 +1402,7 @@ function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
                 </label>
                 <label>
                   {tr("对象标识")}
-                  {recipientType === "person" ? (
+                  {recipientType === "class" ? <span>{detail.name}</span> : recipientType === "person" ? (
                     <select
                       value={recipientId}
                       onChange={(e) => setRecipientId(e.target.value)}
@@ -1492,7 +1492,7 @@ function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
                 </label>
                 <button
                   className="primary"
-                  disabled={busy || !recipientId.trim() || !reason.trim() || !refsReady}
+                  disabled={busy || (recipientType !== "class" && !recipientId.trim()) || !reason.trim() || !refsReady}
                 >
                   {tr("登记待审积分")}
                 </button>
@@ -1527,7 +1527,7 @@ function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
                           </button>
                         </>
                       )}
-                      {e.status === "approved" && (
+                      {e.status === "approved" && !e.reversingOf && !points.data?.appeals.some(a => a.ledgerId === e.id) && (
                         <>
                           <input
                             className="relayInlineInput"
