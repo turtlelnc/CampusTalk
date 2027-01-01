@@ -10,6 +10,7 @@ test("switching language keeps the draft and survives reload", async ({
   await page.locator(".settings summary").click();
   await page.getByLabel("Language", { exact: true }).selectOption("zh-TW");
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-TW");
+  await page.getByRole("button", { name: "返回應用" }).click();
   await expect(page.getByLabel("訊息", { exact: true })).toHaveValue(draft);
   await expect(page.getByText("新會話", { exact: true }).first()).toBeVisible();
   await page.reload();
@@ -17,6 +18,7 @@ test("switching language keeps the draft and survives reload", async ({
   await page.locator(".settings summary").click();
   await page.getByLabel("語言", { exact: true }).selectOption("auto");
   await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
+  await page.getByRole("button", { name: "Back to app" }).click();
   await expect(page.getByRole("button", { name: "New chat" })).toBeVisible();
 });
 test("mobile sign in keeps typed credentials when changing languages", async ({

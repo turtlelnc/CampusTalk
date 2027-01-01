@@ -125,3 +125,13 @@ sends its selected locale in the optional Accept-Language header. The gateway
 maps en-US, zh-CN and zh-TW to fixed reply instructions. Other values use the
 language of the user's message. Original evidence and request identifiers
 keep their original values.
+
+## CampusTrace
+
+Under /api/v1, GET /trace returns preferences, revisions, effective grants,
+visible members, connections without credentials and pending proposals.
+POST /trace/action takes {revision, action}. Use revision for preferences
+and schoolRevision for school mutations. Reload on 409. POST /trace/catalog
+takes {source} and POST /trace/read takes {kind}. All require a session and
+writes retain CSRF protection. See [OpenAPI](../packages/contracts/openapi.yaml)
+and the [operator guide](campustrace.md).

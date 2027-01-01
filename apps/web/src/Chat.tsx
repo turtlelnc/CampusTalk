@@ -54,6 +54,8 @@ export function Chat({
   panel,
   links,
   campus,
+  guide,
+  plugins,
   drafts,
   source,
   modelId,
@@ -70,6 +72,8 @@ export function Chat({
   panel: (t: Task) => ReactNode;
   links: { id: string; status: string }[];
   campus: () => void;
+  guide: () => void;
+  plugins: { name: string; prompt: string; enabled: boolean }[];
   drafts: Map<string, Draft>;
   source?: { id: string; name: string; back: () => void };
   modelId: string;
@@ -253,9 +257,14 @@ export function Chat({
                     })}
                   </div>
                 ) : (
-                  <button className="connect" onClick={() => configure(true)}>
-                    {tr("连接 AI 助手")}
-                  </button>
+                  <>
+                    <button className="connect" onClick={() => configure(true)}>
+                      {tr("连接 AI 助手")}
+                    </button>
+                    <button className="linkSchool" onClick={guide}>
+                      {tr("新手引导")}
+                    </button>
+                  </>
                 )}
                 {!student && !ready("MSH") && !source && (
                   <button className="linkSchool" onClick={campus}>
@@ -380,6 +389,24 @@ export function Chat({
                 <X size={14} />
               </button>
             ))}
+            {plugins.some((p) => p.enabled) && (
+              <div className="shortcuts">
+                {plugins
+                  .filter((p) => p.enabled)
+                  .map((p) => (
+                    <button
+                      key={p.name}
+                      type="button"
+                      onClick={() => {
+                        type((old) => old + (old ? "\n" : "") + p.prompt);
+                        input.current?.focus();
+                      }}
+                    >
+                      {p.name}
+                    </button>
+                  ))}
+              </div>
+            )}
             <textarea
               aria-label={tr("消息")}
               rows={1}

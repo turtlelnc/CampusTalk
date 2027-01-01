@@ -1,3 +1,4 @@
+import { contextFor, traceToolAllowed } from "../trace.js";
 import { scope } from "../campus.js";
 import { permissions } from "../core.js";
 import { type Routes, page, fail } from "./routes.js";
@@ -74,7 +75,8 @@ export function catalogRoutes({ route, router }: Routes) {
 				.sort(
 					(a, b) =>
 						Number(configs.some((x) => x.provider === b)) -
-						Number(configs.some((x) => x.provider === a)),
+							Number(configs.some((x) => x.provider === a)) ||
+						Number(b === "deepseek") - Number(a === "deepseek"),
 				)
 				.map((id) => {
 					const cfg = configs.find((m) => m.provider === id);
@@ -119,10 +121,15 @@ export function catalogRoutes({ route, router }: Routes) {
 			})),
 		);
 	});
-	const tools = (u: User) => allowed(u).map(({ input: _, ...rest }) => rest);
-	route("get", "/tools", (u, _id, req) => page(req, tools(u)));
-	route("get", "/tools/:id", (u, id) => {
-		const t = tools(u).find((x) => x.id === id);
+	const tools = async (u: User) => {
+		const ctx = await contextFor(u);
+		return allowed(u)
+			.filter((t) => traceToolAllowed(t.name, ctx.scopes, ctx.history))
+			.map(({ input: _, ...rest }) => rest);
+	};
+	route("get", "/tools", async (u, _id, req) => page(req, await tools(u)));
+	route("get", "/tools/:id", async (u, id) => {
+		const t = (await tools(u)).find((x) => x.id === id);
 		check(t, 404);
 		return t;
 	});

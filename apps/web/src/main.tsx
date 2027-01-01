@@ -1,4 +1,4 @@
-import { Language } from "./Language";
+import { loadTrace, Plugins, Settings } from "./Trace";
 import { useSyncExternalStore } from "react";
 import { tr, subscribe, snapshot, locale } from "./i18n";
 import { Providers } from "./Providers";
@@ -11,7 +11,7 @@ import {
   Plus,
   MessagesSquare,
   Workflow,
-  Plug,
+  Puzzle,
   LogOut,
   Folder,
   RefreshCw,
@@ -52,6 +52,7 @@ import { TaskPanel } from "./Task";
 import "./style.css";
 import { Login, SchoolPanel } from "./School";
 import "./school.css";
+import "./trace.css";
 type Route = {
   page:
     | "空间"
@@ -60,12 +61,14 @@ type Route = {
     | "校园集成"
     | "模型提供商"
     | "MSH 作业"
-    | "MC 德育";
+    | "MC 德育"
+    | "插件";
   id?: string;
   sourceId?: string;
 };
 function initialRoute(): Route {
   if (sessionStorage.getItem("openCampus")) return { page: "校园集成" };
+  if (location.hash === "#plugins") return { page: "插件" };
   if (location.hash === "#tasks") return { page: "任务中心" };
   if (location.hash === "#spaces") return { page: "空间" };
   if (location.hash === "#msh") return { page: "MSH 作业" };
@@ -191,7 +194,10 @@ function Workspace({
       window.removeEventListener("online", refresh);
     };
   }, [refresh, reset]);
+  const trace = useData("trace", version, loadTrace);
+  const [settings, showSettings] = useState("");
   function go(r: Route) {
+    showSettings("");
     notify(false);
     if (r.page === "AI 会话") remember(r);
     history.replaceState(
@@ -199,18 +205,20 @@ function Workspace({
       "",
       location.pathname +
         location.search +
-        (r.page === "任务中心"
-          ? "#tasks"
-          : r.page === "MSH 作业"
-            ? "#msh"
-            : r.page === "MC 德育"
-              ? "#mc"
-              : r.id && (r.page === "空间" || r.page === "AI 会话")
-                ? "#" +
-                  (r.page === "空间" ? "spaces" : "sessions") +
-                  "/" +
-                  key(r.id)
-                : ""),
+        (r.page === "插件"
+          ? "#plugins"
+          : r.page === "任务中心"
+            ? "#tasks"
+            : r.page === "MSH 作业"
+              ? "#msh"
+              : r.page === "MC 德育"
+                ? "#mc"
+                : r.id && (r.page === "空间" || r.page === "AI 会话")
+                  ? "#" +
+                    (r.page === "空间" ? "spaces" : "sessions") +
+                    "/" +
+                    key(r.id)
+                  : ""),
     );
     select(r);
     toggle(false);
@@ -341,6 +349,18 @@ function Workspace({
             {tr("任务中心")}
             {!!active.length && <small>{active.length}</small>}
           </button>
+          <button
+            className={route.page === "插件" ? "on" : ""}
+            onClick={() => go({ page: "插件" })}
+          >
+            <Puzzle />
+            {tr("插件")}
+            {!!trace.data?.proposals.length && (
+              <small aria-label={tr("管理变更待审核")}>
+                {trace.data.proposals.length}
+              </small>
+            )}
+          </button>
           <input
             type="search"
             className="search"
@@ -389,40 +409,15 @@ function Workspace({
             ))}
         </nav>
         <details className="settings">
-          <summary>
+          <summary
+            onClick={(e) => {
+              e.preventDefault();
+              showSettings("account");
+            }}
+          >
             <Settings2 />
             {tr("设置")}
           </summary>
-          <Language />
-          {!student && (
-            <>
-              {" "}
-              <button
-                className={route.page === "校园集成" ? "on" : ""}
-                onClick={() => go({ page: "校园集成" })}
-              >
-                <Plug />
-                {tr("校园集成")}
-              </button>
-              {(["MSH 作业", "MC 德育"] as const).map((page) => (
-                <button
-                  key={page}
-                  className={route.page === page ? "on" : ""}
-                  onClick={() => go({ page })}
-                >
-                  <Plug />
-                  {tr(page)}
-                </button>
-              ))}
-            </>
-          )}{" "}
-          <button
-            className={route.page === "模型提供商" ? "on" : ""}
-            onClick={() => go({ page: "模型提供商" })}
-          >
-            <Settings2 />
-            {tr("模型提供商")}
-          </button>
         </details>
         <footer>
           <b>{user.slice(0, 1)}</b>
@@ -445,6 +440,18 @@ function Workspace({
           </button>
         </footer>
       </aside>
+      {settings && (
+        <Settings
+          initial={settings}
+          user={user}
+          student={student}
+          data={trace.data}
+          error={trace.error}
+          refresh={refresh}
+          close={() => showSettings("")}
+          go={(page) => go({ page })}
+        />
+      )}
       <main>
         <header className="bar">
           <button aria-label={tr("切换导航")} onClick={() => toggle(!menu)}>
@@ -534,8 +541,14 @@ function Workspace({
             <button className="primary" onClick={() => prompt("创建空间")}>
               {tr("创建第一个空间")}
             </button>
+          ) : route.page === "插件" ? (
+            <Load error={trace.error} retry={refresh}>
+              {trace.data && <Plugins data={trace.data} refresh={refresh} />}
+            </Load>
           ) : chat ? (
             <Chat
+              guide={() => showSettings("guide")}
+              plugins={trace.data?.personal.plugins ?? []}
               student={student}
               links={integrations.data ?? []}
               tasks={queue.filter((t) => route.id && t.session_id === route.id)}
@@ -562,7 +575,20 @@ function Workspace({
               {...live}
             />
           ) : route.page === "MSH 作业" || route.page === "MC 德育" ? (
-            <Workbench msh={route.page === "MSH 作业"} />
+            <>
+              <div className="segments">
+                {(["MSH 作业", "MC 德育"] as const).map((page) => (
+                  <button
+                    key={page}
+                    aria-pressed={route.page === page}
+                    onClick={() => go({ page })}
+                  >
+                    {tr(page)}
+                  </button>
+                ))}
+              </div>
+              <Workbench msh={route.page === "MSH 作业"} />
+            </>
           ) : route.page === "模型提供商" ? (
             <Providers {...live} onChat={() => go(lastChat)} />
           ) : route.page === "校园集成" ? (

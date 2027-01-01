@@ -1187,3 +1187,88 @@ test("model errors terminate without fake results", async () => {
 	expect(failed.status).toBe("failed");
 	expect(failed.artifacts).toEqual([]);
 });
+
+test("CampusTrace memory is opt-in, private and revision protected", async () => {
+	const initial = (await get("trace").expect(200)).body.data;
+	const action = {
+		op: "preferences",
+		value: { ...initial.personal, enabled: true, history: true, budget: 8 },
+	};
+	const save = { revision: initial.revision, action };
+	await post("trace/action", save).expect(200);
+	await post("trace/action", save).expect(409);
+	await settled(await start("记住：讲解时先给提示"));
+	const updated = (await get("trace")).body.data;
+	expect(updated.personal.memories).toEqual(["讲解时先给提示"]);
+	const { recall, contextFor } = await import("../src/trace.js");
+	expect((await contextFor(teacher)).memories).toEqual(["讲解时先给提示"]);
+	expect((await recall(teacher, "讲解时先给提示", "")).matches).toHaveLength(1);
+	expect((await get("trace", other)).text).not.toContain("讲解时先给提示");
+	await post("trace/action", {
+		revision: updated.revision,
+		action: { op: "preferences", value: initial.personal },
+	}).expect(200);
+	await expect(recall(teacher, "讲解时先给提示", "")).rejects.toMatchObject({
+		status: 403,
+	});
+});
+test("school ownership, scoped proposals, revocation and connector secrets", async () => {
+	const registered = await post(
+		"auth/register",
+		{ username: uid(), password: pw, kind: "school", schoolName: "校迹测试" },
+		"",
+	).expect(200);
+	const owner = registered.headers["set-cookie"][0].split(";")[0];
+	const username = uid();
+	await post("school/teachers", { username, password: pw }, owner).expect(200);
+	const delegated = await login(username);
+	const grant = { op: "grant", username, scopes: ["profile"] };
+	const apply = (token: string, revision: number, action: object) =>
+		post("trace/action", { revision, action }, token);
+	await apply(delegated, 0, grant).expect(403);
+	await apply(owner, 0, { ...grant, username: teacher.username }).expect(403);
+	await apply(owner, 0, grant).expect(200);
+	const link = {
+		op: "credential",
+		kind: "Notion",
+		url: "",
+		token: randomBytes(24).toString("hex"),
+	};
+	await apply(delegated, 1, link).expect(403);
+	const actor = await db.user.findUniqueOrThrow({ where: { username } });
+	const { proposeChange } = await import("../src/trace.js");
+	const draft = () =>
+		db.$transaction((tx) =>
+			proposeChange(tx, actor, { op: "rename", name: "新校名" }),
+		);
+	await draft();
+	const pending = (await get("trace", delegated)).body.data;
+	expect(pending.school).toBe("校迹测试");
+	const confirm = {
+		op: "confirm",
+		proposal: pending.proposals[0].id,
+		accept: true,
+	};
+	await apply(owner, 1, confirm).expect(404);
+	await apply(delegated, 1, confirm).expect(200);
+	await apply(delegated, 1, confirm).expect(404);
+	await draft();
+	const next = (await get("trace", delegated)).body.data;
+	expect(next.school).toBe("新校名");
+	await apply(owner, 2, { ...grant, scopes: [] }).expect(200);
+	await apply(delegated, 2, {
+		...confirm,
+		proposal: next.proposals[0].id,
+	}).expect(409);
+	await expect(draft()).rejects.toMatchObject({ status: 403 });
+	const linked = await apply(owner, 3, link).expect(200);
+	expect(linked.text).not.toContain(link.token);
+	expect(linked.body.data.connectors[0].kind).toBe("Notion");
+	await post("trace/read", { kind: "Notion" }, delegated).expect(403);
+	await apply(owner, 4, {
+		op: "connect",
+		kind: "REST",
+		url: "https://invalid.example",
+	}).expect(403);
+	await apply(owner, 4, { op: "disconnect", kind: "Notion" }).expect(200);
+});

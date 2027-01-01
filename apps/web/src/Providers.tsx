@@ -56,10 +56,9 @@ function Setup({
   close,
   refresh,
 }: { options: Choice[]; current?: Model; close: () => void } & Actions) {
-  const [provider, select] = useState(
-    current?.provider ?? options[0]?.provider,
-  );
-  const target = options.find((item) => item.provider === provider);
+  const [address, select] = useState(current?.baseURL ?? options[0]?.baseURL);
+  const target = options.find((item) => item.baseURL === address);
+  const provider = target?.provider ?? "";
   const { busy, error, run } = useWrite(refresh);
   const retain =
     current &&
@@ -94,18 +93,35 @@ function Setup({
           {tr("提供商")}
           <select
             required
-            value={provider}
+            value={address}
             onChange={(e) => select(e.target.value)}
           >
             {options.map((o) => (
-              <option key={o.provider} value={o.provider}>
-                {names().get(o.provider) ?? o.provider}
+              <option key={o.provider + o.baseURL} value={o.baseURL}>
+                {o.provider === "compatible"
+                  ? tr("自定义") + " · " + o.baseURL
+                  : (names().get(o.provider) ?? o.provider)}
               </option>
             ))}
+            {!options.some((o) => o.provider === "compatible") && (
+              <option value="custom">{tr("自定义")}</option>
+            )}
           </select>
         </label>
+        {address === "custom" && (
+          <p>{tr("请由部署管理员在 CT_MODEL_URLS 添加兼容地址。")}</p>
+        )}
         {target && (
-          <fieldset key={provider} disabled={busy}>
+          <fieldset key={address} disabled={busy}>
+            {provider === "deepseek" && (
+              <a
+                href="https://platform.deepseek.com/api_keys"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {tr("创建 DeepSeek API Key")} ↗
+              </a>
+            )}
             <details>
               <summary>{tr("服务地址")}</summary>
               {target.baseURL}
@@ -122,7 +138,7 @@ function Setup({
                     ? current.model
                     : ((
                         {
-                          deepseek: "deepseek-flash",
+                          deepseek: "deepseek-v4-flash",
                           openai: "gpt-4o-mini",
                           qwen: "qwen-plus",
                         } as Record<string, string>
