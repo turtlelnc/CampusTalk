@@ -2,7 +2,7 @@
 
 English | [简体中文](SECURITY_zh.md) · [README](README.md)
 
-CampusTalk is early-stage software. **Codex GPT6.3astra** assisted with
+CampusTalk is early-stage software. **Codex GPT6.3-Astra** assisted with
 development. AI-generated code and documentation can contain mistakes.
 Automated tests and AI assistance provide no assurance of an independent
 security audit. Review the exact revision and school policy before using real
