@@ -151,3 +151,7 @@ All routes are relative to `/api/v1` and require a session plus the usual CSRF h
 - `GET /classes/{id}/benefit?proposalId=…` returns net benefit or `needs_evidence`. Overlapping intervals are merged per person inside each trial, then summed across trials; missing hours or a missing original baseline yield `needs_evidence` instead of zero.
 - Rule time observations are stored as `{ at: ISO-8601 }`; `window` and `order` accept that object (and a bare ISO string) so complete time evidence yields pass or fail rather than `needs_evidence`.
 - See [OpenAPI](../packages/contracts/openapi.yaml) for request schemas.
+
+### Class writes and retries
+
+Send an optional stable `client_request_id` on duty, proposal and trial creation. The server scopes it by account, school, class and operation, and checks the normalized request on reuse. Replaying an unchanged request returns the existing resource. A conflicting payload returns 409. Use `expected_revision` for task actions and proposal transitions and refresh on conflict. Class detail includes `myMemberId` (empty for an administrator without an assignment identity). Only the current assignee or class teaching staff can read a duty. Teacher status requires the corresponding account type. Only the author or teaching staff may submit a proposal for approval. Staff record trial evidence and decide subsequent transitions.

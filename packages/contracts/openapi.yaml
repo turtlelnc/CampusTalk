@@ -7457,6 +7457,9 @@ paths:
             schema:
               type: object
               properties:
+                client_request_id:
+                  type: string
+                  pattern: ^[a-zA-Z0-9_-]{1,100}$
                 template:
                   type: string
                   pattern: ^[a-zA-Z0-9_-]{1,100}$
@@ -7583,6 +7586,10 @@ paths:
             schema:
               type: object
               properties:
+                expected_revision:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 9007199254740991
                 action:
                   type: string
                   enum:
@@ -7681,6 +7688,9 @@ paths:
             schema:
               type: object
               properties:
+                client_request_id:
+                  type: string
+                  pattern: ^[a-zA-Z0-9_-]{1,100}$
                 template:
                   type: string
                   pattern: ^[a-zA-Z0-9_-]{1,100}$
@@ -8025,6 +8035,10 @@ paths:
             schema:
               type: object
               properties:
+                expected_revision:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 9007199254740991
                 status:
                   type: string
                   enum:
@@ -8104,6 +8118,9 @@ paths:
             schema:
               type: object
               properties:
+                client_request_id:
+                  type: string
+                  pattern: ^[a-zA-Z0-9_-]{1,100}$
                 groupLabel:
                   type: string
                   minLength: 1

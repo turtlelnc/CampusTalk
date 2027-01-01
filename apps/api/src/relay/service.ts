@@ -1,6 +1,6 @@
 import type { User } from "@prisma/client";
 import { z } from "zod";
-import { db, check, json, type Tx } from "../core.js";
+import { db, check, json, audit, create, hash, uid, type Tx } from "../core.js";
 import { Prisma } from "@prisma/client";
 import * as c from "./contracts.js";
 import { metrics, type Rule, type Step } from "./rule.js";
@@ -20,57 +20,96 @@ import { templates, templateById } from "./templates.js";
 // CampusRelay 领域服务：任务与排班、规则版本与试行、交接与验证、积分与申诉。
 // REST 动作、Agent 工具和界面复用同一业务校验；服务器决定能力，不靠隐藏按钮授权。
 
-export type RelayRole =
-	| "HOMEROOM"
-	| "SUBJECT_TEACHER"
-	| "REP"
-	| "MONITOR"
-	| "MEMBER";
+export type RelayRole = "HOMEROOM" | "SUBJECT_TEACHER" | "REP" | "MONITOR" | "MEMBER";
 
-type MemberView = {
-	id: string;
-	classId: string;
-	userId: string;
-	role: string;
-	label: string | null;
-	active: boolean;
-	untilAt: Date | null;
-};
+const isTeacherRole = (r: string) => r === "HOMEROOM" || r === "SUBJECT_TEACHER";
 
-// 统一的班级身份解析：校验班级属于本人学校、成员在岗且未过期；
-// 同校学校管理员即使缺少 ClassMember 记录，也按班主任处理（id 为空，不参与任务分派）。
-async function membership(user: User, classId: string): Promise<MemberView> {
-	const room = await db.classRoom.findUnique({ where: { id: classId } });
-	check(room && room.schoolId === user.schoolId, 403, "NOT_CLASS_MEMBER");
-	const member = await db.classMember.findFirst({
-		where: { classId, userId: user.id },
+function effectiveRole(account: string, assigned: string): RelayRole {
+	if (account === "SCHOOL_ADMIN") return "HOMEROOM";
+	if (isTeacherRole(assigned) && account !== "TEACHER") return "MEMBER";
+	return c.memberInput.shape.role.parse(assigned);
+}
+
+async function membership(user: User, classId: string, tx: Tx = db) {
+	const room = await tx.classRoom.findFirst({
+		where: { id: classId, schoolId: user.schoolId },
+		select: { id: true },
 	});
-	if (member) {
-		check(member.active, 403, "MEMBER_INACTIVE");
-		check(!member.untilAt || member.untilAt.getTime() > Date.now(), 403, "TERM_EXPIRED");
-		return member;
+	check(room, 403, "NOT_CLASS_MEMBER");
+	const member = await tx.classMember.findUnique({
+		where: { classId_userId: { classId, userId: user.id } },
+	});
+	if (!member) {
+		check(user.role === "SCHOOL_ADMIN", 403, "NOT_CLASS_MEMBER");
+		return { id: "", role: "HOMEROOM" as const };
 	}
-	if (user.role === "SCHOOL_ADMIN")
-		return {
-			id: "",
-			classId,
-			userId: user.id,
-			role: "HOMEROOM",
-			label: null,
-			active: true,
-			untilAt: null,
-		};
-	check(false, 403, "NOT_CLASS_MEMBER");
+	check(member.active, 403, "MEMBER_INACTIVE");
+	check(!member.untilAt || member.untilAt.getTime() > Date.now(), 403, "TERM_EXPIRED");
+	return { id: member.id, role: effectiveRole(user.role, member.role) };
 }
 
 async function role(user: User, classId: string) {
-	const member = await membership(user, classId);
-	check(member.active, 403);
-	if (user.role === "SCHOOL_ADMIN") return "HOMEROOM" as const;
-	return member.role as RelayRole;
+	return (await membership(user, classId)).role;
 }
 
-const isTeacherRole = (r: RelayRole) => r === "HOMEROOM" || r === "SUBJECT_TEACHER";
+// Lock before the first consistent read. Membership changes and mutations of the
+// same class share this order. No network or model calls inside the transaction.
+async function writeClass<T>(
+	user: User,
+	classId: string,
+	work: (tx: Tx, actor: { id: string; role: RelayRole }) => Promise<T>,
+) {
+	return db.$transaction(async (tx) => {
+		await tx.$queryRaw`SELECT id FROM ClassRoom WHERE id = ${classId} AND schoolId = ${user.schoolId} FOR UPDATE`;
+		const actor = await tx.user.findFirst({
+			where: { id: user.id, active: true, schoolId: user.schoolId, role: user.role },
+		});
+		check(actor, 403);
+		return work(tx, await membership(actor, classId, tx));
+	});
+}
+
+// A class lock serializes creation and replay. Persist only identifiers and a
+// fingerprint so a replay always reads the resource under current permissions.
+async function creation(
+	tx: Tx,
+	user: User,
+	classId: string,
+	operation: string,
+	body: { client_request_id?: string },
+) {
+	const id = uid();
+	if (!body.client_request_id) return { id, replay: false };
+	const dedupe = hash(["relay", user.schoolId, user.id, classId, operation, body.client_request_id]);
+	const fingerprint = hash(body);
+	const previous = await tx.document.findUnique({ where: { dedupe }, select: { body: true } });
+	if (previous) {
+		const prior = z.object({ id: c.id, fingerprint: c.id }).parse(previous.body);
+		check(prior.fingerprint === fingerprint);
+		return { id: prior.id, replay: true };
+	}
+	await create(tx, user.id, "relay-request", { id, fingerprint }, classId, uid(), dedupe);
+	return { id, replay: false };
+}
+
+async function activeMember(
+	tx: Tx,
+	classId: string,
+	schoolId: string,
+	ref: { id: string } | { userId: string },
+) {
+	const member = await tx.classMember.findFirst({
+		where: {
+			...ref,
+			classId,
+			active: true,
+			user: { active: true, schoolId },
+			OR: [{ untilAt: null }, { untilAt: { gt: new Date() } }],
+		},
+	});
+	check(member, 422, "INACTIVE_MEMBER");
+	return member;
+}
 
 // 将 ClassMember.id 列表解析为去重后的 User.id 列表，用于独立性判定（与提案人 User.id 比较）。
 function userIdsOf(rows: { id: string; userId: string }[], ids: string[]) {
@@ -105,12 +144,12 @@ export async function listClasses(user: User) {
 			name: r.class.name,
 			grade: r.class.grade,
 			timezone: r.class.timezone,
-			myRole: (user.role === "SCHOOL_ADMIN" ? "HOMEROOM" : r.role) as RelayRole,
+			myRole: effectiveRole(user.role, r.role),
 		});
 	}
 	if (user.role === "SCHOOL_ADMIN")
 		for (const room of await db.classRoom.findMany({
-			where: { schoolId: user.schoolId },
+			where: { schoolId: user.schoolId, members: { none: { userId: user.id } } },
 			orderBy: { createdAt: "asc" },
 		}))
 			if (!seen.has(room.id)) {
@@ -136,20 +175,16 @@ export async function createClass(user: User, input: unknown) {
 			grade: body.grade,
 			timezone: body.timezone,
 			createdBy: user.id,
-		},
-	});
-	await db.classMember.create({
-		data: {
-			classId: room.id,
-			userId: user.id,
-			role: user.role === "SCHOOL_ADMIN" ? "HOMEROOM" : "SUBJECT_TEACHER",
+			members: {
+				create: { userId: user.id, role: user.role === "SCHOOL_ADMIN" ? "HOMEROOM" : "SUBJECT_TEACHER" },
+			},
 		},
 	});
 	return classView(user, room.id);
 }
 
 export async function classView(user: User, classId: string) {
-	await role(user, classId);
+	const actor = await membership(user, classId);
 	const room = await db.classRoom.findUnique({ where: { id: classId } });
 	check(room, 404);
 	const members = await db.classMember.findMany({
@@ -158,6 +193,7 @@ export async function classView(user: User, classId: string) {
 	});
 	return {
 		...room,
+		myMemberId: actor.id,
 		members: members.map((m) => ({
 			id: m.id,
 			userId: m.userId,
@@ -171,37 +207,46 @@ export async function classView(user: User, classId: string) {
 }
 
 export async function addMember(user: User, classId: string, input: unknown) {
-	check(isTeacherRole(await role(user, classId)), 403);
 	const body = c.memberInput.parse(input);
-	const target = await db.user.findFirst({
-		where: { username: body.username, schoolId: user.schoolId },
-	});
-	check(target, 404);
-	return db.classMember.upsert({
-		where: { classId_userId: { classId, userId: target.id } },
-		create: {
-			classId,
-			userId: target.id,
+	return writeClass(user, classId, async (tx, actor) => {
+		check(isTeacherRole(actor.role), 403);
+		const target = await tx.user.findFirst({
+			where: { username: body.username, schoolId: user.schoolId, active: true },
+		});
+		check(target, 404);
+		check(effectiveRole(target.role, body.role) === body.role, 403);
+		const values = {
 			role: body.role,
 			label: body.label ?? target.username,
-			untilAt: body.untilAt ? new Date(body.untilAt) : null,
-		},
-		update: { role: body.role, active: true, label: body.label ?? target.username },
+			untilAt: body.untilAt ? new Date(body.untilAt) : undefined,
+		};
+		const member = await tx.classMember.upsert({
+			where: { classId_userId: { classId, userId: target.id } },
+			create: { classId, userId: target.id, ...values },
+			update: { ...values, active: true },
+		});
+		await audit(tx, user.id, member.id, "relay.member.added", { classId, role: body.role });
+		return member;
 	});
 }
 
 export async function updateMember(user: User, classId: string, memberId: string, input: unknown) {
-	check(isTeacherRole(await role(user, classId)), 403);
 	const body = c.memberUpdate.parse(input);
-	const member = await db.classMember.findFirst({ where: { id: memberId, classId } });
-	check(member, 404);
-	return db.classMember.update({
-		where: { id: memberId },
-		data: {
-			role: body.role ?? member.role,
-			active: body.active ?? member.active,
-			label: body.label ?? member.label,
-		},
+	return writeClass(user, classId, async (tx, actor) => {
+		check(isTeacherRole(actor.role), 403);
+		const member = await tx.classMember.findFirst({
+			where: { id: memberId, classId },
+			include: { user: { select: { role: true, schoolId: true } } },
+		});
+		check(member && member.user.schoolId === user.schoolId, 404);
+		if (body.role) check(effectiveRole(member.user.role, body.role) === body.role, 403);
+		check(member.user.role !== "SCHOOL_ADMIN" || user.role === "SCHOOL_ADMIN", 403);
+		await audit(tx, user.id, memberId, "relay.member.updated", {
+			classId,
+			role: body.role,
+			active: body.active,
+		});
+		return tx.classMember.update({ where: { id: memberId }, data: body });
 	});
 }
 
@@ -229,17 +274,31 @@ export async function activeRule(user: User, classId: string, template: string) 
 		where: { classId, template, status: "active" },
 		orderBy: { version: "desc" },
 	});
-	if (saved) return { saved: true, rule: c.ruleSchema.parse(saved.body), id: saved.id, version: saved.version, title: saved.title };
-	return { saved: false, rule: templateById(template).defaultRule, id: "", version: 0, title: templateById(template).defaultRule.title };
+	if (saved)
+		return {
+			saved: true,
+			rule: c.ruleSchema.parse(saved.body),
+			id: saved.id,
+			version: saved.version,
+			title: saved.title,
+		};
+	return {
+		saved: false,
+		rule: templateById(template).defaultRule,
+		id: "",
+		version: 0,
+		title: templateById(template).defaultRule.title,
+	};
 }
 
 export async function saveRule(user: User, classId: string, input: unknown) {
-	check(isTeacherRole(await role(user, classId)), 403);
 	const body = c.ruleSave.parse(input);
 	const rule = c.ruleSchema.parse(body.rule);
 	check(rule.template === body.template, 422);
 	const status = body.status ?? "active";
-	return db.$transaction(async (tx) => {
+	return writeClass(user, classId, async (tx, actor) => {
+		check(isTeacherRole(actor.role), 403);
+		templateById(body.template);
 		// 只有新版本激活时才替换生效规则；保存草稿不得让当前规则失效或回退到默认规则。
 		if (status === "active")
 			await tx.workflowRule.updateMany({
@@ -251,6 +310,7 @@ export async function saveRule(user: User, classId: string, input: unknown) {
 			orderBy: { version: "desc" },
 		});
 		const version = (latest?.version ?? 0) + 1;
+		await audit(tx, user.id, classId, "relay.rule.saved", { template: body.template, version, status });
 		return tx.workflowRule.create({
 			data: {
 				classId,
@@ -307,7 +367,6 @@ async function taskEvent(tx: Tx, taskId: string, seq: number, type: string, payl
 }
 
 export async function createTask(user: User, classId: string, input: unknown) {
-	check(isTeacherRole(await role(user, classId)), 403);
 	const body = c.taskCreate.parse(input);
 	const template = templateById(body.template);
 	const payload = {
@@ -317,35 +376,60 @@ export async function createTask(user: User, classId: string, input: unknown) {
 		escalated: false,
 		targetItems: body.targetItems ?? template.targetItems ?? [],
 	};
-	const task = await db.relayTask.create({
-		data: {
-			classId,
-			schoolId: user.schoolId,
-			template: body.template,
-			title: body.title ?? template.title,
-			status: body.assigneeId ? "assigned" : "draft",
-			payload: json(payload),
-			recurrence: body.recurrence ? json(body.recurrence) : Prisma.JsonNull,
-			dueAt: body.dueAt ? new Date(body.dueAt) : null,
-			assigneeId: body.assigneeId ?? null,
-			createdBy: user.id,
-		},
+	return writeClass(user, classId, async (tx, actor) => {
+		check(isTeacherRole(actor.role), 403);
+		const request = await creation(tx, user, classId, "duty", body);
+		if (request.replay)
+			return taskDetail(tx, await tx.relayTask.findFirstOrThrow({ where: { id: request.id, classId } }));
+		if (body.assigneeId) await activeMember(tx, classId, user.schoolId, { id: body.assigneeId });
+		if (body.rotation?.length) {
+			const roster = await tx.classMember.count({
+				where: {
+					classId,
+					id: { in: body.rotation },
+					active: true,
+					user: { schoolId: user.schoolId, active: true },
+					OR: [{ untilAt: null }, { untilAt: { gt: new Date() } }],
+				},
+			});
+			check(roster === body.rotation.length, 422, "INACTIVE_MEMBER");
+		}
+		const task = await tx.relayTask.create({
+			data: {
+				id: request.id,
+				classId,
+				schoolId: user.schoolId,
+				template: body.template,
+				title: body.title ?? template.title,
+				status: body.assigneeId ? "assigned" : "draft",
+				payload: json(payload),
+				recurrence: body.recurrence ? json(body.recurrence) : Prisma.JsonNull,
+				dueAt: body.dueAt ? new Date(body.dueAt) : null,
+				assigneeId: body.assigneeId ?? null,
+				createdBy: user.id,
+			},
+		});
+		await taskEvent(tx, task.id, 1, "task.created", { by: user.id, title: task.title });
+		if (task.status === "assigned")
+			await taskEvent(tx, task.id, 2, "task.assigned", { assigneeId: task.assigneeId });
+		return taskDetail(tx, task);
 	});
-	await taskEvent(db, task.id, 1, "task.created", { by: user.id, title: task.title });
-	if (task.status === "assigned")
-		await taskEvent(db, task.id, 2, "task.assigned", { assigneeId: task.assigneeId });
-	return taskView(user, classId, task.id);
 }
 
 export async function listTasks(user: User, classId: string, query: Record<string, unknown>) {
-	await role(user, classId);
+	const actor = await membership(user, classId);
 	const { status, template, assigneeId } = query;
+	if (!isTeacherRole(actor.role) && assigneeId && assigneeId !== actor.id) return [];
 	const rows = await db.relayTask.findMany({
 		where: {
 			classId,
 			...(typeof status === "string" ? { status } : {}),
 			...(typeof template === "string" ? { template } : {}),
-			...(typeof assigneeId === "string" ? { assigneeId } : {}),
+			assigneeId: isTeacherRole(actor.role)
+				? typeof assigneeId === "string"
+					? assigneeId
+					: undefined
+				: actor.id,
 		},
 		orderBy: [{ dueAt: "asc" }, { createdAt: "desc" }],
 		take: 100,
@@ -379,18 +463,24 @@ function taskShape(t: {
 }
 
 export async function taskView(user: User, classId: string, taskId: string) {
-	await role(user, classId);
+	const actor = await membership(user, classId);
 	const task = await db.relayTask.findFirst({ where: { id: taskId, classId } });
 	check(task, 404);
-	const events = await db.relayEvent.findMany({
+	check(isTeacherRole(actor.role) || actor.id === task.assigneeId, 403);
+	return taskDetail(db, task);
+}
+
+async function taskDetail(tx: Tx, task: import("@prisma/client").RelayTask) {
+	const taskId = task.id;
+	const events = await tx.relayEvent.findMany({
 		where: { taskId },
-		orderBy: { seq: "asc" },
+		orderBy: { seq: "desc" },
 		take: 200,
 	});
 	return {
 		...taskShape(task),
-		last_seq: events.length ? events[events.length - 1].seq : 0,
-		events: events.map((e) => ({
+		last_seq: events.length ? events[0].seq : 0,
+		events: events.reverse().map((e) => ({
 			seq: e.seq,
 			type: e.type,
 			timestamp: e.timestamp.toISOString(),
@@ -401,35 +491,44 @@ export async function taskView(user: User, classId: string, taskId: string) {
 
 // 班务任务动作：分派、接单、登记事实、提交佐证、核验、补证、异常升级、交接、取消。
 export async function taskAction(user: User, classId: string, taskId: string, input: unknown) {
-	const r = await role(user, classId);
 	const body = c.taskAction.parse(input);
-	await db.$transaction(async (tx) => {
-		await tx.$queryRaw`SELECT id FROM RelayTask WHERE id = ${taskId} AND classId = ${classId} FOR UPDATE`;
+	return writeClass(user, classId, async (tx, me) => {
+		const r = me.role;
 		const task = await tx.relayTask.findFirst({ where: { id: taskId, classId } });
 		check(task, 404);
 		const payload = task.payload as Record<string, unknown>;
-		const events = await tx.relayEvent.count({ where: { taskId } });
-		const seq = events + 1;
+		const last = await tx.relayEvent.findFirst({
+			where: { taskId },
+			orderBy: { seq: "desc" },
+			select: { seq: true },
+		});
+		const seq = (last?.seq ?? 0) + 1;
 		const emit = (type: string, data: object) => taskEvent(tx, taskId, seq, type, data);
 		const transition = (status: string, event: string, data: object) =>
 			tx.relayTask
-				.update({ where: { id: taskId }, data: { status, revision: { increment: 1 } } })
+				.update({ where: { id: taskId }, data: { status } })
 				.then(() => taskEvent(tx, taskId, seq, event, data));
-		const me = await membership(user, classId);
+		const open = !["completed", "cancelled"].includes(task.status);
 		const allowed: Record<string, boolean> = {
 			assign: isTeacherRole(r) && task.status === "draft",
-			reassign: isTeacherRole(r) && task.status !== "completed" && task.status !== "cancelled",
+			reassign: isTeacherRole(r) && open,
 			start: task.status === "assigned" && task.assigneeId === me.id,
-			submit_evidence:
-				["running", "needs_evidence"].includes(task.status) && task.assigneeId === me.id,
-			verify: isTeacherRole(r) && ["needs_verification", "needs_evidence"].includes(task.status),
+			submit_evidence: ["running", "needs_evidence"].includes(task.status) && task.assigneeId === me.id,
+			verify: isTeacherRole(r) && task.status === "needs_verification",
 			request_help: task.assigneeId === me.id && ["assigned", "running"].includes(task.status),
-			report_issue: task.assigneeId === me.id && task.status !== "cancelled",
-			handover: task.assigneeId === me.id && task.status !== "completed" && task.status !== "cancelled",
-			rotate: isTeacherRole(r) && task.status !== "cancelled",
-			cancel: isTeacherRole(r) && task.status !== "completed" && task.status !== "cancelled",
+			report_issue: task.assigneeId === me.id && open,
+			handover: task.assigneeId === me.id && open,
+			rotate: isTeacherRole(r) && open,
+			cancel: isTeacherRole(r) && open,
 		};
 		check(allowed[body.action], 403);
+		if (body.expected_revision !== undefined) check(task.revision === body.expected_revision);
+		if (["assign", "reassign", "rotate", "handover"].includes(body.action)) {
+			const id = c.id.parse(body.assigneeId);
+			check(id !== task.assigneeId, 409, "SAME_ASSIGNEE");
+			await activeMember(tx, classId, user.schoolId, { id });
+		}
+		await tx.relayTask.update({ where: { id: taskId }, data: { revision: { increment: 1 } } });
 		switch (body.action) {
 			case "assign": {
 				await tx.relayTask.update({
@@ -442,7 +541,7 @@ export async function taskAction(user: User, classId: string, taskId: string, in
 			case "reassign": {
 				await tx.relayTask.update({
 					where: { id: taskId },
-					data: { assigneeId: c.id.parse(body.assigneeId) },
+					data: { assigneeId: c.id.parse(body.assigneeId), status: "assigned" },
 				});
 				await emit("task.reassigned", { from: task.assigneeId, to: body.assigneeId, by: user.id });
 				break;
@@ -453,6 +552,7 @@ export async function taskAction(user: User, classId: string, taskId: string, in
 			}
 			case "submit_evidence": {
 				const evidence = c.evidenceInput.parse(body.evidence);
+				check(evidence.note?.trim() || evidence.count !== undefined || evidence.items?.length, 422);
 				const list = (payload.evidence as unknown[]) ?? [];
 				payload.evidence = [...list, { by: user.id, at: new Date().toISOString(), ...evidence }];
 				await tx.relayTask.update({
@@ -463,6 +563,7 @@ export async function taskAction(user: User, classId: string, taskId: string, in
 				break;
 			}
 			case "verify": {
+				check(body.pass !== undefined, 422);
 				const next = body.pass ? "completed" : "needs_evidence";
 				await tx.relayTask.update({
 					where: { id: taskId },
@@ -508,8 +609,9 @@ export async function taskAction(user: User, classId: string, taskId: string, in
 				break;
 			}
 		}
+		const updated = await tx.relayTask.findUniqueOrThrow({ where: { id: taskId } });
+		return taskDetail(tx, updated);
 	});
-	return taskView(user, classId, taskId);
 }
 
 // ---- 改进提案与交接 ----
@@ -518,35 +620,55 @@ export async function proposeImprovement(user: User, classId: string, input: unk
 	const body = c.proposalCreate.parse(input);
 	const current = await activeRule(user, classId, body.template);
 	const candidate = c.ruleSchema.parse(body.candidate);
+	check(candidate.template === body.template, 422);
 	const items = all181(body.targetItems?.length ? body.targetItems : targetIds());
 	const m = metrics(candidate, items);
 	const costBefore = current.rule.steps.reduce((n: number, s: Step) => n + s.manualMinutes, 0);
 	const costAfter = candidate.steps.reduce((n: number, s: Step) => n + s.manualMinutes, 0);
 	const diff = {
-		removed: current.rule.steps.filter((s: Step) => !candidate.steps.some((x) => x.id === s.id)).map((s) => s.id),
-		added: candidate.steps.filter((s: Step) => !current.rule.steps.some((x) => x.id === s.id)).map((s) => s.id),
+		removed: current.rule.steps
+			.filter((s: Step) => !candidate.steps.some((x) => x.id === s.id))
+			.map((s) => s.id),
+		added: candidate.steps
+			.filter((s: Step) => !current.rule.steps.some((x) => x.id === s.id))
+			.map((s) => s.id),
 		minutesBefore: costBefore,
 		minutesAfter: costAfter,
 		verification: m,
 	};
-	const proposal = await db.improvementProposal.create({
-		data: {
-			classId,
-			schoolId: user.schoolId,
-			template: body.template,
-			title: body.title,
-			originalVersion: current.version,
-			candidate: json(candidate),
-			diff: json(diff),
-			expectedBenefit: body.expectedBenefit ? json(body.expectedBenefit) : Prisma.JsonNull,
-			risk: body.risk ? json(body.risk) : Prisma.JsonNull,
-			evidenceRequirements: body.evidenceRequirements ? json(body.evidenceRequirements) : Prisma.JsonNull,
-			rollback: body.rollback ? json(body.rollback) : Prisma.JsonNull,
-			status: "proposed",
-			createdBy: user.id,
-		},
+	return writeClass(user, classId, async (tx) => {
+		const request = await creation(tx, user, classId, "proposal", body);
+		if (request.replay)
+			return proposalView(
+				await tx.improvementProposal.findFirstOrThrow({ where: { id: request.id, classId } }),
+			);
+		const active = await tx.workflowRule.findFirst({
+			where: { classId, template: body.template, status: "active" },
+		});
+		check((active?.version ?? 0) === current.version, 409, "RULE_CHANGED");
+		const proposal = await tx.improvementProposal.create({
+			data: {
+				id: request.id,
+				classId,
+				schoolId: user.schoolId,
+				template: body.template,
+				title: body.title,
+				originalVersion: current.version,
+				candidate: json(candidate),
+				diff: json(diff),
+				expectedBenefit: body.expectedBenefit ? json(body.expectedBenefit) : Prisma.JsonNull,
+				risk: body.risk ? json(body.risk) : Prisma.JsonNull,
+				evidenceRequirements: body.evidenceRequirements
+					? json(body.evidenceRequirements)
+					: Prisma.JsonNull,
+				rollback: body.rollback ? json(body.rollback) : Prisma.JsonNull,
+				status: "proposed",
+				createdBy: user.id,
+			},
+		});
+		await audit(tx, user.id, proposal.id, "relay.proposal.created", { classId });
+		return proposalView(proposal);
 	});
-	return proposalView(proposal);
 }
 
 function proposalView(p: {
@@ -591,10 +713,14 @@ export async function listProposals(user: User, classId: string) {
 }
 
 // 提案生命周期：逐一限定合法转换、责任人、权限、守卫和审计。
-export async function proposalTransition(user: User, classId: string, proposalId: string, input: unknown) {
-	const r = await role(user, classId);
+export async function proposalTransition(
+	user: User,
+	classId: string,
+	proposalId: string,
+	input: unknown,
+) {
 	const body = c.proposalTransition.parse(input);
-	return db.$transaction(async (tx) => {
+	return writeClass(user, classId, async (tx, actor) => {
 		const p = await tx.improvementProposal.findFirst({ where: { id: proposalId, classId } });
 		check(p, 404);
 		const transitions: Record<string, string[]> = {
@@ -608,15 +734,25 @@ export async function proposalTransition(user: User, classId: string, proposalId
 			superseded: [],
 		};
 		// 权限先于状态机：需要教师审批的转换先行校验，不向未授权者泄露状态机。
-		if (["trial", "pending_settlement", "adopted"].includes(body.status))
-			check(isTeacherRole(r), 403);
+		check(
+			isTeacherRole(actor.role) || (body.status === "pending_approval" && p.createdBy === user.id),
+			403,
+		);
+		if (body.expected_revision !== undefined) check(body.expected_revision === p.revision);
+		if (body.status === "trial" || body.status === "adopted") {
+			const active = await tx.workflowRule.findFirst({
+				where: { classId, template: p.template, status: "active" },
+			});
+			check((active?.version ?? 0) === p.originalVersion, 409, "RULE_CHANGED");
+		}
 		check(transitions[p.status].includes(body.status), 409, "INVALID_TRANSITION");
-		if (body.status === "trial") {
+		if (body.status === "trial" || body.status === "adopted") {
 			const candidate = c.ruleSchema.parse(p.candidate);
+			check(candidate.template === p.template, 422);
 			const m = metrics(candidate, all181());
 			check(m.misplace === 0, 409, "UNSAFE_RULE");
 		}
-		if (body.status === "adopted") {
+		if (body.status === "pending_settlement" || body.status === "adopted") {
 			const trials = await tx.trialRun.findMany({
 				where: { proposalId, status: "completed" },
 				orderBy: { version: "asc" },
@@ -628,11 +764,15 @@ export async function proposalTransition(user: User, classId: string, proposalId
 				where: { classId },
 				select: { id: true, userId: true },
 			});
-			const memberSets = trials.map((t) =>
-				userIdsOf(roster, t.memberIds as string[]).join(","),
-			);
+			const memberSets = trials.map((t) => userIdsOf(roster, t.memberIds as string[]).join(","));
 			check(new Set(memberSets).size >= 2, 409, "SAME_MEMBERS");
-			// 采纳后替换生效规则为新版本。
+			check(
+				!(await tx.trialRun.count({ where: { proposalId, status: { in: ["running", "assigned"] } } })),
+				409,
+				"OPEN_TRIALS",
+			);
+		}
+		if (body.status === "adopted") {
 			const candidate = c.ruleSchema.parse(p.candidate);
 			await tx.workflowRule.updateMany({
 				where: { classId, template: p.template, status: "active" },
@@ -658,54 +798,76 @@ export async function proposalTransition(user: User, classId: string, proposalId
 			where: { id: proposalId },
 			data: { status: body.status, revision: { increment: 1 } },
 		});
+		await audit(tx, user.id, p.id, "relay.proposal.transition", {
+			classId,
+			from: p.status,
+			to: body.status,
+			revision: updated.revision,
+		});
 		return proposalView(updated);
 	});
 }
 
 export async function createTrial(user: User, classId: string, proposalId: string, input: unknown) {
-	await role(user, classId);
 	const body = c.trialCreate.parse(input);
-	const p = await db.improvementProposal.findFirst({ where: { id: proposalId, classId } });
-	check(p, 404);
-	check(p.status === "trial", 409, "NOT_IN_TRIAL");
-	const version = (await db.trialRun.count({ where: { proposalId } })) + 1;
-	// 连续两次由不同的非提案小组独立执行：成员必须是本班在岗有效成员、
-	// 与上一轮不是同一批人（按 User.id 比较），且不含提案人（proposal.createdBy 是 User.id）。
-	const memberIds = [...new Set(body.memberIds)].sort();
-	const members = await db.classMember.findMany({ where: { classId, id: { in: memberIds } } });
-	check(members.length === memberIds.length, 422, "UNKNOWN_MEMBER");
-	const now = Date.now();
-	for (const m of members)
-		check(m.active && (!m.untilAt || m.untilAt.getTime() > now), 422, "INACTIVE_MEMBER");
-	const userIds = members.map((m) => m.userId).sort();
-	check(!userIds.includes(p.createdBy), 409, "PROPOSER_IN_GROUP");
-	const previous = await db.trialRun.findFirst({
-		where: { proposalId },
-		orderBy: { version: "desc" },
-	});
-	if (previous) {
-		const roster = await db.classMember.findMany({
-			where: { classId },
-			select: { id: true, userId: true },
+	return writeClass(user, classId, async (tx, actor) => {
+		check(isTeacherRole(actor.role), 403);
+		const p = await tx.improvementProposal.findFirst({ where: { id: proposalId, classId } });
+		check(p, 404);
+		const request = await creation(tx, user, classId, "trial:" + p.id, body);
+		if (request.replay)
+			return trialView(
+				await tx.trialRun.findFirstOrThrow({ where: { id: request.id, proposalId, classId } }),
+			);
+		check(p.status === "trial", 409, "NOT_IN_TRIAL");
+
+		// 连续两次由不同的非提案小组独立执行：成员必须是本班在岗有效成员、
+		// 与上一轮不是同一批人（按 User.id 比较），且不含提案人（proposal.createdBy 是 User.id）。
+		const memberIds = [...new Set(body.memberIds)].sort();
+		const members = await tx.classMember.findMany({
+			where: { classId, id: { in: memberIds }, user: { active: true, schoolId: user.schoolId } },
 		});
-		const previousUserIds = userIdsOf(roster, previous.memberIds as string[]);
-		check(userIds.join() !== previousUserIds.join(), 409, "SAME_MEMBERS");
-	}
-	const trial = await db.trialRun.create({
-		data: {
-			proposalId,
-			classId,
-			version,
-			groupLabel: body.groupLabel,
-			memberIds: json(memberIds),
-			status: body.status ?? "running",
-			evidence: json({ efforts: [], observations: [] }),
-			independent: json({ helpRequested: false, helpNote: "", teacherInvolvement: false, substitutions: [] }),
-			startedAt: new Date(),
-			createdBy: user.id,
-		},
+		check(members.length === memberIds.length, 422, "UNKNOWN_MEMBER");
+		const now = Date.now();
+		for (const m of members)
+			check(m.active && (!m.untilAt || m.untilAt.getTime() > now), 422, "INACTIVE_MEMBER");
+		const userIds = members.map((m) => m.userId).sort();
+		check(!userIds.includes(p.createdBy), 409, "PROPOSER_IN_GROUP");
+		const previous = await tx.trialRun.findFirst({
+			where: { proposalId },
+			orderBy: { version: "desc" },
+		});
+		if (previous) {
+			const roster = await tx.classMember.findMany({
+				where: { classId },
+				select: { id: true, userId: true },
+			});
+			const previousUserIds = userIdsOf(roster, previous.memberIds as string[]);
+			check(userIds.join() !== previousUserIds.join(), 409, "SAME_MEMBERS");
+		}
+		const trial = await tx.trialRun.create({
+			data: {
+				id: request.id,
+				proposalId,
+				classId,
+				version: (previous?.version ?? 0) + 1,
+				groupLabel: body.groupLabel,
+				memberIds: json(memberIds),
+				status: body.status ?? "running",
+				evidence: json({ efforts: [], observations: [] }),
+				independent: json({
+					helpRequested: false,
+					helpNote: "",
+					teacherInvolvement: false,
+					substitutions: [],
+				}),
+				startedAt: new Date(),
+				createdBy: user.id,
+			},
+		});
+		await audit(tx, user.id, trial.id, "relay.trial.created", { classId, proposalId });
+		return trialView(trial);
 	});
-	return trialView(trial);
 }
 
 function trialView(t: {
@@ -733,14 +895,31 @@ function trialView(t: {
 	};
 }
 
-export async function completeTrial(user: User, classId: string, proposalId: string, trialId: string, input: unknown) {
-	await role(user, classId);
+export async function completeTrial(
+	user: User,
+	classId: string,
+	proposalId: string,
+	trialId: string,
+	input: unknown,
+) {
 	const body = c.trialComplete.parse(input);
-	return db.$transaction(async (tx) => {
+	return writeClass(user, classId, async (tx, actor) => {
+		check(isTeacherRole(actor.role), 403);
+		const proposal = await tx.improvementProposal.findFirst({ where: { id: proposalId, classId } });
+		check(proposal?.status === "trial", 409, "NOT_IN_TRIAL");
+		check(
+			body.efforts.length > 0 &&
+				[...body.efforts, ...(body.original ?? [])].every((e) => e.end >= e.start),
+			422,
+		);
 		const trial = await tx.trialRun.findFirst({ where: { id: trialId, proposalId, classId } });
 		check(trial, 404);
 		check(trial.status !== "completed" && trial.status !== "invalid", 409);
-		const evidence = { efforts: body.efforts, original: body.original ?? [], observations: body.observations ?? [] };
+		const evidence = {
+			efforts: body.efforts,
+			original: body.original ?? [],
+			observations: body.observations ?? [],
+		};
 		const independent = body.independent ?? {};
 		// 未满足独立性时只影响验证资格，不影响当次班务完成。
 		const valid = body.independent?.valid !== false;
@@ -754,6 +933,7 @@ export async function completeTrial(user: User, classId: string, proposalId: str
 				revision: { increment: 1 },
 			},
 		});
+		await audit(tx, user.id, trialId, "relay.trial.finished", { proposalId, valid });
 		return trialView(updated);
 	});
 }
@@ -924,7 +1104,11 @@ export async function reviewPoints(user: User, classId: string, entryId: string,
 
 export async function pointsSummary(user: User, classId: string) {
 	await role(user, classId);
-	const rows = await db.pointLedger.findMany({ where: { classId }, orderBy: { createdAt: "desc" }, take: 200 });
+	const rows = await db.pointLedger.findMany({
+		where: { classId },
+		orderBy: { createdAt: "desc" },
+		take: 200,
+	});
 	const s = summaries(rows.map(ledgerToEntry));
 	const appeals = await db.pointAppeal.findMany({
 		where: { ledger: { classId } },
@@ -934,7 +1118,11 @@ export async function pointsSummary(user: User, classId: string) {
 	return {
 		...s,
 		entries: rows.map(ledgerView),
-		appeals: appeals.map((a) => ({ ...a, createdAt: a.createdAt.toISOString(), decidedAt: a.decidedAt?.toISOString() ?? null })),
+		appeals: appeals.map((a) => ({
+			...a,
+			createdAt: a.createdAt.toISOString(),
+			decidedAt: a.decidedAt?.toISOString() ?? null,
+		})),
 	};
 }
 
@@ -993,7 +1181,10 @@ export async function decideAppeal(user: User, classId: string, appealId: string
 	check(isTeacherRole(await role(user, classId)), 403);
 	const body = c.appealDecide.parse(input);
 	return db.$transaction(async (tx) => {
-		const appeal = await tx.pointAppeal.findUnique({ where: { id: appealId }, include: { ledger: true } });
+		const appeal = await tx.pointAppeal.findUnique({
+			where: { id: appealId },
+			include: { ledger: true },
+		});
 		check(appeal && appeal.ledger.classId === classId, 404);
 		check(appeal.status === "open", 409);
 		const updated = await tx.pointAppeal.update({
@@ -1045,8 +1236,7 @@ export async function benefitFor(user: User, classId: string, proposalId?: strin
 			label: t.groupLabel + " v" + t.version,
 		};
 	});
-	if (!records.length)
-		return { status: "needs_evidence", reasons: ["暂无试行记录，不能按零处理"] };
+	if (!records.length) return { status: "needs_evidence", reasons: ["暂无试行记录，不能按零处理"] };
 	return netBenefit(records);
 }
 
@@ -1055,7 +1245,12 @@ export async function saveCounterExample(user: User, input: unknown) {
 	const body = c.counterExampleInput.parse(input);
 	// 班级反例：必须是该班教师；公开样例（classId 为空）：必须是在校教师或管理员。
 	if (body.classId) check(isTeacherRole(await role(user, body.classId)), 403, "TEACHER_REQUIRED");
-	else check(user.role === "TEACHER" || user.role === "SCHOOL_ADMIN" || user.role === "SYSTEM_ADMIN", 403, "TEACHER_REQUIRED");
+	else
+		check(
+			user.role === "TEACHER" || user.role === "SCHOOL_ADMIN" || user.role === "SYSTEM_ADMIN",
+			403,
+			"TEACHER_REQUIRED",
+		);
 	return db.counterExample.create({
 		data: {
 			classId: body.classId ?? null,
@@ -1101,9 +1296,7 @@ export async function listCounterExamples(user: User, input: unknown) {
 	const rows = await db.counterExample.findMany({
 		where: {
 			template: body.template,
-			...(body.classId
-				? { OR: [{ classId: null }, { classId: body.classId }] }
-				: { classId: null }),
+			...(body.classId ? { OR: [{ classId: null }, { classId: body.classId }] } : { classId: null }),
 		},
 		orderBy: { createdAt: "desc" },
 		take: 100,

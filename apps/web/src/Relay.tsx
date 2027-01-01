@@ -1,7 +1,7 @@
 import { tr } from "./i18n";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
-import { request, key } from "./api";
+import { request, key, clientId } from "./api";
 import { Load, useData, useWrite } from "./hooks";
 import "./relay.css";
 
@@ -25,6 +25,7 @@ const memberSchema = z.looseObject({
   active: z.boolean(),
 });
 const detailSchema = z.looseObject({
+  myMemberId: z.string().optional(),
   id: z.string(),
   name: z.string(),
   members: z.array(memberSchema),
@@ -67,6 +68,7 @@ const eventSchema = z.looseObject({
   payload: z.unknown(),
 });
 const taskSchema = z.looseObject({
+  revision: z.int().optional(),
   id: z.string(),
   title: z.string(),
   status: z.string(),
@@ -138,6 +140,8 @@ const verifySchema = z.looseObject({
 type VerifyResult = z.infer<typeof verifySchema>;
 
 const proposalSchema = z.looseObject({
+  revision: z.int().optional(),
+  createdBy: z.string().optional(),
   id: z.string(),
   template: z.string(),
   title: z.string(),
@@ -381,9 +385,10 @@ function TaskCard({
       await request(
         "/classes/" + key(classId) + "/tasks/" + key(task.id) + "/actions",
         z.looseObject({}),
-        body,
+        { ...body, expected_revision: task.revision },
       );
     });
+  const assignedToMe = !!detail.myMemberId && task.assigneeId === detail.myMemberId;
   const myMember = detail.members.find((m) => m.id === task.assigneeId);
   return (
     <li className="relayTask">
@@ -435,12 +440,12 @@ function TaskCard({
             </button>
           </>
         )}
-        {task.status === "assigned" && (
+        {assignedToMe && task.status === "assigned" && (
           <button className="primary" disabled={busy} onClick={() => act({ action: "start" })}>
             {tr("接班")}
           </button>
         )}
-        {(task.status === "running" || task.status === "needs_evidence") && (
+        {assignedToMe && (task.status === "running" || task.status === "needs_evidence") && (
           <>
             <button
               className="primary"
@@ -470,7 +475,7 @@ function TaskCard({
           </>
         )}
         {isTeacher(role) &&
-          ["needs_verification", "needs_evidence"].includes(task.status) && (
+          task.status === "needs_verification" && (
             <>
               <button
                 className="primary"
@@ -516,7 +521,23 @@ function TaskCard({
   );
 }
 
+// Preserve an id after network failures only for an unchanged command.
+function useCreation() {
+  const pending = useRef<{ signature: string; id: string } | null>(null);
+  return async (path: string, body: object) => {
+    const signature = JSON.stringify([path,body]);
+    if (pending.current?.signature !== signature)
+      pending.current = { signature, id: clientId() };
+    const result = await request(path, z.looseObject({ id: z.string() }), {
+      ...body, client_request_id: pending.current.id,
+    });
+    pending.current = null;
+    return result;
+  };
+}
+
 function TasksTab({ classId, detail, role, version, refresh }: TabProps) {
+  const submitNew = useCreation();
   const [filter, setFilter] = useState("");
   const [templateId, setTemplateId] = useState("cleaning-duty");
   const [title, setTitle] = useState("");
@@ -560,9 +581,8 @@ function TasksTab({ classId, detail, role, version, refresh }: TabProps) {
           onSubmit={(e) => {
             e.preventDefault();
             void run(async () => {
-              await request(
+              await submitNew(
                 "/classes/" + key(classId) + "/tasks",
-                z.looseObject({ id: z.string() }),
                 { template: templateId, ...(title.trim() ? { title: title.trim() } : {}) },
               );
               setTitle("");
@@ -852,6 +872,7 @@ function ProposalCard({
   version: number;
   refresh: () => void;
 }) {
+  const submitNew = useCreation();
   const { run, busy, error } = useWrite(refresh);
   const [open, setOpen] = useState(false);
   const [handover, setHandover] = useState<Handover | null>(null);
@@ -877,7 +898,7 @@ function ProposalCard({
       await request(
         "/classes/" + key(classId) + "/proposals/" + key(proposal.id) + "/transition",
         z.looseObject({ id: z.string() }),
-        { status },
+        { status, expected_revision: proposal.revision },
       );
     });
   const showHandover = () =>
@@ -914,7 +935,7 @@ function ProposalCard({
         {proposal.diff.minutesAfter} {tr("人分钟")} · 181 {tr("例误放")} {proposal.diff.verification.misplace}
       </p>
       <div className="relayActions">
-        {proposal.status === "proposed" && (
+        {proposal.status === "proposed" && (teacher || detail.members.some(m => m.id === detail.myMemberId && m.userId === proposal.createdBy)) && (
           <button className="primary" disabled={busy} onClick={() => transition("pending_approval")}>
             {tr("提交审批")}
           </button>
@@ -956,9 +977,9 @@ function ProposalCard({
         <button className="outlined" onClick={() => setOpen(!open)} aria-expanded={open}>
           {open ? tr("收起试行") : tr("试行与验收")}
         </button>
-        <button className="outlined" disabled={busy} onClick={loadBenefit}>
+        {teacher && <button className="outlined" disabled={busy} onClick={loadBenefit}>
           {tr("核算净收益")}
-        </button>
+        </button>}
       </div>
       {error && <p role="alert">{error}</p>}
       {handover && (
@@ -1019,15 +1040,14 @@ function ProposalCard({
               </li>
             ))}
           </ul>
-          {proposal.status === "trial" && (
+          {teacher && proposal.status === "trial" && (
             <form
               className="relayForm"
               onSubmit={(e) => {
                 e.preventDefault();
                 void run(async () => {
-                  await request(
+                  await submitNew(
                     "/classes/" + key(classId) + "/proposals/" + key(proposal.id) + "/trials",
-                    z.looseObject({ id: z.string() }),
                     { groupLabel: group.trim(), memberIds: picked },
                   );
                   setGroup("");
@@ -1059,7 +1079,7 @@ function ProposalCard({
               </button>
             </form>
           )}
-          {(trials.data ?? []).filter((t) => !["completed", "invalid"].includes(t.status)).length > 0 && (
+          {teacher && proposal.status === "trial" && (trials.data ?? []).some((t) => !["completed", "invalid"].includes(t.status)) && (
             <form
               className="relayForm"
               onSubmit={(e) => {
@@ -1115,6 +1135,7 @@ function ProposalCard({
 }
 
 function ProposalsTab({ classId, detail, role, version, refresh }: TabProps) {
+  const submitNew = useCreation();
   const [title, setTitle] = useState("");
   const [removeStep, setRemoveStep] = useState("");
   const { run, busy, error } = useWrite(refresh);
@@ -1152,9 +1173,8 @@ function ProposalsTab({ classId, detail, role, version, refresh }: TabProps) {
         title: title.trim(),
         steps: rule.steps.filter((s) => s.id !== (removeStep || removable[0]?.id)),
       };
-      await request(
+      await submitNew(
         "/classes/" + key(classId) + "/proposals",
-        z.looseObject({ id: z.string() }),
         { template: "equipment-return", title: title.trim(), candidate },
       );
       setTitle("");

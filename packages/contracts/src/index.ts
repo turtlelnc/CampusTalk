@@ -504,6 +504,7 @@ export const recurrence = z.object({
 	until: z.iso.datetime().optional(),
 });
 export const taskCreate = z.object({
+	client_request_id: id.optional(),
 	template: id,
 	title: label.optional(),
 	notes: z.string().max(2000).optional(),
@@ -520,6 +521,7 @@ export const evidenceInput = z.object({
 	items: z.array(z.string()).max(100).optional(),
 });
 export const taskAction = z.object({
+	expected_revision: rev.optional(),
 	action: z.enum([
 		"assign",
 		"reassign",
@@ -538,6 +540,7 @@ export const taskAction = z.object({
 	note: z.string().max(2000).optional(),
 });
 export const proposalCreate = z.object({
+	client_request_id: id.optional(),
 	template: id,
 	title: label,
 	candidate: ruleSchema,
@@ -548,6 +551,7 @@ export const proposalCreate = z.object({
 	targetItems: z.array(z.string()).max(64).optional(),
 });
 export const proposalTransition = z.object({
+	expected_revision: rev.optional(),
 	status: z.enum([
 		"pending_approval",
 		"trial",
@@ -559,6 +563,7 @@ export const proposalTransition = z.object({
 	]),
 });
 export const trialCreate = z.object({
+	client_request_id: id.optional(),
 	groupLabel: label,
 	memberIds: z.array(z.string()).min(1).max(40),
 	status: z.enum(["assigned", "running"]).optional(),

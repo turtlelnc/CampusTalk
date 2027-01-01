@@ -568,3 +568,71 @@ test("反例样例：公开与班级记录隔离，读取校验班级归属，�
 	expect(ids).toContain(created.body.data.id);
 	expect(ids).toContain(publicSample.body.data.id);
 });
+
+test("student roles cannot acquire teacher authority, even on legacy memberships", async () => {
+	const path = `classes/${classId}`;
+	const member = await db.classMember.findFirstOrThrow({where: {classId, userId:student2.id}});
+	await post(path+"/members", { username: student2.username, role:"HOMEROOM" },cookieA,403);
+	await patch(path+"/members/"+member.id,{role:"SUBJECT_TEACHER"},cookieA,403);
+	await db.classMember.update({where:{id:member.id},data:{role:"HOMEROOM"}});
+	try {
+		await post(path+"/tasks",{template:"cleaning-duty"},cookieS2,403);
+	} finally {
+		await db.classMember.update({where:{id:member.id},data:{role:"MEMBER"}});
+	}
+});
+
+test("assignment visibility, active recipients, stale actions and terminal task states", async () => {
+	const path = `classes/${classId}/tasks`;
+	const member = await db.classMember.findFirstOrThrow({where:{classId,userId:student1.id}});
+	const data = {template:"cleaning-duty",assigneeId:member.id};
+	await post(path,{...data,assigneeId:outsider.id},cookieA,422);
+	const task = (await post(path,data,cookieA)).body.data;
+	const url = path+"/"+task.id;
+	expect((await get(path+"?assigneeId="+member.id,cookieS2)).body.data).toEqual([]);
+	await get(url,cookieS2,403);
+	await get(url,cookieS1);
+	await post(url+"/actions",{action:"handover",assigneeId:outsider.id},cookieS1,422);
+	await post(url+"/actions",{action:"start",expected_revision:task.revision},cookieS1);
+	await post(url+"/actions",{action:"request_help",expected_revision:task.revision},cookieS1,409);
+	await post(url+"/actions",{action:"submit_evidence",evidence:{note:"ok"}},cookieS1);
+	await post(url+"/actions",{action:"verify",pass:false},cookieA);
+	await post(url+"/actions",{action:"verify",pass:true},cookieA,403);
+	await post(url+"/actions",{action:"submit_evidence",evidence:{note:"checked"}},cookieS1);
+	await post(url+"/actions",{action:"verify",pass:true},cookieA);
+	await post(url+"/actions",{action:"rotate",assigneeId:member.id},cookieA,403);
+	const final=(await get(url,cookieA)).body.data;
+	expect(final.revision).toBe(6);
+	expect(final.last_seq).toBe(7);
+});
+
+test("proposal transitions and trial results require the authorized reviewer and a live trial", async () => {
+	const {rule} = (await get("relay/demo",cookieA)).body.data.rules[3];
+	const path = `classes/${classId}/proposals`;
+	const proposal=(await post(path,{template:"equipment-return",title:"模拟试行",candidate:rule},cookieS1)).body.data;
+	const url=path+"/"+proposal.id;
+	await post(url+"/transition",{status:"rejected"},cookieS2,403);
+	await post(url+"/transition",{status:"pending_approval"},cookieS1);
+	await post(url+"/transition",{status:"trial"},cookieA);
+	const member = await db.classMember.findFirstOrThrow({where:{classId,userId:student2.id}});
+	const trialInput={groupLabel:"G",memberIds:[member.id]};
+	await post(url+"/trials",trialInput,cookieS1,403);
+	const trial=(await post(url+"/trials",trialInput,cookieA)).body.data;
+	const end=url+"/trials/"+trial.id+"/complete";
+	const evidence={efforts:[{person:"G",start:0,end:60000}]};
+	await post(end,evidence,cookieS1,403);
+	await post(url+"/transition",{status:"paused"},cookieA);
+	await post(end,evidence,cookieA,409);
+	await post(url+"/transition",{status:"trial"},cookieA);
+	const results=await Promise.all([cookieA,cookieB].map(token=>request(api).post("/api/v1/"+end).set(headers).set("Cookie",token).send(evidence)));
+	expect(results.map(x=>x.status).sort()).toEqual([200,409]);
+});
+
+test("idempotent duty creation with a racing request and payload conflict", async () => {
+	const url = `classes/${classId}/tasks`;
+	const input = {template:"cleaning-duty",client_request_id:uid()};
+	const results = await Promise.all([post(url,input,cookieA),post(url,input,cookieA)]);
+	expect(results[0].body.data.id).toBe(results[1].body.data.id);
+	expect(results[0].body.data.last_seq).toBe(1);
+	await post(url,{...input,title:"different"},cookieA,409);
+});
