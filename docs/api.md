@@ -117,3 +117,11 @@ inferences and plans remain identifiable.
 - For MSH grading, include a verified display `label` alongside each mapped
   student’s `id` and `externalId` in CT_SCOPE. The current message must
   identify a unique mapped student. A matched name never replaces approval.
+
+## Reply language
+
+When submitting messages, tasks or clarification answers, the web client
+sends its selected locale in the optional Accept-Language header. The gateway
+maps en-US, zh-CN and zh-TW to fixed reply instructions. Other values use the
+language of the user's message. Original evidence and request identifiers
+keep their original values.

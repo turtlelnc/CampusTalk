@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { valid, type Field, type Value } from "./protocol";
@@ -20,7 +21,7 @@ export function Modal({
     <dialog ref={ref} onCancel={close}>
       <header>
         <h2>{title}</h2>
-        <button aria-label="关闭" onClick={close}>
+        <button aria-label={tr("关闭")} onClick={close}>
           <X />
         </button>
       </header>
@@ -64,10 +65,10 @@ export function Input({
             )
           }
         >
-          <option value="">请选择</option>
+          <option value="">{tr("请选择")}</option>
           {(bool ? ["true", "false"] : (f.options ?? [])).map((o) => (
             <option key={o} value={o}>
-              {bool ? (o === "true" ? "是" : "否") : o}
+              {bool ? (o === "true" ? tr("是") : tr("否")) : o}
             </option>
           ))}
         </select>

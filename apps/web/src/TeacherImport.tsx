@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useState } from "react";
 import { z } from "zod";
 import { request, list, key } from "./api";
@@ -26,10 +27,11 @@ export function TeacherImport() {
   const { busy, error, run } = useWrite(() => {});
   return (
     <details className="teacherImport">
-      <summary>Excel 批量注册教师</summary>
+      <summary>{tr("Excel 批量注册教师")}</summary>
       <p>
-        首行填写「账号」「姓名」，每批最多 50 人，限 1 MB。请勿上传密码。选择 AI
-        后只发送表头，用于识别列名。
+        {tr(
+          "首行填写「账号」「姓名」，每批最多 50 人，限 1 MB。请勿上传密码。选择 AI 后只发送表头，用于识别列名。",
+        )}
       </p>
       {!done && !batch && (
         <form
@@ -42,13 +44,13 @@ export function TeacherImport() {
             );
           }}
         >
-          <select name="model" aria-label="识别方式">
-            <option value="">按标准表头识别</option>
+          <select name="model" aria-label={tr("识别方式")}>
+            <option value="">{tr("按标准表头识别")}</option>
             {data
               ?.filter((x) => x.configured)
               .map((x) => (
                 <option key={x.id} value={x.id}>
-                  AI 识别 · {x.name}
+                  {tr("AI 识别 ·")} {x.name}
                 </option>
               ))}
           </select>
@@ -57,17 +59,18 @@ export function TeacherImport() {
             type="file"
             name="file"
             accept=".xlsx"
-            aria-label="教师名单"
+            aria-label={tr("教师名单")}
           />
-          <button disabled={busy}>预览名单</button>
+          <button disabled={busy}>{tr("预览名单")}</button>
         </form>
       )}
       {error && <p role="alert">{error}</p>}
       {batch && !done && (
         <>
           <p>
-            {batch.ai ? "AI" : "标准表头"}识别了 {batch.items.length}{" "}
-            人。确认后加入本校并开通 MSH 和 MC。预览有效期 10 分钟。
+            {batch.ai ? "AI" : tr("标准表头")}
+            {tr("识别了")} {batch.items.length}{" "}
+            {tr("人。确认后加入本校并开通 MSH 和 MC。预览有效期 10 分钟。")}
           </p>
           <div>
             {batch.items.map((t) => (
@@ -77,7 +80,7 @@ export function TeacherImport() {
             ))}
           </div>
           <button disabled={busy} onClick={() => show(undefined)}>
-            重新选择
+            {tr("重新选择")}
           </button>
           <button
             disabled={busy}
@@ -94,20 +97,23 @@ export function TeacherImport() {
               )
             }
           >
-            确认注册
+            {tr("确认注册")}
           </button>
         </>
       )}
       {done && (
         <>
-          <p>已注册 {done.items.length} 人。初始密码仅本次显示，请妥善分发。</p>
+          <p>
+            {tr("已注册")} {done.items.length}{" "}
+            {tr("人。初始密码仅本次显示，请妥善分发。")}
+          </p>
           <div>
             {done.items.map((t) => (
               <p key={t.username}>
                 {t.username}　<code>{t.password}</code>　
                 {t.pending.length
-                  ? "进入工作台时重试开通 " + t.pending.join("、")
-                  : "双工作台已开通"}
+                  ? tr("进入工作台时重试开通 ") + t.pending.join("、")
+                  : tr("双工作台已开通")}
               </p>
             ))}
           </div>
@@ -117,7 +123,7 @@ export function TeacherImport() {
               finish(undefined);
             }}
           >
-            清除显示并完成
+            {tr("清除显示并完成")}
           </button>
         </>
       )}

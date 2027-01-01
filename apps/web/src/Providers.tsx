@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useState } from "react";
 import { z } from "zod";
 import { Plus, Settings2, Radio, KeyRound } from "lucide-react";
@@ -14,12 +15,13 @@ const choice = z.object({
 });
 type Choice = z.infer<typeof choice>;
 type Model = z.infer<typeof model>;
-const names = new Map([
-  ["openai", "OpenAI"],
-  ["deepseek", "DeepSeek"],
-  ["qwen", "通义千问"],
-  ["compatible", "OpenAI 兼容服务"],
-]);
+const names = () =>
+  new Map([
+    ["openai", "OpenAI"],
+    ["deepseek", "DeepSeek"],
+    ["qwen", tr("通义千问")],
+    ["compatible", tr("OpenAI 兼容服务")],
+  ]);
 type Actions = { refresh: () => void };
 function providerOptions(signal: AbortSignal) {
   return request(
@@ -37,10 +39,12 @@ export function QuickSetup({
   const { data, error } = useData("quickSetup", 0, providerOptions);
   if (!data || !data.items.length)
     return (
-      <Modal title="添加模型提供商" close={close}>
+      <Modal title={tr("添加模型提供商")} close={close}>
         <p role={error || data ? "alert" : "status"}>
           {error ??
-            (data ? "网关未提供可选服务，请联系管理员。" : "正在加载提供商…")}
+            (data
+              ? tr("网关未提供可选服务，请联系管理员。")
+              : tr("正在加载提供商…"))}
         </p>
       </Modal>
     );
@@ -62,7 +66,10 @@ function Setup({
     current.provider === provider &&
     current.baseURL === target?.baseURL;
   return (
-    <Modal title={current ? "编辑模型" : "添加模型提供商"} close={close}>
+    <Modal
+      title={current ? tr("编辑模型") : tr("添加模型提供商")}
+      close={close}
+    >
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -84,7 +91,7 @@ function Setup({
         }}
       >
         <label>
-          提供商
+          {tr("提供商")}
           <select
             required
             value={provider}
@@ -92,7 +99,7 @@ function Setup({
           >
             {options.map((o) => (
               <option key={o.provider} value={o.provider}>
-                {names.get(o.provider) ?? o.provider}
+                {names().get(o.provider) ?? o.provider}
               </option>
             ))}
           </select>
@@ -100,11 +107,11 @@ function Setup({
         {target && (
           <fieldset key={provider} disabled={busy}>
             <details>
-              <summary>服务地址</summary>
+              <summary>{tr("服务地址")}</summary>
               {target.baseURL}
             </details>
             <label>
-              模型 ID
+              {tr("模型 ID")}
               <input
                 name="model"
                 required
@@ -121,7 +128,7 @@ function Setup({
                         } as Record<string, string>
                       )[provider] ?? "")
                 }
-                placeholder="填写提供商控制台中的模型 ID"
+                placeholder={tr("填写提供商控制台中的模型 ID")}
               />
             </label>
             <label>
@@ -132,7 +139,9 @@ function Setup({
                 maxLength={2048}
                 required={!retain}
                 autoComplete="new-password"
-                placeholder={retain ? "留空保留原密钥" : "输入提供商密钥"}
+                placeholder={
+                  retain ? tr("留空保留原密钥") : tr("输入提供商密钥")
+                }
               />
             </label>
             <label className="check">
@@ -145,17 +154,17 @@ function Setup({
                     : target.toolCalling
                 }
               />
-              启用工具调用
+              {tr("启用工具调用")}
             </label>
           </fieldset>
         )}
         {error && <p role="alert">{error}</p>}
         <footer>
           <button type="button" onClick={close}>
-            取消
+            {tr("取消")}
           </button>
           <button className="primary" disabled={busy || !target}>
-            保存模型
+            {tr("保存模型")}
           </button>
         </footer>
       </form>
@@ -176,10 +185,12 @@ function Row({
       <header>
         <KeyRound />
         <div>
-          <strong>{item.name}</strong>
+          <strong>
+            {item.id === "school-default" ? tr("学校助手") : item.name}
+          </strong>
           <small>
-            {names.get(item.provider ?? item.id) ?? item.id} ·{" "}
-            {item.personal ? "个人配置" : "系统配置"}
+            {names().get(item.provider ?? item.id) ?? item.id} ·{" "}
+            {item.personal ? tr("个人配置") : tr("系统配置")}
           </small>
         </div>
       </header>
@@ -189,23 +200,25 @@ function Row({
             disabled={busy || (!tested && !item.shared)}
             onClick={() => share(true)}
           >
-            {item.shared ? "停止共享" : "设为学校助手"}
+            {item.shared ? tr("停止共享") : tr("设为学校助手")}
           </button>
         )}
         {sharing && (
           <Modal
-            title={item.shared ? "停止共享" : "设为学校助手"}
+            title={item.shared ? tr("停止共享") : tr("设为学校助手")}
             close={() => share(false)}
           >
             <p>
               {item.shared
-                ? "本校成员将无法继续使用此配置。"
-                : "本校师生的消息和授权数据将发送给 " +
+                ? tr("本校成员将无法继续使用此配置。")
+                : tr("本校师生的消息和授权数据将发送给 ") +
                   item.name +
-                  " 所在的服务，调用费用由此密钥承担。确认已取得授权并替换当前学校助手？"}
+                  tr(
+                    " 所在的服务，调用费用由此密钥承担。确认已取得授权并替换当前学校助手？",
+                  )}
             </p>
             <footer>
-              <button onClick={() => share(false)}>取消</button>
+              <button onClick={() => share(false)}>{tr("取消")}</button>
               <button
                 className="primary"
                 disabled={busy}
@@ -224,13 +237,13 @@ function Row({
                   })
                 }
               >
-                确认
+                {tr("确认")}
               </button>
             </footer>
             {error && <p role="alert">{error}</p>}
           </Modal>
         )}
-        {tested && <span role="status">连接成功</span>}
+        {tested && <span role="status">{tr("连接成功")}</span>}
         <button
           disabled={busy}
           onClick={() =>
@@ -246,30 +259,34 @@ function Row({
           }
         >
           <Radio />
-          {busy ? "请求中…" : "测试连接"}
+          {busy ? tr("请求中…") : tr("测试连接")}
         </button>
         {item.personal && (
           <>
             <button disabled={busy} onClick={edit}>
-              编辑
+              {tr("编辑")}
             </button>
             <button
               disabled={busy}
               className="danger"
               onClick={() => ask(true)}
             >
-              移除
+              {tr("移除")}
             </button>
           </>
         )}
       </div>
       {error && !sharing && !confirm && <p role="alert">{error}</p>}
       {confirm && (
-        <Modal title="移除模型" close={() => ask(false)}>
-          <p>将删除「{item.name}」及其个人密钥。已有会话记录会保留。</p>
+        <Modal title={tr("移除模型")} close={() => ask(false)}>
+          <p>
+            {tr("将删除「")}
+            {item.name}
+            {tr("」及其个人密钥。已有会话记录会保留。")}
+          </p>
           {error && <p role="alert">{error}</p>}
           <footer>
-            <button onClick={() => ask(false)}>取消</button>
+            <button onClick={() => ask(false)}>{tr("取消")}</button>
             <button
               className="danger"
               disabled={busy}
@@ -284,7 +301,7 @@ function Row({
                 })
               }
             >
-              确认移除
+              {tr("确认移除")}
             </button>
           </footer>
         </Modal>
@@ -319,15 +336,15 @@ export function Providers({
           <header>
             <h2>
               <Settings2 />
-              可用模型
+              {tr("可用模型")}
             </h2>
             <button className="primary" onClick={() => edit(null)}>
               <Plus />
-              添加提供商
+              {tr("添加提供商")}
             </button>
           </header>
           {!data.items.length ? (
-            <p>添加提供商和模型后，就可以在 AI 会话中发送消息。</p>
+            <p>{tr("添加提供商和模型后，就可以在 AI 会话中发送消息。")}</p>
           ) : (
             <>
               {data.items.map((item) => (
@@ -339,11 +356,11 @@ export function Providers({
                 />
               ))}
               <small>
-                测试连接会向对应提供商发送一条简短请求，可能产生费用。
+                {tr("测试连接会向对应提供商发送一条简短请求，可能产生费用。")}
               </small>
               <footer>
                 <button className="primary" onClick={onChat}>
-                  开始会话
+                  {tr("开始会话")}
                 </button>
               </footer>
             </>

@@ -4,6 +4,7 @@ export default defineConfig({
   workers: 1,
   timeout: 20000,
   use: {
+    locale: "zh-CN",
     baseURL: "http://127.0.0.1:5272",
     channel: process.env.SYSTEM_CHROME ? "chrome" : undefined,
     launchOptions: { executablePath: process.env.CHROMIUM_PATH },

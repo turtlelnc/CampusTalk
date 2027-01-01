@@ -1,3 +1,4 @@
+import { gatewayMessage, tr, locale } from "./i18n";
 import { z } from "zod";
 import { createParser } from "eventsource-parser";
 import { id } from "./protocol";
@@ -20,8 +21,8 @@ const failure = z.object({
 const root = "/api/v1";
 export function describe(e: unknown) {
   if (e instanceof GatewayError) return e.message;
-  if (e instanceof z.ZodError) return "返回数据不符合约定，无法展示。";
-  return "连接失败，请检查网络和网关。";
+  if (e instanceof z.ZodError) return tr("返回数据不符合约定，无法展示。");
+  return tr("连接失败，请检查网络和网关。");
 }
 function auth(status: number) {
   if (status === 401) window.dispatchEvent(new Event("expired"));
@@ -56,6 +57,7 @@ export async function request<T>(
               ? {}
               : { "Content-Type": "application/json" }),
             "X-Requested-With": "CampusTalk",
+            "Accept-Language": locale(),
             ...(token ? { "X-CSRF-Token": token } : {}),
           },
     body: body instanceof FormData ? body : JSON.stringify(body),
@@ -67,16 +69,16 @@ export async function request<T>(
       r.status === 409 &&
       ["/auth/register", "/school/teachers"].includes(path)
     )
-      throw new GatewayError(422, "该账号已被使用，请换一个账号。");
+      throw new GatewayError(422, tr("该账号已被使用，请换一个账号。"));
     if (r.status === 409) window.dispatchEvent(new Event("conflict"));
     const err = failure.safeParse(json);
     throw new GatewayError(
       r.status,
       r.status === 409
-        ? "版本冲突，已请求最新数据。请核对后重新操作。"
+        ? tr("版本冲突，已请求最新数据。请核对后重新操作。")
         : err.success
-          ? err.data.error.message
-          : "网关错误 " + r.status,
+          ? gatewayMessage(err.data.error.message)
+          : tr("网关错误 ") + r.status,
       err.success && err.data.error.retryable,
     );
   }
@@ -102,7 +104,7 @@ export async function list<T>(
     items.push(...data.items);
     const c = data.next_cursor;
     if (c === null) return items;
-    if (seen.has(c)) throw new GatewayError(500, "分页游标异常");
+    if (seen.has(c)) throw new GatewayError(500, tr("分页游标异常"));
     seen.add(c);
     url = path + "?cursor=" + encodeURIComponent(c);
   }
@@ -136,7 +138,7 @@ export async function stream(
     !r.body ||
     !r.headers.get("content-type")?.startsWith("text/event-stream")
   )
-    throw new GatewayError(r.status, "事件流不可用");
+    throw new GatewayError(r.status, tr("事件流不可用"));
   const parser = createParser({
     onEvent(e) {
       const p = packet.parse(JSON.parse(e.data));

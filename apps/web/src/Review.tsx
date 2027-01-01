@@ -1,3 +1,4 @@
+import { tr, locale } from "./i18n";
 import { useState } from "react";
 import { z } from "zod";
 import {
@@ -22,12 +23,18 @@ import { key, request, list } from "./api";
 export function Badge({ fact: f }: { fact: Fact }) {
   return (
     <span className={"badge " + (f.proposal ? "pending" : f.status)}>
-      {kinds[f.kind]} · {f.proposal ? "更正待确认" : statuses[f.status]}
+      {kinds[f.kind]} · {f.proposal ? tr("更正待确认") : statuses[f.status]}
     </span>
   );
 }
 const show = (v: Value) =>
-  v === null ? "未知" : typeof v === "boolean" ? (v ? "是" : "否") : String(v);
+  v === null
+    ? tr("未知")
+    : typeof v === "boolean"
+      ? v
+        ? tr("是")
+        : tr("否")
+      : String(v);
 export function Queue({
   items,
   inspect,
@@ -43,10 +50,12 @@ export function Queue({
     <section className={"panel " + (all ? "queue" : "wide")}>
       <h2>
         <ClipboardCheck />
-        {all ? "待确认" : "信息与证据"} <small>{items.length}</small>
-        {all && items.length > 3 && <button onClick={all}>查看全部</button>}
+        {all ? tr("待确认") : tr("信息与证据")} <small>{items.length}</small>
+        {all && items.length > 3 && (
+          <button onClick={all}>{tr("查看全部")}</button>
+        )}
       </h2>
-      {!items.length && <p>{all ? "没有待确认的信息" : "暂无记录"}</p>}
+      {!items.length && <p>{all ? tr("没有待确认的信息") : tr("暂无记录")}</p>}
       {items.slice(0, all ? 3 : undefined).map((f) => {
         const Icon = {
           fact: FileCheck2,
@@ -84,12 +93,12 @@ function Original({ session, source }: { session: string; source: string }) {
       (
         await list("/sessions/" + key(session) + "/messages", message, signal)
       ).find((m) => m.id === source && m.role === "user")?.content ??
-      "原始消息不可用",
+      tr("原始消息不可用"),
   );
   return (
     <details open>
-      <summary>查看原始消息</summary>
-      <p>{error ?? data ?? "正在获取消息…"}</p>
+      <summary>{tr("查看原始消息")}</summary>
+      <p>{error ?? data ?? tr("正在获取消息…")}</p>
     </details>
   );
 }
@@ -128,15 +137,15 @@ export function Review({
     });
   }
   return (
-    <Modal title="信息详情" close={close}>
+    <Modal title={tr("信息详情")} close={close}>
       <Badge fact={f} />
-      {stale && <p>依据已变更，请拒绝旧建议并重新分析。</p>}
+      {stale && <p>{tr("依据已变更，请拒绝旧建议并重新分析。")}</p>}
       <h3>
         {label} · {show(f.value)}
         {f.proposal && " → " + show(f.proposal.value)}
       </h3>
 
-      <h3>来源与证据</h3>
+      <h3>{tr("来源与证据")}</h3>
       {sessionId &&
         f.evidence
           .filter((x) => !x.quote && x.source_type === "user_message")
@@ -154,39 +163,44 @@ export function Review({
         ].map((e, i) => (
           <p key={i}>
             {e.source_type === "user_message"
-              ? "原始消息"
+              ? tr("原始消息")
               : e.source_type === "calculation"
-                ? "按两次记录计算"
+                ? tr("按两次记录计算")
                 : e.source_type === "model_inference"
-                  ? "AI 建议"
+                  ? tr("AI 建议")
                   : e.source_type === "tool_result"
-                    ? "作业系统"
+                    ? tr("作业系统")
                     : e.source_type === "undo"
-                      ? "已撤销"
+                      ? tr("已撤销")
                       : e.source_type === "view_action"
-                        ? "手动录入"
+                        ? tr("手动录入")
                         : e.source_type === "correct" ||
                             e.source_type === "user_correction"
-                          ? "人工更正"
+                          ? tr("人工更正")
                           : e.source_type === "confirm"
-                            ? "人工确认"
+                            ? tr("人工确认")
                             : e.source_type === "reject"
-                              ? "人工拒绝"
+                              ? tr("人工拒绝")
                               : e.source_type}{" "}
-            {e.at && new Date(e.at).toLocaleString()}
+            {e.at && new Date(e.at).toLocaleString(locale())}
             {e.quote && <q>{e.quote}</q>}
-            {e.reason && <span>　更正依据：{e.reason}</span>}
+            {e.reason && (
+              <span>
+                　{tr("更正依据：")}
+                {e.reason}
+              </span>
+            )}
           </p>
         ))
       ) : (
-        <p>未提供证据</p>
+        <p>{tr("未提供证据")}</p>
       )}
       <details>
-        <summary>来源编号与版本</summary>
+        <summary>{tr("来源编号与版本")}</summary>
         {f.evidence.map((e, i) => (
           <p key={i}>{e.source_id}</p>
         ))}
-        版本 {f.revision}
+        {tr("版本")} {f.revision}
       </details>
       {f.revision > 1 &&
         !f.proposal &&
@@ -195,10 +209,12 @@ export function Review({
           f.evidence.at(-1)?.source_type ?? "",
         ) && (
           <button disabled={busy} onClick={() => decide("undo")}>
-            撤销上次审核
+            {tr("撤销上次审核")}
           </button>
         )}
-      {f.kind === "inference" && <p>确认后仍保留为推断，不能替代教师评价。</p>}
+      {f.kind === "inference" && (
+        <p>{tr("确认后仍保留为推断，不能替代教师评价。")}</p>
+      )}
       {error && <p role="alert">{error}</p>}
       {(f.proposal || ["pending", "conflicted"].includes(f.status)) &&
         (edit && field ? (
@@ -210,7 +226,7 @@ export function Review({
           >
             <Input field={field} value={value} onChange={set} />
             <label>
-              更正依据
+              {tr("更正依据")}
               <input
                 required
                 maxLength={120}
@@ -227,7 +243,7 @@ export function Review({
                 !valid(field, value)
               }
             >
-              提交更正
+              {tr("提交更正")}
             </button>
           </form>
         ) : (
@@ -237,20 +253,20 @@ export function Review({
               className="danger"
               onClick={() => decide("reject")}
             >
-              拒绝
+              {tr("拒绝")}
             </button>
             <button
               disabled={stale || busy || !field}
               onClick={() => toggle(true)}
             >
-              更正
+              {tr("更正")}
             </button>
             <button
               disabled={stale || busy || !field || !valid(field, f.value)}
               className="primary"
               onClick={() => decide("confirm")}
             >
-              {f.proposal ? "确认修改" : "确认"}
+              {f.proposal ? tr("确认修改") : tr("确认")}
             </button>
           </footer>
         ))}

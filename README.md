@@ -4,8 +4,9 @@ English | [简体中文](README_zh.md)
 
 CampusTalk is a school workspace for teachers, students and administrators.
 A teacher can follow homework accuracy over time, inspect the evidence behind a
-suggested review topic and decide whether to add it to a study plan. The web
-interface is in Chinese.
+suggested review topic and decide whether to add it to a study plan.
+
+Choose **Language** on the sign-in page or under **Settings**. CampusTalk follows browser preferences or remembers your choice of English, Simplified Chinese or Traditional Chinese on this device. New AI requests include this preference. Records and source quotations keep their original text.
 
 ![Math review in CampusTalk, with an accuracy chart and three items awaiting review. All data is fictional.](docs/assets/space.png)
 

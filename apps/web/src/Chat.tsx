@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { lazy, Suspense, Fragment, type ReactNode } from "react";
 import type { Task } from "./protocol";
 import { mock } from "./api";
@@ -121,7 +122,7 @@ export function Chat({
       )
         throw new GatewayError(
           422,
-          "最多 5 个 JPG、PNG 或 PDF 文件，每个不超过 2 MB。",
+          tr("最多 5 个 JPG、PNG 或 PDF 文件，每个不超过 2 MB。"),
         );
       for (const f of selected) {
         const body = new FormData();
@@ -134,7 +135,7 @@ export function Chat({
           redirect: "error",
         });
         if (!res.ok)
-          throw new GatewayError(res.status, "上传失败，请重新选择文件。");
+          throw new GatewayError(res.status, tr("上传失败，请重新选择文件。"));
         const file = z
           .object({ data: z.object({ id }) })
           .parse(await res.json());
@@ -153,27 +154,32 @@ export function Chat({
     links.some((l) => l.id === id && l.status === "configured");
   const suggestions = source
     ? [
-        ["核对记录", "哪些记录还待确认？"],
-        ["整理变化", "根据已确认记录分析变化"],
-        ["制定计划", "根据已确认记录拟一份复习计划"],
+        [tr("核对记录"), tr("哪些记录还待确认？")],
+        [tr("整理变化"), tr("根据已确认记录分析变化")],
+        [tr("制定计划"), tr("根据已确认记录拟一份复习计划")],
       ]
     : [
         ready("MSH")
-          ? ["分析数学作业", "分析最近三周的数学作业，找出需要重练的知识点"]
-          : ["制定复习计划", "帮我安排一周的复习计划，科目是"],
+          ? [
+              tr("分析数学作业"),
+              tr("分析最近三周的数学作业，找出需要重练的知识点"),
+            ]
+          : [tr("制定复习计划"), tr("帮我安排一周的复习计划，科目是")],
         current?.capabilities?.toolCalling === false
-          ? ["讲解难题", "请分步骤讲解这道题："]
+          ? [tr("讲解难题"), tr("请分步骤讲解这道题：")]
           : [
-              student ? "整理错题" : "记录成绩",
-              student ? "帮我建一张错题表，记录" : "帮我建一张成绩表，记录",
+              student ? tr("整理错题") : tr("记录成绩"),
+              student
+                ? tr("帮我建一张错题表，记录")
+                : tr("帮我建一张成绩表，记录"),
             ],
         ready("MC")
-          ? ["查看班级德育", "查看授权班级的德育概况"]
+          ? [tr("查看班级德育"), tr("查看授权班级的德育概况")]
           : [
-              student ? "梳理知识点" : "准备讲评课",
+              student ? tr("梳理知识点") : tr("准备讲评课"),
               student
-                ? "帮我梳理以下知识点："
-                : "帮我为以下错题设计一节讲评课：",
+                ? tr("帮我梳理以下知识点：")
+                : tr("帮我为以下错题设计一节讲评课："),
             ],
       ];
   function send(value = text) {
@@ -220,7 +226,9 @@ export function Chat({
             {!data.messages.length && (
               <section className="welcome">
                 <Mark />
-                <h1>{student ? "今天想学什么？" : "今天想完成什么？"}</h1>
+                <h1>
+                  {student ? tr("今天想学什么？") : tr("今天想完成什么？")}
+                </h1>
                 {current ? (
                   <div className="suggestions">
                     {suggestions.map(([title, prompt], index) => {
@@ -246,12 +254,12 @@ export function Chat({
                   </div>
                 ) : (
                   <button className="connect" onClick={() => configure(true)}>
-                    连接 AI 助手
+                    {tr("连接 AI 助手")}
                   </button>
                 )}
                 {!student && !ready("MSH") && !source && (
                   <button className="linkSchool" onClick={campus}>
-                    接入校园服务
+                    {tr("接入校园服务")}
                   </button>
                 )}
               </section>
@@ -263,7 +271,7 @@ export function Chat({
                   {m.role === "user" ? (
                     <p>{m.content}</p>
                   ) : /<[｜|]{2}DSML[｜|]{2}/i.test(m.content) ? (
-                    <p>模型返回的工具指令未执行，请核对任务结果。</p>
+                    <p>{tr("模型返回的工具指令未执行，请核对任务结果。")}</p>
                   ) : (
                     <Suspense fallback={<p>{m.content}</p>}>
                       <Reply content={m.content} />
@@ -271,7 +279,7 @@ export function Chat({
                   )}
                   <div className="messageTools">
                     <button
-                      aria-label="复制"
+                      aria-label={tr("复制")}
                       onClick={async () => {
                         try {
                           await navigator.clipboard.writeText(m.content);
@@ -283,10 +291,12 @@ export function Chat({
                     >
                       {copied === m.id ? <Check /> : <Copy />}
                     </button>
-                    {copied === "error" && <span role="alert">请手动复制</span>}
+                    {copied === "error" && (
+                      <span role="alert">{tr("请手动复制")}</span>
+                    )}
                     {m.role === "user" ? (
                       <button
-                        aria-label="编辑重发"
+                        aria-label={tr("编辑重发")}
                         onClick={() => {
                           type(m.content);
                           input.current?.focus();
@@ -299,7 +309,7 @@ export function Chat({
                       !files.length &&
                       !text && (
                         <button
-                          aria-label="重新生成"
+                          aria-label={tr("重新生成")}
                           disabled={!!running}
                           onClick={() => send(data.messages[i - 1].content)}
                         >
@@ -311,7 +321,7 @@ export function Chat({
                       <ReadAloud
                         text={
                           /<[｜|]{2}DSML[｜|]{2}/i.test(m.content)
-                            ? "模型返回的工具指令未执行，请核对任务结果。"
+                            ? tr("模型返回的工具指令未执行，请核对任务结果。")
                             : m.content
                         }
                       />
@@ -341,10 +351,10 @@ export function Chat({
                 className="contextLink"
                 onClick={source.back}
               >
-                返回空间 · {source.name}
+                {tr("返回空间 ·")} {source.name}
               </button>
             )}
-            {write.busy && <p role="status">正在提交…</p>}
+            {write.busy && <p role="status">{tr("正在提交…")}</p>}
             {write.error && <p role="alert">{write.error}</p>}
             <input
               ref={picker}
@@ -371,7 +381,7 @@ export function Chat({
               </button>
             ))}
             <textarea
-              aria-label="消息"
+              aria-label={tr("消息")}
               rows={1}
               onPaste={(e) => {
                 if (e.clipboardData.files.length) {
@@ -382,7 +392,9 @@ export function Chat({
               ref={input}
               disabled={write.busy}
               placeholder={
-                current ? "给校语发消息" : "写下你的问题，连接助手后发送"
+                current
+                  ? tr("给校语发消息")
+                  : tr("写下你的问题，连接助手后发送")
               }
               value={text}
               onChange={(e) => type(e.target.value)}
@@ -400,8 +412,8 @@ export function Chat({
             <footer>
               <button
                 type="button"
-                title="添加作业附件"
-                aria-label="上传附件"
+                title={tr("添加作业附件")}
+                aria-label={tr("上传附件")}
                 disabled={write.busy}
                 onClick={() => picker.current?.click()}
               >
@@ -418,34 +430,36 @@ export function Chat({
                   className="setup"
                   onClick={() => configure(true)}
                 >
-                  连接 AI 助手
+                  {tr("连接 AI 助手")}
                 </button>
               )}
-              {current && !mock && <span className="live">在线模型</span>}
+              {current && !mock && (
+                <span className="live">{tr("在线模型")}</span>
+              )}
               {current && (
                 <select
-                  aria-label="模型"
+                  aria-label={tr("模型")}
                   value={current?.id ?? ""}
                   onChange={(e) => {
                     choose(e.target.value);
                     level("");
                   }}
                 >
-                  {!current && <option>暂无可用模型</option>}
+                  {!current && <option>{tr("暂无可用模型")}</option>}
                   {data.models.map((m) => (
                     <option value={m.id} key={m.id}>
-                      {m.name}
+                      {m.id === "school-default" ? tr("学校助手") : m.name}
                     </option>
                   ))}
                 </select>
               )}
               {!!current?.reasoning_efforts.length && (
                 <select
-                  aria-label="推理强度"
+                  aria-label={tr("推理强度")}
                   value={effort}
                   onChange={(e) => level(e.target.value)}
                 >
-                  <option value="">默认强度</option>
+                  <option value="">{tr("默认强度")}</option>
                   {current.reasoning_efforts.map((v) => (
                     <option key={v}>{v}</option>
                   ))}
@@ -453,7 +467,7 @@ export function Chat({
               )}
               {running ? (
                 <button
-                  aria-label="停止生成"
+                  aria-label={tr("停止生成")}
                   type="button"
                   disabled={running.status === "cancelling" || write.busy}
                   onClick={() =>
@@ -470,7 +484,7 @@ export function Chat({
                 </button>
               ) : (
                 <button
-                  aria-label="发送"
+                  aria-label={tr("发送")}
                   className="primary"
                   disabled={write.busy || !text.trim() || !current}
                 >

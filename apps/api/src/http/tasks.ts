@@ -82,15 +82,28 @@ export function tasksRoutes({ route }: Routes) {
 	route(
 		"post",
 		"/sessions/:id/messages",
-		(u, id, req) => submit(u, req.body, id),
+		(u, id, req) =>
+			submit(u, req.body, id, undefined, req.get("Accept-Language")),
 		202,
 	);
-	route("post", "/tasks", (u, _id, req) => submit(u, req.body), 202);
+	route(
+		"post",
+		"/tasks",
+		(u, _id, req) =>
+			submit(u, req.body, undefined, undefined, req.get("Accept-Language")),
+		202,
+	);
 	route(
 		"post",
 		"/tasks/:id/messages",
 		async (u, id, req) =>
-			submit(u, req.body, (await get(db, u.id, "task", id)).parent, id),
+			submit(
+				u,
+				req.body,
+				(await get(db, u.id, "task", id)).parent,
+				id,
+				req.get("Accept-Language"),
+			),
 		202,
 	);
 	route(
@@ -109,6 +122,7 @@ export function tasksRoutes({ route }: Routes) {
 				},
 				r.parent,
 				r.id,
+				req.get("Accept-Language"),
 			);
 		},
 		202,

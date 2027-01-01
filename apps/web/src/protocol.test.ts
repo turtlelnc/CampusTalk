@@ -63,6 +63,7 @@ test("registry checks field identity and version", () => {
     expect(id.safeParse(bad).success).toBe(false);
 });
 test("opaque cursors and malformed pages", async () => {
+  vi.stubGlobal("navigator", { languages: ["zh-CN"] });
   const fetch = vi
     .fn()
     .mockImplementation(async () =>

@@ -1,3 +1,4 @@
+import { tr, locale } from "./i18n";
 import { useState, useEffect, useRef } from "react";
 import { z } from "zod";
 import { Activity } from "lucide-react";
@@ -21,48 +22,84 @@ const report = z.object({
   sections: z.array(z.object({ heading: z.string(), body: z.string() })),
 });
 const tools: Record<string, string> = {
-  compare_mastery: "对比知识点正确率",
-  propose_schema_update: "建议增加列",
-  propose_archive: "准备归档",
-  create_space: "建立信息空间",
-  query_records: "核对记录",
-  list_spaces: "查找信息空间",
-  get_space: "读取表格结构",
-  propose_fact: "追加记录",
-  propose_fact_update: "提出更正",
-  refresh_space: "更新复习记录",
-  get_assignment_stats: "读取作业统计",
-  list_assignments: "查找作业",
-  create_practice_draft: "准备重练草稿",
-  grade_homework: "准备批改",
-  get_common_mistakes: "整理错题",
-  get_class_behavior: "读取班级德育记录",
-  create_lesson_plan: "整理讲评方案",
-  clarify: "等待补充信息",
+  get compare_mastery() {
+    return tr("对比知识点正确率");
+  },
+  get propose_schema_update() {
+    return tr("建议增加列");
+  },
+  get propose_archive() {
+    return tr("准备归档");
+  },
+  get create_space() {
+    return tr("建立信息空间");
+  },
+  get query_records() {
+    return tr("核对记录");
+  },
+  get list_spaces() {
+    return tr("查找信息空间");
+  },
+  get get_space() {
+    return tr("读取表格结构");
+  },
+  get propose_fact() {
+    return tr("追加记录");
+  },
+  get propose_fact_update() {
+    return tr("提出更正");
+  },
+  get refresh_space() {
+    return tr("更新复习记录");
+  },
+  get get_assignment_stats() {
+    return tr("读取作业统计");
+  },
+  get list_assignments() {
+    return tr("查找作业");
+  },
+  get create_practice_draft() {
+    return tr("准备重练草稿");
+  },
+  get grade_homework() {
+    return tr("准备批改");
+  },
+  get get_common_mistakes() {
+    return tr("整理错题");
+  },
+  get get_class_behavior() {
+    return tr("读取班级德育记录");
+  },
+  get create_lesson_plan() {
+    return tr("整理讲评方案");
+  },
+  get clarify() {
+    return tr("等待补充信息");
+  },
 };
 function Results({ task }: { task: Task }) {
   return (
     <>
       {!!task.steps?.length && (
         <details className="steps">
-          <summary>查看执行步骤</summary>
+          <summary>{tr("查看执行步骤")}</summary>
           {task.steps.map((s, i) => (
             <p key={i}>
-              {new Date(s.at).toLocaleTimeString()}　
-              {tools[s.name] ?? "校园工具"}　
+              {new Date(s.at).toLocaleTimeString(locale())}　
+              {tools[s.name] ?? tr("校园工具")}　
               {s.event === "tool.started"
-                ? "开始"
+                ? tr("开始")
                 : s.event === "tool.failed"
-                  ? "失败"
-                  : "完成"}
+                  ? tr("失败")
+                  : tr("完成")}
             </p>
           ))}
         </details>
       )}
       {task.receipt && (
         <p>
-          MSH 回执　{task.receipt.id ?? task.receipt.submissionId}{" "}
-          {task.receipt.recognized === false ? "识别结果待核实" : ""}
+          {tr("MSH 回执")}　{task.receipt.id ?? task.receipt.submissionId}{" "}
+          {task.receipt.recognized === false ? tr("识别结果待核实") : ""}
         </p>
       )}
       {task.artifacts?.map((item) => {
@@ -75,10 +112,10 @@ function Results({ task }: { task: Task }) {
             <h3>{item.title}</h3>
             {!!item.sources?.length && (
               <details>
-                <summary>数据来源</summary>
+                <summary>{tr("数据来源")}</summary>
                 {item.sources.map((x, i) => (
                   <p key={i}>
-                    {x.system}　{new Date(x.queriedAt).toLocaleString()}
+                    {x.system}　{new Date(x.queriedAt).toLocaleString(locale())}
                   </p>
                 ))}
               </details>
@@ -166,13 +203,14 @@ export function TaskPanel({
       warn("");
       const x = p.payload;
       if (p.event === "tool.started" && typeof x.name === "string")
-        report("正在" + (tools[x.name] ?? "查询") + "…");
-      if (p.event === "tool.completed") report("正在整理回复…");
+        report(tr("正在") + (tools[x.name] ?? tr("查询")) + "…");
+      if (p.event === "tool.completed") report(tr("正在整理回复…"));
       if (x.name === "create_space") {
-        if (p.event === "tool.started") report("正在校验空间字段和记录…");
-        if (p.event === "tool.failed") report("记录未通过校验，正在核对原文…");
+        if (p.event === "tool.started") report(tr("正在校验空间字段和记录…"));
+        if (p.event === "tool.failed")
+          report(tr("记录未通过校验，正在核对原文…"));
         if (p.event === "tool.completed")
-          report("信息空间已生成，正在整理回复…");
+          report(tr("信息空间已生成，正在整理回复…"));
       }
       const s = status.safeParse(
         p.event === "task.status" ? x.status : terminal.get(p.event),
@@ -217,18 +255,18 @@ export function TaskPanel({
             refresh();
             if (end.includes(next.status)) return;
           } catch {
-            warn("任务快照不可用");
+            warn(tr("任务快照不可用"));
           }
         } else if (
           e instanceof GatewayError &&
           [401, 403, 404].includes(e.status)
         ) {
-          warn("无法订阅任务");
+          warn(tr("无法订阅任务"));
           return;
         }
       }
       if (!signal.aborted) {
-        warn("事件流中断，正在重连…");
+        warn(tr("事件流中断，正在重连…"));
         timer = window.setTimeout(connect, 1800);
       }
     }
@@ -246,21 +284,21 @@ export function TaskPanel({
     <section className="task">
       {!compact && (
         <>
-          <h3>{snapshot.summary ?? "历史任务"}</h3>
+          <h3>{snapshot.summary ?? tr("历史任务")}</h3>
           {snapshot.started && (
             <p>
-              {new Date(snapshot.started).toLocaleString()}　
+              {new Date(snapshot.started).toLocaleString(locale())}　
               {snapshot.finished &&
                 (
                   (Date.parse(snapshot.finished) -
                     Date.parse(snapshot.started)) /
                   1000
-                ).toFixed(1) + " 秒"}
+                ).toFixed(1) + tr(" 秒")}
               　
               {snapshot.model_id === "school-default"
-                ? "学校助手"
+                ? tr("学校助手")
                 : snapshot.model_id && snapshot.model_id.length > 30
-                  ? "个人模型"
+                  ? tr("个人模型")
                   : snapshot.model_id}
             </p>
           )}
@@ -273,7 +311,7 @@ export function TaskPanel({
         </h3>
         {!done && (
           <button
-            title="停止不会撤销已完成的业务操作"
+            title={tr("停止不会撤销已完成的业务操作")}
             disabled={busy || snapshot.status === "cancelling"}
             onClick={() =>
               run(async () => {
@@ -281,7 +319,7 @@ export function TaskPanel({
               })
             }
           >
-            停止任务
+            {tr("停止任务")}
           </button>
         )}
       </header>
@@ -291,21 +329,23 @@ export function TaskPanel({
       {!done && connection && (
         <p role="status">
           {connection}
-          <button onClick={() => retry((n) => n + 1)}>重新连接</button>
+          <button onClick={() => retry((n) => n + 1)}>{tr("重新连接")}</button>
         </p>
       )}
       {error && <p role="alert">{error}</p>}
       {snapshot.status === "failed" && (
         <p role="alert">
           {snapshot.error === "CHANGE_NOT_SAVED"
-            ? "未能保存更改，请核对记录和来源后重试。"
+            ? tr("未能保存更改，请核对记录和来源后重试。")
             : snapshot.error === "SPACE_NOT_CREATED"
-              ? "记录未通过校验，未创建空间。请补充原始记录，区分事实、推断和计划后重试。"
+              ? tr(
+                  "记录未通过校验，未创建空间。请补充原始记录，区分事实、推断和计划后重试。",
+                )
               : snapshot.error === "INVALID_TOOL_RESPONSE"
-                ? "模型返回了无效工具指令，请检查空间列表后再试。"
+                ? tr("模型返回了无效工具指令，请检查空间列表后再试。")
                 : snapshot.error === "VERIFY_IN_MSH"
-                  ? "请在 MSH 核实执行结果。"
-                  : "未能完成请求，请检查授权或模型配置。"}
+                  ? tr("请在 MSH 核实执行结果。")
+                  : tr("未能完成请求，请检查授权或模型配置。")}
         </p>
       )}
       <Results task={snapshot} />
@@ -315,13 +355,15 @@ export function TaskPanel({
             requests.map((a) => (
               <div key={a.approval_id}>
                 <strong>{a.operation.summary}</strong>
-                <p>到期 {new Date(a.expires_at).toLocaleString()}</p>
+                <p>
+                  {tr("到期")} {new Date(a.expires_at).toLocaleString(locale())}
+                </p>
                 <details>
-                  <summary>操作详情</summary>
+                  <summary>{tr("操作详情")}</summary>
                   <pre>{show(a.operation.arguments)}</pre>
                 </details>
                 {submitted.includes(a.approval_id) && (
-                  <p role="status">已提交决定，等待执行结果。</p>
+                  <p role="status">{tr("已提交决定，等待执行结果。")}</p>
                 )}
                 <footer>
                   {(["reject", "approve"] as const).map((d) => (
@@ -336,7 +378,7 @@ export function TaskPanel({
                       onClick={() =>
                         run(async () => {
                           if (Date.parse(a.expires_at) <= Date.now())
-                            throw new GatewayError(409, "审批已过期");
+                            throw new GatewayError(409, tr("审批已过期"));
                           await request(
                             "/approvals/" + key(a.approval_id) + "/decision",
                             z.object({}),
@@ -346,7 +388,7 @@ export function TaskPanel({
                         })
                       }
                     >
-                      {d === "approve" ? "批准操作" : "拒绝操作"}
+                      {d === "approve" ? tr("批准操作") : tr("拒绝操作")}
                     </button>
                   ))}
                 </footer>
@@ -354,15 +396,17 @@ export function TaskPanel({
             ))
           ) : (
             <p>
-              正在等待有效审批请求{" "}
+              {tr("正在等待有效审批请求")}{" "}
               <button onClick={() => reloadApprovals((n) => n + 1)}>
-                刷新审批
+                {tr("刷新审批")}
               </button>
             </p>
           )}
         </Load>
       )}
-      {snapshot.status === "waiting_input" && !q && <p>正在等待补充问题…</p>}
+      {snapshot.status === "waiting_input" && !q && (
+        <p>{tr("正在等待补充问题…")}</p>
+      )}
       {snapshot.status === "waiting_input" && q && (
         <form
           onSubmit={(e) => {
@@ -385,7 +429,7 @@ export function TaskPanel({
               onChange={(e) => type(e.target.value)}
             />
           </label>
-          <button disabled={busy || !answer.trim()}>提交补充</button>
+          <button disabled={busy || !answer.trim()}>{tr("提交补充")}</button>
         </form>
       )}
     </section>
