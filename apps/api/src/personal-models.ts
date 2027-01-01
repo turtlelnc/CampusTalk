@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
 	audit,
+	hash,
 	check,
 	create,
 	db,
@@ -11,7 +12,7 @@ import {
 	save,
 } from "./core.js";
 import { Chat, endpoint, defaults, providers } from "./provider.js";
-import { modelInput, modelRevision } from "./shared.js";
+import { sharing, modelInput, modelRevision } from "./shared.js";
 import type { ModelConfig } from "@prisma/client";
 
 const kind = "personal-model";
@@ -63,6 +64,15 @@ export async function personalModels(owner: string) {
 	});
 }
 export async function resolveModel(owner: string, id: string) {
+	if (id === "school-default") {
+		const user = await db.user.findUniqueOrThrow({ where: { id: owner } });
+		const shared = await schoolDefault(user.schoolId);
+		check(shared && user.active, 403);
+		return new Chat(
+			shared.config,
+			aad(shared.row.owner, shared.row.id, shared.config.provider),
+		);
+	}
 	if (providers.includes(id)) {
 		const config = await db.modelConfig.findUnique({ where: { provider: id } });
 		check(config, 503, "MODEL_UNAVAILABLE");
@@ -145,4 +155,73 @@ export async function testModel(owner: string, id: string) {
 		async () => {},
 	);
 	return { connected: true };
+}
+
+// A school grants access to one exact revision. Rotating or removing the
+// administrator's personal configuration invalidates the grant automatically.
+export async function schoolDefault(schoolId: string) {
+	const school = await db.school.findUnique({ where: { id: schoolId } });
+	if (!school) return;
+	const grant = await db.document.findFirst({
+		where: {
+			owner: school.adminId,
+			kind: "school-default",
+			parent: schoolId,
+			user: { active: true, schoolId, role: "SCHOOL_ADMIN" },
+		},
+	});
+	if (!grant) return;
+	const pointer = grant.body as { model: string; revision: number };
+	const row = await db.document.findFirst({
+		where: {
+			id: pointer.model,
+			owner: school.adminId,
+			kind,
+			revision: pointer.revision,
+		},
+	});
+	if (!row) return;
+	const config = stored.parse(row.body);
+	if (
+		!choices().some(
+			(x) => x.provider === config.provider && x.baseURL === config.baseURL,
+		)
+	)
+		return;
+	return { row, config };
+}
+export async function shareModel(
+	user: import("@prisma/client").User,
+	id: string,
+	raw: unknown,
+) {
+	const input = sharing.parse(raw);
+	return db.$transaction(async (tx) => {
+		const school = await tx.school.findUnique({ where: { id: user.schoolId } });
+		check(school?.adminId === user.id && user.role === "SCHOOL_ADMIN", 403);
+		const model = await get(tx, user.id, kind, id);
+		check(model.revision === input.expected_revision);
+		const dedupe = hash(["school-default", school.id]);
+		const previous = await tx.document.findUnique({ where: { dedupe } });
+		check((previous?.revision ?? 0) === input.grant_revision);
+		const pointer = { model: input.enable ? id : "", revision: model.revision };
+		if (previous) await save(tx, previous, pointer);
+		else
+			await create(
+				tx,
+				user.id,
+				"school-default",
+				pointer,
+				school.id,
+				uid(),
+				dedupe,
+			);
+		await audit(
+			tx,
+			user.id,
+			id,
+			input.enable ? "model.shared" : "model.unshared",
+		);
+		return { enabled: input.enable };
+	});
 }

@@ -94,3 +94,26 @@ inferences and plans remain identifiable.
 - `POST /workbenches/{id}` accepts `{}` for `MSH` or `MC`. Only teachers and
   administrators bound to a registered school can launch its workbenches.
   Open the returned URL in the signed-in browser.
+
+### Reviewing revisions
+
+- Messages accept an optional owned `space_id`. The server verifies ownership
+  before submission. Task snapshots can include a summary, timestamps and steps.
+- A fact with `proposal` retains its old status and value. Review the proposed
+  value and evidence. The pending endpoint includes these facts even when the
+  prior value is confirmed. Send the current fact revision to resolve it.
+- `POST /facts/{id}/resolve` accepts `undo` for the last eligible decision.
+  For a same-row batch, include an array of additional `{id, expected_revision}`
+  pairs in `related`. Confirm or undo only independent factual entries together.
+  A conflict rolls back the whole transaction.
+- `GET /spaces/{id}` includes optional `changes` and `archived` lists.
+  `POST /spaces/{id}/review` takes the space's `expected_revision`, proposal
+  `id` and `decision` of `confirm` or `reject`. Use `restore` with an archived
+  row ID to restore it. Column proposals only add optional fields.
+- `POST /models/{id}/share` requires the registered school administrator's
+  personal configuration, its `expected_revision`, the current
+  `grant_revision` and boolean `enable`. Members can use `school-default`
+  while the grant remains valid. Changes to the source model revoke access.
+- For MSH grading, include a verified display `label` alongside each mapped
+  student’s `id` and `externalId` in CT_SCOPE. The current message must
+  identify a unique mapped student. A matched name never replaces approval.

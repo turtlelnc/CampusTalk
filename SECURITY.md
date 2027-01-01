@@ -64,3 +64,12 @@ behavior and minimal steps using synthetic data in private. Omit secrets,
 cookies, personal information and raw logs.
 
 See the [operations guide](docs/operations.md) and [MIT license](LICENSE).
+
+## Shared models and memory
+
+Sharing a model authorizes members of that school to use the administrator's
+provider account and quota. Check consent, provider retention and cost limits
+before sharing. Stop sharing before changing providers. Existing requests may
+still finish. Records, excerpts and historical approvals are stored separately
+from chat deletion. Archiving a row preserves its data. The service does not
+automatically erase imported information when a school mapping is revoked.

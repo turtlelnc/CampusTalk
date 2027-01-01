@@ -47,7 +47,7 @@ const fixture = createServer(async (req, res) => {
 		if (command === "forbidden" && step === 1)
 			recovered = messages.at(-1).content.includes("PERMISSION_DENIED");
 		const plan: Record<string, [string, object][]> = {
-			grade: [["grade_homework", { ...args, studentId: "stu" }]],
+			批改小松: [["grade_homework", { ...args, studentId: "stu" }]],
 			report: [
 				["get_class_behavior", { classId: "A" }],
 				["create_class_report", args],
@@ -130,6 +130,112 @@ const fixture = createServer(async (req, res) => {
 				["create_space", args("错词数")],
 			];
 		}
+		if (command === "更新数学" || command === "下一周") {
+			const result = step ? JSON.parse(messages.at(-1).content) : {};
+			plan[command] = [
+				[
+					"get_assignment_stats",
+					{ ...args, assignmentId: command === "更新数学" ? "hw" : "week4" },
+				],
+				["refresh_space", { evidence_ids: [result.evidence_id] }],
+			];
+		}
+		if (command === "对比函数") {
+			const data = step ? JSON.parse(messages.at(-1).content) : {};
+			plan[command] = [
+				["list_spaces", {}],
+				["query_records", { space_id: data.items?.[0].space_id }],
+				[
+					"compare_mastery",
+					{
+						space_id: data.space_id,
+						expected_revision: data.revision,
+						from_record: data.records?.[0].id,
+						to_record: data.records?.[1].id,
+						inference: "可能有所改善",
+						plan: "再练两题",
+					},
+				],
+			];
+		}
+		if (command === "伪造统计")
+			plan[command] = [["refresh_space", { evidence_ids: ["fake"] }]];
+		if (command === "张三90分错2题，李四85分错3题") {
+			const fields = ["姓名", "得分", "错题数"].map((label, i) => ({
+				label,
+				id: "f" + i,
+				key: "f" + i,
+				type: i ? "integer" : "string",
+				required: true,
+				kind: "fact",
+			}));
+			plan[command] = [
+				[
+					"create_space",
+					{
+						title: "成绩",
+						viewType: "table",
+						schema: { name: "成绩", fields },
+						rows: [
+							{ f0: "张三", f1: 90, f2: 2 },
+							{ f0: "李四", f1: 85, f2: 3 },
+						],
+					},
+				],
+			];
+		}
+		if (command === "把张三错题数改成3") {
+			const data = step ? JSON.parse(messages.at(-1).content) : {};
+			plan[command] = [
+				["list_spaces", {}],
+				["query_records", { space_id: data.items?.[0].space_id }],
+				[
+					"propose_fact_update",
+					{
+						space_id: data.space_id,
+						fact_id: data.records?.[0].facts[2].id,
+						expected_revision: data.revision,
+						value: 3,
+					},
+				],
+			];
+		}
+		if (command === "删除李四" || command === "加一列备注") {
+			const data = step ? JSON.parse(messages.at(-1).content) : {};
+			const target = {
+				space_id: data.space_id,
+				expected_revision: data.revision,
+			};
+			plan[command] = [
+				["list_spaces", {}],
+				[
+					command === "删除李四" ? "query_records" : "get_space",
+					{ space_id: data.items?.[0].space_id },
+				],
+				command === "删除李四"
+					? ["propose_archive", { ...target, record_id: data.records?.[1]?.id }]
+					: [
+							"propose_schema_update",
+							{
+								...target,
+								schema_id: data.schemas?.[0]?.id,
+								schema_version: 1,
+								field: {
+									id: "remark",
+									key: "remark",
+									type: "string",
+									label: "备注",
+									required: false,
+								},
+							},
+						],
+			];
+		}
+		if (command === "模型故障") {
+			res.writeHead(502);
+			res.end();
+			return;
+		}
 		const call = plan[command]?.[step];
 		res.setHeader("Content-Type", "text/event-stream");
 		const delta = call
@@ -204,12 +310,21 @@ const fixture = createServer(async (req, res) => {
 		return send([
 			{ id: "hw", subject: "数学", title: "作业", created_at: "today" },
 		]);
-	if (path === "/api/teaching/assignments/hw")
+	if (
+		path === "/api/teaching/assignments/hw" ||
+		path === "/api/teaching/assignments/week4"
+	)
 		return send({
 			stats: {
-				assignment: { id: "hw", subject: "数学", title: "练习" },
+				assignment: {
+					id: path.endsWith("hw") ? "hw" : "week4",
+					subject: "数学",
+					title: "练习",
+				},
 				overview: { reviewedCount: revision, pendingCount: 0, mistakeCount: 3 },
-				knowledgePoints: [],
+				knowledgePoints: [
+					{ title: "函数", correctRate: path.endsWith("hw") ? 0.7 : 0.8 },
+				],
 				highFrequencyQuestions: [1, 2, 3].map((number) => ({
 					number,
 					prompt: `题${number}`,
@@ -320,8 +435,8 @@ beforeAll(async () => {
 						{
 							id: "A",
 							externalId: "external",
-							students: [{ id: "stu", externalId: "student" }],
-							assignments: ["hw"],
+							students: [{ id: "stu", externalId: "student", label: "小松" }],
+							assignments: ["hw", "week4"],
 							label: "二班",
 						},
 					],
@@ -688,6 +803,34 @@ test("school creates a bound teacher and invitations are single-use", async () =
 	const username = uid();
 	await post("school/teachers", { username, password: pw }, admin).expect(200);
 	const bound = await login(username);
+	const apiKey = randomBytes(22).toString("hex");
+	const saved = await post(
+		"models",
+		{
+			provider: "compatible",
+			model: "school-assistant",
+			apiKey,
+			baseURL: url,
+			toolCalling: true,
+		},
+		admin,
+	).expect(200);
+	const sharePath = "models/" + saved.body.data.id + "/share";
+	const grant = { expected_revision: 1, grant_revision: 0, enable: true };
+	await post(sharePath, grant, bound).expect(403);
+	await post(sharePath, grant, admin).expect(200);
+	await post(sharePath, grant, admin).expect(409);
+	const options = await get("models", bound);
+	expect(options.text).not.toContain(apiKey);
+	expect(options.body.data.items[0].id).toBe("school-default");
+	await post("models/school-default/test", {}, bound).expect(200);
+	await post("models/school-default/test", {}, other).expect(403);
+	await post(
+		sharePath,
+		{ ...grant, grant_revision: 1, enable: false },
+		admin,
+	).expect(200);
+	await post("models/school-default/test", {}, bound).expect(403);
 	expect((await get("school", bound)).body.data).toMatchObject({
 		canBind: false,
 		name: "测试学校",
@@ -814,7 +957,7 @@ test("approved scoped MSH multipart grading survives client disconnect", async (
 			.attach("file", Buffer.from("89504e470d0a1a0a", "hex"), "a.png")
 			.expect(200)
 	).body.data.id;
-	const body = { ...msg("grade"), attachments: [file] };
+	const body = { ...msg("批改小松"), attachments: [file] };
 	await post("tasks", body, other).expect(404);
 	const t = await settled(
 		(await post("tasks", body).expect(202)).body.data.task_id,
@@ -904,4 +1047,122 @@ test("Excel import requires school admin confirmation, binds and rejects replay"
 	expect(done.body.data.items[0].password.length).toBeGreaterThanOrEqual(12);
 	await post(path, { confirm: true }, admin).expect(409);
 	await upload(admin).expect(422);
+});
+
+test("verified MSH evidence is run scoped and new weeks append once", async () => {
+	const forged = await settled(await start("伪造统计"));
+	expect(forged.status).toBe("failed");
+	expect(forged.artifacts).toHaveLength(0);
+	expect(forged.steps.at(-1).event).toBe("tool.failed");
+	const first = await settled(await start("更新数学"));
+	const id = first.artifacts.at(-1).id;
+	for (const command of ["更新数学", "下一周"]) {
+		const next = await settled(await start(command));
+		expect(next.artifacts.at(-1).id).toBe(id);
+	}
+	const rows = (await get(`spaces/${id}/records`)).body.data.items;
+	expect(rows).toHaveLength(2);
+	for (const [i, r] of rows.entries()) {
+		expect(r.values).toEqual({});
+		expect(r.facts[2]).toMatchObject({
+			value: i ? 0.8 : 0.7,
+			kind: "fact",
+			status: "pending",
+			evidence: [
+				{
+					source_type: "tool_result",
+					path: "knowledgePoints[0].correctRate",
+					subject: i ? "week4" : "hw",
+				},
+			],
+		});
+	}
+	expect((await settled(await start("对比函数"))).status).toBe("failed");
+	for (const r of rows) {
+		const [first, ...others] = r.facts;
+		await post("facts/" + first.id + "/resolve", {
+			decision: "confirm",
+			expected_revision: 1,
+			related: others.map((f: { id: string }) => ({
+				id: f.id,
+				expected_revision: 1,
+			})),
+		}).expect(200);
+	}
+	expect((await settled(await start("对比函数"))).status).toBe("completed");
+	const review = (await get("spaces/" + id + "/records")).body.data.items[2]
+		.facts;
+	expect(review.map((x: { kind: string }) => x.kind)).toEqual([
+		"fact",
+		"inference",
+		"plan",
+	]);
+	expect(review[0].value).toBe(0.1);
+	expect(review[0].evidence.at(-1).source_type).toBe("calculation");
+	await post("facts/" + rows[0].facts[2].id + "/resolve", {
+		decision: "correct",
+		expected_revision: 2,
+		value: 0.69,
+		reason: "复查",
+	}).expect(200);
+	expect(
+		(await get("spaces/" + id + "/records")).body.data.items[2].facts[0].status,
+	).toBe("conflicted");
+	await get(`spaces/${id}/records`, other).expect(404);
+	await post("tasks", { ...msg("hello"), space_id: id }, other).expect(404);
+});
+test("cross-session correction retains original value until decision, batch and undo are atomic", async () => {
+	const task = await settled(await start("张三90分错2题，李四85分错3题"));
+	const id = task.artifacts[0].id;
+	const read = async () =>
+		(await get(`spaces/${id}/records`)).body.data.items[0];
+	const {
+		facts: [a, b, c],
+	} = await read();
+	const related = [b, c].map((f) => ({ id: f.id, expected_revision: 1 }));
+	const input = { decision: "confirm", expected_revision: 1, related };
+	await post(`facts/${a.id}/resolve`, {
+		...input,
+		related: [related[0], { id: c.id, expected_revision: 2 }],
+	}).expect(409);
+	expect((await read()).values).toEqual({});
+	await post(`facts/${a.id}/resolve`, input).expect(200);
+	const result = await settled(await start("把张三错题数改成3"));
+	expect(result.artifacts[0].id).toBe(id);
+	expect((await read()).values.f2).toBe(2);
+	expect((await read()).facts[2].proposal.value).toBe(3);
+	const path = `facts/${c.id}/resolve`;
+	await post(path, { decision: "confirm", expected_revision: 2 }).expect(409);
+	await post(path, { decision: "confirm", expected_revision: 3 }).expect(200);
+	expect((await read()).values.f2).toBe(3);
+	await post(path, { decision: "undo", expected_revision: 4 }).expect(200);
+	expect((await read()).values.f2).toBe(2);
+	const snapshot = async () => (await get("spaces/" + id)).body.data;
+	const pathReview = "spaces/" + id + "/review";
+	for (const command of ["加一列备注", "删除李四"]) {
+		expect((await settled(await start(command))).status).toBe("completed");
+		const s = await snapshot();
+		const action = {
+			id: s.changes[0].id,
+			decision: "confirm",
+			expected_revision: s.revision,
+		};
+		await post(pathReview, action, other).expect(404);
+		await post(pathReview, action).expect(200);
+		await post(pathReview, action).expect(409);
+	}
+	const archived = await snapshot();
+	expect(archived.schemas[0].version).toBe(2);
+	expect(archived.records).toHaveLength(1);
+	await post(pathReview, {
+		id: archived.archived[0].id,
+		decision: "restore",
+		expected_revision: archived.revision,
+	}).expect(200);
+	expect((await snapshot()).records).toHaveLength(2);
+});
+test("model errors terminate without fake results", async () => {
+	const failed = await settled(await start("模型故障"));
+	expect(failed.status).toBe("failed");
+	expect(failed.artifacts).toEqual([]);
 });

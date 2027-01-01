@@ -27,6 +27,8 @@ export type State = {
 	receipt?: object;
 	error?: string;
 	usage?: object[];
+	finished?: string;
+	steps?: { name: string; event: string; at: string }[];
 };
 export const state = (row: Document) => row.body as unknown as State;
 export async function send(
@@ -36,6 +38,18 @@ export async function send(
 	payload: object,
 ) {
 	const s = state(row);
+	if (
+		type.startsWith("tool.") &&
+		"name" in payload &&
+		typeof payload.name === "string"
+	) {
+		s.steps ??= [];
+		s.steps.push({
+			name: payload.name,
+			event: type,
+			at: new Date().toISOString(),
+		});
+	}
 	s.seq++;
 	await save(tx, row, s);
 	await tx.taskEvent.create({
@@ -54,6 +68,7 @@ export async function transition(
 	details: object = {},
 ) {
 	state(row).status = status;
+	if (terminal(status)) state(row).finished = new Date().toISOString();
 	await send(tx, row, "task.status", {
 		status:
 			state(row).session_protocol && status === "awaiting_approval"

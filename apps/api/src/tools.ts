@@ -1,3 +1,11 @@
+import {
+	EvidenceRegistry,
+	operations,
+	memory,
+	identityLabel,
+	excerpt,
+	matches,
+} from "./memory.js";
 import { z } from "zod";
 import type { User, Document } from "@prisma/client";
 import {
@@ -55,7 +63,42 @@ function tool(
 }
 const hw = ["homework:read"],
 	mc = ["moralscore:read"];
+function overview(data: {
+	reviewedCount: number;
+	pendingCount: number;
+	mistakeCount: number;
+}) {
+	return `已复核 ${data.reviewedCount} 份，待复核 ${data.pendingCount} 份，共 ${data.mistakeCount} 处错误。`;
+}
+type Behavior = Awaited<
+	ReturnType<Awaited<ReturnType<typeof connect>>["behavior"]>
+>["data"];
+function behavior(data: Behavior) {
+	if ("kpis" in data)
+		return [
+			data.range.from + " 至 " + data.range.to,
+			`共 ${data.kpis.recordCount} 条，加分 ${data.kpis.totalAdds}，扣分 ${data.kpis.totalDeducts}`,
+			...data.categories.map(
+				(x) =>
+					(x.categoryName ?? x.name ?? "其他") +
+					"　" +
+					x.recordCount +
+					" 条，净分 " +
+					x.net,
+			),
+		].join("\n");
+	return `共 ${data.recordCount} 条，加分 ${data.adds}，扣分 ${data.deducts}`;
+}
 export const registry = [
+	...operations.map(([name, description, input], index) =>
+		tool(
+			name,
+			description,
+			input,
+			["tasks:create"],
+			index < 3 ? "read" : "draft",
+		),
+	),
 	tool(
 		"grade_homework",
 		"把本条消息的所有作业附件提交给 MSH 并批改，必须由教师确认。学生和作业 ID 必须来自授权映射。",
@@ -148,6 +191,7 @@ export async function execute(
 	signal: AbortSignal,
 	messageId: string,
 	content: string,
+	registryForRun = new EvidenceRegistry(),
 ) {
 	const def = registry.find((t) => t.name === name);
 	check(def, 403);
@@ -161,6 +205,25 @@ export async function execute(
 		artifacts.push(
 			c.artifact.parse({ type, title, data, sources, id: uid(), version: 1 }),
 		);
+	}
+	if (operations.some(([key]) => key === name)) {
+		const result = {};
+		commit = async (tx, row) => {
+			Object.assign(
+				result,
+				await memory(
+					tx,
+					row,
+					user,
+					name,
+					input,
+					registryForRun,
+					messageId,
+					content,
+				),
+			);
+		};
+		return { commit, artifacts, result };
 	}
 	if (name === "clarify") {
 		const { question } = c.o({ question: c.label }).parse(input);
@@ -187,16 +250,23 @@ export async function execute(
 			id = uid(),
 			s = blank(data.title);
 		const identity = data.schema.fields.find((field) =>
-			/^(学生|学生姓名|姓名|学生代号|学号)$/.test(field.label),
+			identityLabel.test(field.label),
 		);
 		const names = identity
 			? data.rows
 					.map((row) => row[identity.id])
 					.filter(
 						(value): value is string =>
-							typeof value === "string" && value.length >= 2,
+							typeof value === "string" && value.length >= 1,
 					)
 			: [];
+		if (identity)
+			check(
+				names.length === data.rows.length &&
+					new Set(names).size === names.length,
+				422,
+				"AMBIGUOUS_SUBJECT",
+			);
 		const labels = new Set<string>();
 		const invalidLabels: z.core.$ZodIssue[] = [];
 		for (const [index, field] of data.schema.fields.entries()) {
@@ -221,6 +291,7 @@ export async function execute(
 		const kinds = new Map(
 			data.schema.fields.map((f) => [f.id, f.kind ?? "inference"]),
 		);
+		s.kinds = Object.fromEntries(kinds);
 		const schema = register(s, id, {
 			...data.schema,
 			fields: data.schema.fields.map(({ kind: _, ...field }) => field),
@@ -232,12 +303,25 @@ export async function execute(
 			columns: schema.fields.map((f) => ({ field_id: f.id, label: f.label })),
 		});
 		for (const [index, values] of data.rows.entries()) {
+			const quote = identity
+				? excerpt(content, names, values[identity.id])
+				: content;
 			const issues: z.core.$ZodIssue[] = [];
 			for (const [key, value] of Object.entries(values)) {
-				const exact =
-					typeof value === "number"
-						? content.match(/-?\d+(?:\.\d+)?/g)?.includes(String(value))
-						: String(value).trim() && content.includes(String(value));
+				const numbers = quote.match(/-?\d+(?:\.\d+)?/g);
+				const positional =
+					!identity &&
+					data.rows.length > 1 &&
+					schema.fields.length === 1 &&
+					typeof value === "number";
+				const exact = positional
+					? numbers?.length === data.rows.length &&
+						numbers[index] === String(value)
+					: matches(
+							quote,
+							value,
+							schema.fields.find((f) => f.id === key)?.label ?? "",
+						);
 				if (!kinds.has(key) || !exact)
 					issues.push({
 						code: "custom",
@@ -253,7 +337,7 @@ export async function execute(
 						message: "缺少必填值",
 					});
 			if (issues.length) throw new z.ZodError(issues);
-			applyAction(
+			const record = applyAction(
 				s,
 				view.id,
 				{
@@ -265,6 +349,7 @@ export async function execute(
 				messageId,
 				kinds,
 			);
+			for (const f of record.facts) f.evidence[0].quote = quote;
 		}
 		// A space receipt uses the persisted space ID, so navigation survives SSE replay.
 		artifacts.push(
@@ -276,7 +361,7 @@ export async function execute(
 				sources: [],
 				data: {
 					text: s.records.length
-						? `已创建 ${s.records.length} 条记录，请在空间内逐项审核。`
+						? `已创建 ${s.records.length} 条记录，请在空间内确认。`
 						: "已创建空表，尚未录入记录。",
 				},
 			}),
@@ -311,7 +396,7 @@ export async function execute(
 				view_id: view.id,
 				rows: s.records.length,
 				pending: s.records.reduce((n, r) => n + r.facts.length, 0),
-				status: "待教师逐项确认，尚未确认任何记录",
+				status: "待用户确认，尚未确认任何记录",
 			},
 		};
 	}
@@ -360,10 +445,7 @@ export async function execute(
 			"report",
 			"德育统计",
 			{
-				sections: Object.entries(info.data).map(([heading, val]) => ({
-					heading,
-					body: JSON.stringify(val),
-				})),
+				sections: [{ heading: "记录汇总", body: behavior(info.data) }],
 			},
 			[info.source],
 		);
@@ -373,7 +455,8 @@ export async function execute(
 		if (name === "list_assignments") {
 			const { items, source } = await api.list();
 			result = {
-				items: items.map(({ id, subject, created_at }) => ({
+				items: items.map(({ id, title, subject, created_at }) => ({
+					title,
 					id,
 					subject,
 					created_at,
@@ -390,9 +473,18 @@ export async function execute(
 			);
 		} else if (studentId) {
 			const item = await api.learning(assignmentId, studentId);
-			add("text", "个人学习记录", { text: JSON.stringify(item.data) }, [
-				item.source,
-			]);
+			add(
+				"text",
+				"个人学习记录",
+				{
+					text:
+						"已提交 " +
+						item.data.submissions +
+						" 次。" +
+						(item.data.topics?.join("、") ?? ""),
+				},
+				[item.source],
+			);
 			result = { available: true };
 		} else {
 			const d = await api.homework(assignmentId),
@@ -411,19 +503,49 @@ export async function execute(
 					},
 					[d.source],
 				);
-			if (name === "get_assignment_stats")
+			if (name === "get_assignment_stats") {
+				result = {
+					...result,
+					knowledge: d.knowledge,
+					evidence_id: registryForRun.record(d, user),
+				};
 				add(
 					"report",
 					"复核统计",
 					{
 						sections: [
-							{ heading: "概况", body: JSON.stringify(d.overview) },
-							{ heading: "知识点", body: JSON.stringify(d.knowledge) },
-							{ heading: "错因", body: JSON.stringify(d.reasons ?? []) },
+							{ heading: "概况", body: overview(d.overview) },
+							{
+								heading: "知识点",
+								body:
+									d.knowledge
+										.map(
+											(x) =>
+												x.title +
+												"　" +
+												Number((100 * x.correctRate).toFixed(2)) +
+												"%",
+										)
+										.join("\n") || "暂无统计",
+							},
+							{
+								heading: "错因",
+								body:
+									d.reasons
+										?.map(
+											(x) =>
+												(x.label ?? x.name ?? x.title ?? "其他") +
+												"　" +
+												x.count +
+												" 次",
+										)
+										.join("\n") || "暂无统计",
+							},
 						],
 					},
 					[d.source],
 				);
+			}
 			if (name === "create_lesson_plan") {
 				check(top.length, 409, "NO_REVIEWED_MISTAKES");
 				add(
@@ -452,8 +574,8 @@ export async function execute(
 					"班级综合报告草稿",
 					{
 						sections: [
-							{ heading: "已复核作业", body: JSON.stringify(d.overview) },
-							{ heading: "德育统计", body: JSON.stringify(b.data) },
+							{ heading: "已复核作业", body: overview(d.overview) },
+							{ heading: "德育统计", body: behavior(b.data) },
 						],
 					},
 					[d.source, b.source],
@@ -467,7 +589,7 @@ export async function execute(
 				);
 				add(
 					"table",
-					"发布预览",
+					"发布预览 · " + api.groupLabel,
 					{
 						columns: ["题号", "题干"],
 						rows: d.questions

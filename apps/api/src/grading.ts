@@ -76,7 +76,7 @@ export async function gradeRequest(
 			const approval_id = uid(),
 				operation = {
 					tool_id: "grade_homework",
-					summary: `提交至 MSH 批改（可能按校方设置自动复核） · ${prep.assignment.title} · 学生 ${target.studentId} · ${prep.files.map((x) => x.name).join("、")}`,
+					summary: `提交至 MSH 批改（可能按校方设置自动复核） · ${prep.assignment.title} · ${prep.api.groupLabel} · 学生 ${prep.api.studentLabel(target.studentId) ?? target.studentId} · ${prep.files.map((x) => x.name).join("、")}`,
 					arguments: { ...target, files, revision: prep.revision },
 				};
 			const data = {

@@ -23,9 +23,13 @@ type RecordState = {
 };
 export type Space = {
 	seq: number;
+	kinds?: Record<string, Fact["kind"]>;
+	collection?: { school: string; group: string; subject: string };
 	title: string;
 	schemas: Schema[];
 	history: Schema[];
+	changes?: z.infer<typeof c.spaceChange>[];
+	archived?: RecordState[];
 	views: View[];
 	records: RecordState[];
 	versions: Fact[];
@@ -137,7 +141,7 @@ export function defineView(
 	space.views.push(result);
 	return result;
 }
-function validate(space: Space, f: Field, value: unknown) {
+export function validate(space: Space, f: Field, value: unknown) {
 	const scalar = {
 		string: z.string(),
 		integer: z.int(),
@@ -150,7 +154,7 @@ function validate(space: Space, f: Field, value: unknown) {
 	};
 	check(scalar[f.type].safeParse(value).success, 422);
 }
-function invalidate(s: Space, id: string) {
+export function invalidate(s: Space, id: string) {
 	const changed = new Set([id]);
 	for (const dep of changed)
 		for (const r of s.records)
@@ -178,8 +182,45 @@ export function resolveFact(
 	check(r, 404);
 	const f = find(r.facts, id),
 		schema = find(s.schemas, r.schema_id);
-	check(f.revision === input.expected_revision && f.status !== "superseded");
+	check(
+		f.revision === input.expected_revision &&
+			(f.status !== "superseded" || input.decision === "undo"),
+	);
 	const field = find(schema.fields, f.field_id);
+	if (input.decision === "undo") {
+		const previous = s.versions.findLast(
+			(x) => x.id === id && x.revision === f.revision - 1,
+		);
+		check(
+			previous &&
+				!f.proposal &&
+				previous.status !== "conflicted" &&
+				["confirm", "reject", "user_correction", "correct"].includes(
+					f.evidence.at(-1)?.source_type ?? "",
+				),
+		);
+		if (previous.status === "confirmed")
+			check(
+				previous.dependencies.every(
+					(d) =>
+						find(
+							s.records.flatMap((r) => r.facts),
+							d,
+						).status === "confirmed",
+				),
+			);
+		s.versions.push(structuredClone(f));
+		Object.assign(f, { value: previous.value, revision: f.revision + 1 });
+		f.status = previous.status;
+		f.evidence.push({
+			source_type: "undo",
+			source_id,
+			at: new Date().toISOString(),
+		});
+		r.revision++;
+		invalidate(s, id);
+		return f;
+	}
 	if (input.decision !== "reject")
 		check(
 			f.dependencies.every(
@@ -190,22 +231,50 @@ export function resolveFact(
 					).status === "confirmed",
 			),
 		);
+	if (
+		f.status === "conflicted" &&
+		f.evidence.some(
+			(e) =>
+				e.source_type === "calculation" || e.source_type === "model_inference",
+		)
+	)
+		check(input.decision === "reject", 409, "SOURCE_CHANGED");
 	if (input.decision === "correct") {
 		check(input.reason && input.value !== undefined, 422);
 		validate(s, field, input.value);
+		if (s.collection && field.id === "rate")
+			check(
+				typeof input.value === "number" && input.value >= 0 && input.value <= 1,
+				422,
+			);
 	} else check(input.value === undefined, 422);
 	s.versions.push(structuredClone(f));
 	f.revision++;
 	r.revision++;
 	f.schema_version = schema.version;
-	f.status = input.decision === "reject" ? "superseded" : "confirmed";
+	const proposal = f.proposal;
+	if (proposal) {
+		if (input.decision !== "reject") {
+			f.value = proposal.value;
+			f.status = "confirmed";
+			f.evidence.push(proposal.evidence);
+		}
+		delete f.proposal;
+	} else f.status = input.decision === "reject" ? "superseded" : "confirmed";
 	if (input.value !== undefined) f.value = input.value;
 	f.evidence.push({
-		source_type: input.decision,
+		source_type:
+			input.decision === "correct" ? "user_correction" : input.decision,
+		at: new Date().toISOString(),
+		subject: r.id,
+		path: f.field_id,
+		version: String(f.revision),
+		scope: "owner",
 		source_id,
 		reason: input.reason,
 	});
-	if (input.decision !== "confirm") invalidate(s, id);
+	if (proposal ? input.decision !== "reject" : input.decision !== "confirm")
+		invalidate(s, id);
 	return f;
 }
 export function applyAction(
@@ -243,9 +312,11 @@ export function applyAction(
 			422,
 		);
 		validate(s, field, value);
+		if (s.collection && field.id === "rate")
+			check(typeof value === "number" && value >= 0 && value <= 1, 422);
 		const old = r.facts.find((f) => f.field_id === field_id);
 		if (old) {
-			check(!messageId, 403);
+			check(!messageId && !old.proposal && !old.dependencies.length, 403);
 			s.versions.push(structuredClone(old));
 			invalidate(s, old.id);
 		}
@@ -264,6 +335,11 @@ export function applyAction(
 				...(old?.evidence ?? []),
 				{
 					source_type: messageId ? "user_message" : "view_action",
+					subject: r.id,
+					path: field_id,
+					version: "1",
+					scope: "owner",
+					at: new Date().toISOString(),
 					source_id: messageId ?? a.client_action_id,
 				},
 			],
