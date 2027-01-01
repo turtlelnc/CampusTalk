@@ -2,8 +2,8 @@ import { type Routes, page, snapshot, type Handler } from "./routes.js";
 import * as c from "../shared.js";
 import { submit, cancel } from "../runtime.js";
 import { decide, revise } from "../approval.js";
-import { check, create, db, expose, get, save } from "../core.js";
-import { stream, terminal, state } from "../events.js";
+import { check, create, db, expose, get, save, lockDocument } from "../core.js";
+import { stream, terminalStates, state } from "../events.js";
 
 export function tasksRoutes({ route }: Routes) {
 	for (const kind of ["session", "task", "space"]) {
@@ -49,13 +49,26 @@ export function tasksRoutes({ route }: Routes) {
 		return snapshot(r);
 	});
 	route("delete", "/sessions/:id", async (u, id) => {
-		const r = await get(db, u.id, "session", id);
-		const tasks = await db.document.findMany({
-			where: { owner: u.id, kind: "task", parent: id },
+		return db.$transaction(async (tx) => {
+			await lockDocument(tx, u.id, id);
+			const r = await get(tx, u.id, "session", id);
+			const active = await tx.document.findFirst({
+				where: {
+					owner: u.id,
+					kind: "task",
+					parent: id,
+					NOT: {
+						OR: terminalStates.map((status) => ({
+							body: { path: "$.status", equals: status },
+						})),
+					},
+				},
+				select: { id: true },
+			});
+			check(!active);
+			await save(tx, r, { deleted: true });
+			return {};
 		});
-		check(tasks.every((t) => terminal(state(t).status)));
-		await save(db, r, { deleted: true });
-		return {};
 	});
 	const children =
 		(kind: string, parent: string): Handler =>

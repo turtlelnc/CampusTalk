@@ -1,4 +1,10 @@
-# CampusTalk V0.5.0（build26010201）状态记录
+# CampusTalk 交付状态
+
+[当前工程状态](../engineering/long-run/CURRENT_STATE.md) · [版本与回退](../engineering/long-run/CHANGELOG.md) · [测试](../engineering/long-run/TEST_RESULTS.md) · [创新证据](INNOVATION_EVIDENCE.md)
+
+从 v0.5.1 起，版本快照与已发布标签分开记录。以下保留 v0.5.0 时的执行记录。
+
+## V0.5.0（build26010201）状态记录
 
 > 基线：`origin/main` = `4493e38`（v0.3.0 · build 27010102）。功能分支 `feat/campustalk-v0.5.0-relay`。
 > 本文件如实记录逐项状态、实现位置、证据与未解决风险；已完成的与未完成的分开列出。

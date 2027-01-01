@@ -476,6 +476,9 @@ export const classInput = z.object({
 	grade: z.string().max(40).optional(),
 	timezone: z.string().max(64).default("Asia/Shanghai"),
 });
+export const classUpdate = classInput.omit({ timezone: true }).partial().extend({
+	timezone: z.string().max(64).optional(),
+});
 export const memberInput = z.object({
 	username: id,
 	role: z.enum(["HOMEROOM", "SUBJECT_TEACHER", "REP", "MONITOR", "MEMBER"]),
@@ -487,15 +490,38 @@ export const memberUpdate = z.object({
 	active: z.boolean().optional(),
 	label: label.optional(),
 });
+// Check raw expressions iteratively before entering the recursive Zod parser.
+// Keep the persisted shape readable for older installations.
+export const ruleInput = z.preprocess((raw, ctx) => {
+	if (!raw || typeof raw !== "object" || !("checks" in raw) || !Array.isArray(raw.checks)) return raw;
+	const stack: [unknown, number][] = raw.checks.map((item:unknown) => [item, 1]);
+	let count = 0, setSize = 0;
+	while (stack.length) {
+		const [node,depth] = stack.pop()!;
+		if (!node || typeof node !== "object") continue;
+		if ("set" in node && Array.isArray(node.set)) setSize += node.set.length;
+		if (++count > 128 || depth > 12 || setSize > 256) {
+			ctx.addIssue({code:"custom",message:"RULE_COMPLEXITY_LIMIT"});
+			return z.NEVER;
+		}
+		if ("item" in node) stack.push([node.item, depth + 1]);
+		if ("items" in node && Array.isArray(node.items)) {
+			for (const inner of node.items) stack.push([inner, depth + 1]);
+		}
+	}
+	return raw;
+}, ruleSchema.extend({steps:z.array(step).max(128)})).describe("Up to 128 check nodes, depth 12 and 256 set elements across all checks");
+const targets = z.array(z.string().min(1).max(100)).max(64)
+	.refine(items=>new Set(items).size===items.length, "Duplicate target");
 export const ruleSave = z.object({
 	template: id,
-	rule: ruleSchema,
+	rule: ruleInput,
 	status: z.enum(["draft", "active"]).optional(),
 });
 export const verifyInput = z.object({
-	rule: ruleSchema,
+	rule: ruleInput,
 	set: z.enum(["first169", "all181"]).optional(),
-	targetItems: z.array(z.string()).max(64).optional(),
+	targetItems: targets.optional(),
 	customScenarios: z.array(scenarioSchema).max(400).optional(),
 });
 export const recurrence = z.object({
@@ -504,6 +530,7 @@ export const recurrence = z.object({
 	until: z.iso.datetime().optional(),
 });
 export const taskCreate = z.object({
+	client_request_id: id.optional(),
 	template: id,
 	title: label.optional(),
 	notes: z.string().max(2000).optional(),
@@ -512,7 +539,7 @@ export const taskCreate = z.object({
 	recurrence: recurrence.optional(),
 	evidence: z.array(z.object({})).optional(),
 	rotation: z.array(id).max(64).optional(),
-	targetItems: z.array(z.string()).max(64).optional(),
+	targetItems: targets.optional(),
 });
 export const evidenceInput = z.object({
 	note: z.string().max(2000).optional(),
@@ -520,6 +547,7 @@ export const evidenceInput = z.object({
 	items: z.array(z.string()).max(100).optional(),
 });
 export const taskAction = z.object({
+	expected_revision: rev.optional(),
 	action: z.enum([
 		"assign",
 		"reassign",
@@ -538,16 +566,18 @@ export const taskAction = z.object({
 	note: z.string().max(2000).optional(),
 });
 export const proposalCreate = z.object({
+	client_request_id: id.optional(),
 	template: id,
 	title: label,
-	candidate: ruleSchema,
+	candidate: ruleInput,
 	expectedBenefit: z.object({}).passthrough().optional(),
 	risk: z.object({}).passthrough().optional(),
 	evidenceRequirements: z.object({}).passthrough().optional(),
 	rollback: z.object({}).passthrough().optional(),
-	targetItems: z.array(z.string()).max(64).optional(),
+	targetItems: targets.optional(),
 });
 export const proposalTransition = z.object({
+	expected_revision: rev.optional(),
 	status: z.enum([
 		"pending_approval",
 		"trial",
@@ -559,6 +589,7 @@ export const proposalTransition = z.object({
 	]),
 });
 export const trialCreate = z.object({
+	client_request_id: id.optional(),
 	groupLabel: label,
 	memberIds: z.array(z.string()).min(1).max(40),
 	status: z.enum(["assigned", "running"]).optional(),
@@ -620,6 +651,8 @@ export const counterExampleInput = z.object({
 // 在各自 schema 定义之后注册 relay 输入，避免 TDZ。
 Object.assign(inputs, {
 	classes: classInput,
+	"classes/{id}": classUpdate,
+	"classes/{id}/members/{memberId}": memberUpdate,
 	"classes/{id}/members": memberInput,
 	"classes/{id}/rules": ruleSave,
 	"relay/verify": verifyInput,

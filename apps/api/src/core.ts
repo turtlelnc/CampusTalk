@@ -158,6 +158,28 @@ export async function get(
 	check(row && row.id === id, 404);
 	return row;
 }
+// Scan lightweight references in stable key order. Callers recheck the row
+// under lock before a state transition. No payloads or attachments are retained.
+export async function* documentRefs(where: Prisma.DocumentWhereInput) {
+	let cursor: string | undefined;
+	for (;;) {
+		const rows: Pick<Document, "id" | "owner" | "parent">[] =
+			await db.document.findMany({
+				where: { AND: [where, cursor ? { id: { gt: cursor } } : {}] },
+				select: { id: true, owner: true, parent: true },
+				orderBy: { id: "asc" },
+				take: 50,
+			});
+		yield* rows;
+		if (rows.length < 50) break;
+		cursor = rows[rows.length - 1].id;
+	}
+}
+
+export async function lockDocument(tx: Tx, owner: string, id: string) {
+	await tx.$queryRaw`SELECT id FROM Document WHERE id = ${id} AND owner = ${owner} FOR UPDATE`;
+}
+
 export const create = (
 	tx: Tx,
 	owner: string,

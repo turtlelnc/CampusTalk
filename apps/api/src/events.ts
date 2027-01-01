@@ -80,8 +80,42 @@ export async function transition(
 		await send(tx, row, `task.${status}` as TaskEvent["type"], details);
 	await audit(tx, row.owner, row.id, status, details);
 }
+export const terminalStates = [
+	"completed",
+	"failed",
+	"interrupted",
+	"cancelled",
+];
 export function terminal(status: string) {
-	return ["completed", "failed", "interrupted", "cancelled"].includes(status);
+	return terminalStates.includes(status);
+}
+
+// A slow reader may reconnect with its last received id. Never buffer
+// unbounded writes or let a half-open socket retain a database page forever.
+export async function writeFrame(
+	res: Response,
+	frame: string,
+	deadline = 10000,
+) {
+	if (res.destroyed || res.writableEnded) return false;
+	if (res.write(frame)) return true;
+	return new Promise<boolean>((resolve) => {
+		const finish = (ok: boolean) => {
+			clearTimeout(timer);
+			res.off("drain", drained);
+			res.off("close", closed);
+			resolve(ok);
+		};
+		const drained = () => finish(true);
+		const closed = () => finish(false);
+		const timer = setTimeout(() => {
+			finish(false);
+			res.destroy();
+		}, deadline);
+		res.once("drain", drained);
+		res.once("close", closed);
+		if (res.destroyed || res.writableEnded) closed();
+	});
 }
 export async function stream(
 	req: Request,
@@ -97,6 +131,7 @@ export async function stream(
 	const oldest = await db.taskEvent.findFirst({
 		where: { taskId: id },
 		orderBy: { seq: "asc" },
+		select: { seq: true },
 	});
 	check(n + 1 >= (oldest?.seq ?? state(first).seq + 1), 410);
 	res.set({
@@ -106,8 +141,17 @@ export async function stream(
 	});
 	res.flushHeaders();
 	let beat = Date.now();
+	if (
+		kind === "task" &&
+		terminal(state(first).status) &&
+		n === state(first).seq
+	) {
+		res.end();
+		return;
+	}
 	while (!res.destroyed && !res.writableEnded) {
 		const auth = await db.session.findFirst({
+			select: { owner: true },
 			where: {
 				hash: session,
 				owner,
@@ -116,13 +160,17 @@ export async function stream(
 			},
 		});
 		if (!auth) break;
-		const row = await get(db, owner, kind, id);
 		const events = await db.taskEvent.findMany({
 			where: { taskId: id, seq: { gt: n } },
 			orderBy: { seq: "asc" },
 			take: 100,
 		});
 		for (const e of events) {
+			if (e.seq !== n + 1) {
+				// Force snapshot recovery instead of silently skipping a gap.
+				res.destroy();
+				return;
+			}
 			n = e.seq;
 			const data = {
 				...e,
@@ -131,20 +179,26 @@ export async function stream(
 				eventId: String(n),
 			};
 			if (
-				!res.write(
+				!(await writeFrame(
+					res,
 					`id: ${n}\nevent: ${e.type}\ndata: ${JSON.stringify(data)}\n\n`,
-				)
+				))
+			)
+				return;
+			if (
+				kind === "task" &&
+				e.type.startsWith("task.") &&
+				terminal(e.type.slice(5))
 			) {
-				while (res.writableNeedDrain && !res.destroyed) await sleep(100);
+				res.end();
+				return;
 			}
 		}
-		if (kind === "task" && terminal(state(row).status) && n >= state(row).seq)
-			break;
 		if (Date.now() - beat > 15000) {
-			res.write(": heartbeat\n\n");
+			if (!(await writeFrame(res, ": heartbeat\n\n"))) return;
 			beat = Date.now();
 		}
 		if (events.length < 100) await sleep(300);
 	}
-	res.end();
+	if (!res.destroyed && !res.writableEnded) res.end();
 }

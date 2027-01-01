@@ -63,17 +63,7 @@ beforeAll(async () => {
 		FRONTEND_ORIGIN: origin,
 	});
 	api = app();
-	// 隔离测试库：清理上一次运行的班务数据（campustalk_test 专用，仅限这些新表）
-	await db.pointAppeal.deleteMany();
-	await db.pointLedger.deleteMany();
-	await db.trialRun.deleteMany();
-	await db.improvementProposal.deleteMany();
-	await db.workflowRule.deleteMany();
-	await db.relayEvent.deleteMany();
-	await db.relayTask.deleteMany();
-	await db.classMember.deleteMany();
-	await db.classRoom.deleteMany();
-	await db.counterExample.deleteMany();
+	// Each run uses a fresh school. Never clear unrelated fixtures.
 	const schoolId = uid();
 	const make = async (role: string) => {
 		const username = uid();
@@ -298,6 +288,9 @@ test("提案→审批→试行→两次独立验收→采纳", async () => {
 		422,
 	);
 	expect(unknownTrial.body.error.code).toBe("UNKNOWN_MEMBER");
+	// MySQL comparisons may ignore case. A stored member reference must remain canonical.
+	await post("classes/"+classId+"/proposals/"+proposalId+"/trials",
+		{groupLabel:"别名",memberIds:[memberIds[3].toUpperCase()]},cookieA,422);
 	// 停用成员不能参加试行
 	await patch(`classes/${classId}/members/${memberIds[3]}`, { active: false }, cookieA, 200);
 	const inactiveTrial = await post(
@@ -402,6 +395,10 @@ test("积分：履职分入账、幂等、申诉与冲正", async () => {
 	// 学生不能审核
 	await post(`classes/${classId}/points/${entryId}/review`, { approve: true }, cookieS1, 403);
 	await post(`classes/${classId}/points/${entryId}/review`, { approve: true }, cookieA, 200);
+	const other = (await get(`classes/${classId}/points`, cookieS2)).body.data;
+	expect(other.entries).not.toContainEqual(expect.objectContaining({ id: entryId }));
+	expect(other.persons).not.toContainEqual(expect.objectContaining({ id: student1.id }));
+	await post(`classes/${classId}/points/${entryId}/appeal`, {reason:"not mine"}, cookieS2, 403);
 	// 学生申诉
 	await post(`classes/${classId}/points/${entryId}/appeal`, { reason: "这天的值日其实没完成" }, cookieS1, 200);
 	const summary = await get(`classes/${classId}/points`, cookieA, 200);
@@ -456,6 +453,10 @@ test("改进分需提案引用与两次独立试行；验证分需要试行与�
 	expect(improvement.body.data.points).toBe(10);
 	expect(improvement.body.data.ruleVersion).toBe(adopted.id);
 	expect(improvement.body.data.proposalId).toBe(adopted.id);
+	await post("classes/"+classId+"/points/settle", {
+		kind:"improvement",recipientType:"group",recipientId:"g1",proposalId:adopted.id,
+		ruleVersion:"another-label",reason:"duplicate"
+	},cookieB,409);
 	const approved = await post(
 		`classes/${classId}/points/${improvement.body.data.id}/review`,
 		{ approve: true },
@@ -551,7 +552,10 @@ test("反例样例：公开与班级记录隔离，读取校验班级归属，�
 	expect(publicSample.body.data.classId).toBeNull();
 	// 其他学校教师不带 classId 时只能看到公开样例
 	const outPublic = await get("relay/counter-examples?template=equipment-return", cookieOut, 200);
-	expect(outPublic.body.data.map((x: { id: string }) => x.id)).toEqual([publicSample.body.data.id]);
+	expect(outPublic.body.data.map((x: { id: string }) => x.id)).toContain(publicSample.body.data.id);
+	expect(outPublic.body.data.every((x: { classId: string | null }) => x.classId === null)).toBe(true);
+	expect(outPublic.body.data.some((x: { id: string }) => x.id === created.body.data.id)).toBe(false);
+	expect(outPublic.body.data.find((x: { id:string }) => x.id===publicSample.body.data.id).confirmedBy).toBeNull();
 	// 其他学校教师带 classId 读取班级记录 → 403
 	await get(
 		`relay/counter-examples?template=equipment-return&classId=${classId}`,
@@ -567,4 +571,132 @@ test("反例样例：公开与班级记录隔离，读取校验班级归属，�
 	const ids = inClass.body.data.map((x: { id: string }) => x.id);
 	expect(ids).toContain(created.body.data.id);
 	expect(ids).toContain(publicSample.body.data.id);
+});
+
+test("student roles cannot acquire teacher authority, even on legacy memberships", async () => {
+	const path = `classes/${classId}`;
+	const member = await db.classMember.findFirstOrThrow({where: {classId, userId:student2.id}});
+	await post(path+"/members", { username: student2.username, role:"HOMEROOM" },cookieA,403);
+	await patch(path+"/members/"+member.id,{role:"SUBJECT_TEACHER"},cookieA,403);
+	await db.classMember.update({where:{id:member.id},data:{role:"HOMEROOM"}});
+	try {
+		await post(path+"/tasks",{template:"cleaning-duty"},cookieS2,403);
+	} finally {
+		await db.classMember.update({where:{id:member.id},data:{role:"MEMBER"}});
+	}
+});
+
+test("assignment visibility, active recipients, stale actions and terminal task states", async () => {
+	const path = `classes/${classId}/tasks`;
+	const member = await db.classMember.findFirstOrThrow({where:{classId,userId:student1.id}});
+	const data = {template:"cleaning-duty",assigneeId:member.id};
+	await post(path,{...data,assigneeId:outsider.id},cookieA,422);
+	const task = (await post(path,data,cookieA)).body.data;
+	const url = path+"/"+task.id;
+	expect((await get(path+"?assigneeId="+member.id,cookieS2)).body.data).toEqual([]);
+	await get(url,cookieS2,403);
+	await get(url,cookieS1);
+	await post(url+"/actions",{action:"handover",assigneeId:outsider.id},cookieS1,422);
+	await post(url+"/actions",{action:"start",expected_revision:task.revision},cookieS1);
+	await post(url+"/actions",{action:"request_help",expected_revision:task.revision},cookieS1,409);
+	await post(url+"/actions",{action:"submit_evidence",evidence:{note:"ok"}},cookieS1);
+	await post(url+"/actions",{action:"verify",pass:false},cookieA);
+	await post(url+"/actions",{action:"verify",pass:true},cookieA,403);
+	await post(url+"/actions",{action:"submit_evidence",evidence:{note:"checked"}},cookieS1);
+	await post(url+"/actions",{action:"verify",pass:true},cookieA);
+	await post(url+"/actions",{action:"rotate",assigneeId:member.id},cookieA,403);
+	const final=(await get(url,cookieA)).body.data;
+	expect(final.revision).toBe(6);
+	expect(final.last_seq).toBe(7);
+});
+
+test("proposal transitions and trial results require the authorized reviewer and a live trial", async () => {
+	const {rule} = (await get("relay/demo",cookieA)).body.data.rules[3];
+	const path = `classes/${classId}/proposals`;
+	const proposal=(await post(path,{template:"equipment-return",title:"模拟试行",candidate:rule},cookieS1)).body.data;
+	const url=path+"/"+proposal.id;
+	await post(url+"/transition",{status:"rejected"},cookieS2,403);
+	await post(url+"/transition",{status:"pending_approval"},cookieS1);
+	await post(url+"/transition",{status:"trial"},cookieA);
+	const member = await db.classMember.findFirstOrThrow({where:{classId,userId:student2.id}});
+	const trialInput={groupLabel:"G",memberIds:[member.id]};
+	await post(url+"/trials",trialInput,cookieS1,403);
+	const trial=(await post(url+"/trials",trialInput,cookieA)).body.data;
+	const end=url+"/trials/"+trial.id+"/complete";
+	const evidence={efforts:[{person:"G",start:0,end:60000}]};
+	await post(end,evidence,cookieS1,403);
+	await post(url+"/transition",{status:"paused"},cookieA);
+	await post(end,evidence,cookieA,409);
+	await post(url+"/transition",{status:"trial"},cookieA);
+	const results=await Promise.all([cookieA,cookieB].map(token=>request(api).post("/api/v1/"+end).set(headers).set("Cookie",token).send(evidence)));
+	expect(results.map(x=>x.status).sort()).toEqual([200,409]);
+});
+
+test("idempotent duty creation with a racing request and payload conflict", async () => {
+	const url = `classes/${classId}/tasks`;
+	const input = {template:"cleaning-duty",client_request_id:uid()};
+	const results = await Promise.all([post(url,input,cookieA),post(url,input,cookieA)]);
+	expect(results[0].body.data.id).toBe(results[1].body.data.id);
+	expect(results[0].body.data.last_seq).toBe(1);
+	await post(url,{...input,title:"different"},cookieA,409);
+});
+test("concurrent settlements, decisions, protected appeals and bounded keys", async () => {
+	const path = `classes/${classId}/points`;
+	const input = {kind:"public",recipientType:"class",recipientId:classId,ruleVersion:"1",eventRef:uid(),reason:"fixture"};
+	const responses=await Promise.all(Array.from({length:8},()=>post(path+"/settle",input,cookieA)));
+	const id=responses[0].body.data.id;
+	expect(new Set(responses.map(r=>r.body.data.id)).size).toBe(1);
+	await post(path+"/settle",{...input,points:9},cookieA,409);
+	const race=async (url:string,body:object) => {
+		const results=await Promise.all([cookieA,cookieB].map(token=>request(api).post("/api/v1/"+url).set(headers).set("Cookie",token).send(body)));
+		expect(results.map(r=>r.status).sort()).toEqual([200,409]);
+	};
+	await race(path+"/"+id+"/review",{approve:true});
+	const appealPath=path+"/"+id+"/appeal";
+	const dispute=(await post(appealPath,{reason:"wrong entry"},cookieS1)).body.data;
+	await post(appealPath,{reason:"replace"},cookieS2,409);
+	await race(path+"/appeals/"+dispute.id+"/decide",{decision:"upheld",reason:"confirmed"});
+	const reversal=await db.pointLedger.findFirstOrThrow({where:{reversingOf:id}});
+	const original=await db.pointLedger.findUniqueOrThrow({where:{id}});
+	expect(original.reversedBy).toBe(reversal.id);
+	expect(await db.pointLedger.count({where:{reversingOf:id}})).toBe(1);
+	await post(path+"/"+reversal.id+"/appeal",{reason:"reverse again"},cookieS2,409);
+	const long={...input,ruleVersion:"v".repeat(100),eventRef:"数".repeat(100)};
+	const extra=(await post(path+"/settle",long,cookieA)).body.data;
+	await post(path+"/"+extra.id+"/review",{approve:true},cookieB);
+	const appeal=(await post(path+"/"+extra.id+"/appeal",{reason:"check"},cookieS1)).body.data;
+	await post(path+"/appeals/"+appeal.id+"/decide",{decision:"rejected",reason:"verified"},cookieB);
+	await post(path+"/"+extra.id+"/appeal",{reason:"reopen"},cookieS1,409);
+	expect((await db.pointAppeal.findUniqueOrThrow({where:{id:appeal.id}})).status).toBe("resolved");
+});
+
+test("balances cover the entire ledger, independent of the history window",async()=>{
+	const path=`classes/${classId}/points`;
+	const ref = uid();
+	const room = await db.classRoom.findUniqueOrThrow({where:{id:classId}});
+	await db.pointLedger.createMany({data:Array.from({length:205},(_,i)=>({
+		schoolId:room.schoolId,classId,kind:"improvement",recipientType:"group",recipientId:ref,
+		points:1,status:"approved",operatorId:teacherA.id,businessKey:ref+"-"+i,reason:"fixture",evidence:{},
+	}))});
+	const summary=(await get(path,cookieA)).body.data;
+	expect(summary.entries.length).toBeLessThanOrEqual(200);
+	expect(summary.groups.find((g:{id:string})=>g.id===ref).points).toBe(205);
+});
+
+test("partial class changes preserve timezone and enforce membership", async () => {
+	const path = "classes/" + classId;
+	await patch(path,{timezone:"Europe/Paris"},cookieA);
+	await patch(path,{grade:"九年级"},cookieS1,403);
+	await patch(path,{grade:"九年级"},cookieB);
+	expect((await get(path,cookieA)).body.data.timezone).toBe("Europe/Paris");
+	await patch(path,{timezone:"Asia/Shanghai"},cookieOut,403);
+	await post(path+"/members",{username:admin.username,role:"HOMEROOM"},cookieA,403);
+});
+test("rule inputs are bounded before recursive parsing", async () => {
+	let expression:object = {op:"manual",key:"review"};
+	for (let i=0;i<50;i++) expression={op:"not",item:expression};
+	const rule = {...binaryRule3(targetIds()),checks:[expression]};
+	await post("relay/verify",{rule},cookieA,422);
+	await post("classes/"+classId+"/rules",{rule,template:rule.template},cookieA,422);
+	await post("relay/verify",{rule:binaryRule3(targetIds()),targetItems:["one","one"]},cookieA,422);
 });

@@ -106,3 +106,7 @@
 | P2 | 6 | needs_evidence 补证再提交、草稿规则不接管、时间观测统一、积分引用与表单、管理员 myRole、收益按轮汇总 | 全部通过 |
 
 修复后真实栈浏览器验收补充：班务 2 退回「需补证」→「补充佐证并重新提交」→「待核验」→「已完成」；履职分表单选择成员与已完成班务后入账并审核通过，个人汇总 1 人；改进/验证积分类型显示对应引用字段；无 pageerror（截图 `docs/assets/relay/points-fixed.png`）。
+
+## v0.5.1 起的复核
+
+见[测试日志](../engineering/long-run/TEST_RESULTS.md)与[创新验证记录](INNOVATION_EVIDENCE.md)。本地隔离 MySQL、浏览器模拟网关、真实上游源码联调和真实学校调研分别标记。

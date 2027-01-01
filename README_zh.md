@@ -2,9 +2,11 @@
 
 [English](README.md) | 简体中文
 
-**v0.5.0 · build 26010201** · 在 v0.3.0 的 [CampusTrace Harness / 校迹明鉴](docs/campustrace.md) 之上新增 **CampusRelay / 交棒**：班务工作台（今日班务、交接、求助、核验）、受限规则与 181 例反例引擎、「同一份记录，两种结果」对照视图、提案-试行-采纳状态机、四类协作积分账本与净收益核算。状态见 [docs/aiy/STATUS.md](docs/aiy/STATUS.md)，升级说明见 [docs/aiy/RELEASE_v0.5.0.md](docs/aiy/RELEASE_v0.5.0.md)。
+**v0.5.1 · build 27010103** · 在 v0.3.0 的 [CampusTrace Harness / 校迹明鉴](docs/campustrace.md) 之上新增 **CampusRelay / 交棒**：班务工作台（今日班务、交接、求助、核验）、受限规则与 181 例反例引擎、「同一份记录，两种结果」对照视图、提案-试行-采纳状态机、四类协作积分账本与净收益核算。状态见 [docs/aiy/STATUS.md](docs/aiy/STATUS.md)，升级说明见 [docs/aiy/RELEASE_v0.5.0.md](docs/aiy/RELEASE_v0.5.0.md)。
 
-> **当前状态**：审查修复版已通过 PR [#21](https://github.com/turtlelnc/CampusTalk/pull/21) 合并至 `main`（merge commit `ed7e7a6`；原 PR #20 因静态审查关闭；4 项 P1、6 项 P2 已逐项修复并补回归测试）；合并后的全量文档同步另经仅含文档的后续 PR 合入。已发布的 `v0.5.0` 标签与 Release 仍指向修复前的 `08792b5`，保持不动，不能作为修复后代码的发布证据。详见[发布状态](docs/aiy/RELEASE_v0.5.0.md)与交付记录：[STATUS](docs/aiy/STATUS.md) · [安全](docs/aiy/SECURITY.md) · [评测](docs/aiy/EVALUATION.md) · [方案](docs/aiy/SOLUTION.md) · [演示](docs/aiy/DEMO.md) · [披露](docs/aiy/DISCLOSURE.md) · [路线图](docs/aiy/ROADMAP.md)。
+**工程记录** · [版本变更](docs/engineering/long-run/CHANGELOG.md) · [验证结果](docs/engineering/long-run/TEST_RESULTS.md) · [创新证据](docs/aiy/INNOVATION_EVIDENCE.md) · [发布历史](https://github.com/turtlelnc/CampusTalk/releases)
+
+班级写入按班串行处理并保留审计记录。学生可查看本人负责的班务、个人与班级公共积分及本人申诉。服务重启后，状态不明确的外部写入需要人工核实。[v0.5.0 历史](docs/aiy/RELEASE_v0.5.0.md)说明了原始标签与 #21 合并修复之间的差异。
 
 校语是面向教师、学生和学校管理员的校园工作台。以数学复习为例，教师可以查看作业正确率的变化，点开一条复习建议核对依据，再决定是否把它加入学习计划。
 

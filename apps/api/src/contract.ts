@@ -212,7 +212,115 @@ const outputs: Record<string, z.ZodType> = {
 	files: row.extend({ name: z.string(), size: z.number() }),
 	"files/{id}": row.extend({ name: z.string(), size: z.number() }),
 };
-for (const [method, names] of Object.entries({
+// Relay list endpoints predate cursor envelopes and return arrays directly.
+const relayLists = new Set([
+	"classes",
+	"classes/{id}/tasks",
+	"classes/{id}/proposals",
+	"classes/{id}/proposals/{proposalId}/trials",
+	"relay/counter-examples",
+]);
+const queries: Record<string, string[]> = {
+	"relay/counter-examples": ["template!", "classId"],
+	"classes/{id}/rules": ["template!"],
+	"classes/{id}/tasks": ["template", "status", "assigneeId"],
+	"classes/{id}/benefit": ["proposalId"],
+};
+const member = z.looseObject({
+	id: c.id,
+	userId: c.id,
+	role: c.memberInput.shape.role,
+	active: z.boolean(),
+	label: z.string().nullable(),
+});
+const room = z.looseObject({
+	id: c.id,
+	name: z.string(),
+	timezone: z.string(),
+	grade: z.string().nullable(),
+});
+const detail = room.extend({
+	myMemberId: z.string(),
+	members: z.array(member),
+});
+const duty = z.looseObject({
+	id: c.id,
+	classId: c.id,
+	title: z.string(),
+	status: z.string(),
+	revision: c.rev,
+	template: c.id,
+	assigneeId: z.string().nullable(),
+	dueAt: z.string().nullable(),
+});
+const recordStatus = z.looseObject({ id: c.id, status: z.string() });
+const entry = recordStatus.extend({
+	points: z.int(),
+	kind: c.pointsSettle.shape.kind,
+	recipientType: c.pointsSettle.shape.recipientType,
+	recipientId: z.string(),
+});
+const totals = z.array(z.looseObject({ id: c.id, points: z.int() }));
+const relayResponses: Record<string, z.ZodType> = {
+	"get classes": room.extend({ myRole: c.memberInput.shape.role }),
+	"post classes": detail,
+	"get classes/{id}": detail,
+	"patch classes/{id}": room,
+	"post classes/{id}/members": member,
+	"patch classes/{id}/members/{memberId}": member,
+	"get classes/{id}/tasks": duty,
+	"get classes/{id}/tasks/{taskId}": duty,
+	"post classes/{id}/tasks": duty,
+	"post classes/{id}/tasks/{taskId}/actions": duty,
+	"get classes/{id}/rules": z.looseObject({
+		saved: z.boolean(),
+		id: z.string(),
+		version: z.int(),
+		title: z.string(),
+		rule: c.ruleSchema,
+	}),
+	"get classes/{id}/proposals": recordStatus,
+	"get classes/{id}/proposals/{proposalId}/trials": recordStatus,
+	"get classes/{id}/points": z.looseObject({
+		persons: totals,
+		groups: totals,
+		public: z.int(),
+		entries: z.array(entry),
+		appeals: z.array(recordStatus),
+	}),
+	"post classes/{id}/points/settle": entry,
+	"post classes/{id}/points/{entryId}/review": entry,
+	"post classes/{id}/points/{entryId}/appeal": recordStatus,
+	"post classes/{id}/points/appeals/{appealId}/decide": recordStatus,
+	"get relay/templates": z.looseObject({
+		items: z.array(
+			z.looseObject({
+				id: c.id,
+				title: z.string(),
+				roles: z.array(z.string()),
+			}),
+		),
+	}),
+	"get relay/demo": z.looseObject({
+		target: z.array(z.string()),
+		rules: z.array(z.looseObject({ label: z.string() })),
+	}),
+	"post relay/verify": z.looseObject({
+		total: z.int(),
+		set: z.string(),
+		counterexamples: z.array(z.looseObject({})),
+		metrics: z.looseObject({}),
+	}),
+};
+const patchPaths = [
+	"sessions/{id}",
+	"schemas/{id}",
+	"views/{id}",
+	"tasks/{id}/drafts/{draftId}",
+	"classes/{id}",
+	"classes/{id}/members/{memberId}",
+];
+const operations = Object.entries({
 	get: [
 		...lists,
 		"model-providers",
@@ -232,28 +340,30 @@ for (const [method, names] of Object.entries({
 		"files/{id}/content",
 	],
 	post: [
-		...Object.keys(c.inputs).filter(
-			(p) =>
-				![
-					"sessions/{id}",
-					"schemas/{id}",
-					"views/{id}",
-					"tasks/{id}/drafts/{draftId}",
-				].includes(p),
-		),
+		...Object.keys(c.inputs).filter((p) => !patchPaths.includes(p)),
 		"school/imports",
 		"auth/logout",
 		"tasks/{id}/cancel",
 		"files",
 	],
-	patch: [
-		"sessions/{id}",
-		"schemas/{id}",
-		"views/{id}",
-		"tasks/{id}/drafts/{draftId}",
-	],
+	patch: patchPaths,
 	delete: ["sessions/{id}", "files/{id}"],
-})) {
+});
+operations.push([
+	"get",
+	[
+		...relayLists,
+		"classes/{id}",
+		"relay/templates",
+		"relay/demo",
+		"classes/{id}/rules",
+		"classes/{id}/tasks/{taskId}",
+		"classes/{id}/proposals/{proposalId}/handover",
+		"classes/{id}/points",
+		"classes/{id}/benefit",
+	],
+]);
+for (const [method, names] of operations) {
 	for (const p of names) {
 		const list = method === "get" && lists.includes(p),
 			sse = p.endsWith("/events"),
@@ -261,24 +371,28 @@ for (const [method, names] of Object.entries({
 				method === "post" &&
 				(p === "tasks" || p.endsWith("/messages") || p.endsWith("/answer"));
 		const body = ["post", "patch"].includes(method) && c.inputs[p];
-		const item =
-			method === "post" && p === "models"
+		const relayResponse = relayResponses[method + " " + p];
+		const item = relayResponse
+			? json(relayResponse)
+			: method === "post" && p === "models"
 				? json(z.object({ id: c.id }))
 				: method === "delete"
 					? obj
 					: (resources[p] ?? (outputs[p] ? json(outputs[p]) : obj));
 		const data = submit
 			? ref("Accepted")
-			: list
-				? {
-						type: "object",
-						required: ["items", "next_cursor"],
-						properties: {
-							items: { type: "array", items: item },
-							next_cursor: { type: ["string", "null"] },
-						},
-					}
-				: item;
+			: method === "get" && relayLists.has(p)
+				? { type: "array", items: item }
+				: list
+					? {
+							type: "object",
+							required: ["items", "next_cursor"],
+							properties: {
+								items: { type: "array", items: item },
+								next_cursor: { type: ["string", "null"] },
+							},
+						}
+					: item;
 		const content = sse
 			? {
 					"text/event-stream": {
@@ -307,6 +421,14 @@ for (const [method, names] of Object.entries({
 					required: true,
 					schema: json(c.id),
 				})),
+				...(method === "get"
+					? (queries[p] ?? []).map((q) => ({
+							name: q.replace("!", ""),
+							in: "query",
+							required: q.endsWith("!"),
+							schema: str,
+						}))
+					: []),
 				...(list
 					? [
 							{

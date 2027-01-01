@@ -509,6 +509,51 @@ test("abort and startup recovery", async () => {
 	await recover();
 	expect((await settled(row.id)).status).toBe("interrupted");
 });
+test("concurrent restart scans page tasks and quarantine uncertain publication once", async () => {
+	const owner = teacher.id,
+		before = writes,
+		approval_id = uid(),
+		task = uid();
+	const ids = Array.from({ length: 52 }, () => uid());
+	await db.document.createMany({
+		data: ids.map((id, i) => ({
+			owner,
+			id,
+			kind: "task",
+			body: { status: i % 2 ? "queued" : "cancelling", seq: 0 },
+		})),
+	});
+	await create(
+		db,
+		owner,
+		"task",
+		{ status: "running", seq: 0, approval_id },
+		"",
+		task,
+	);
+	await create(
+		db,
+		owner,
+		"approval",
+		{ status: "executing", taskId: task },
+		task,
+		approval_id,
+	);
+	await Promise.all([recover(), recover()]);
+	expect(
+		await db.taskEvent.count({
+			where: { taskId: { in: [task, ...ids] }, type: "task.interrupted" },
+		}),
+	).toBe(ids.length + 1);
+	const p = await db.document.findUniqueOrThrow({ where: { id: approval_id } });
+	expect(p.body).toMatchObject({ status: "failed", error: "VERIFY_IN_MSH" });
+	expect((await settled(task)).status).toBe("interrupted");
+	const path = "tasks/" + task + "/events";
+	const replay = await get(path).set("Last-Event-ID", "2").expect(200);
+	expect(replay.text).toBe("");
+	await get(path).set("Last-Event-ID", "3").expect(400);
+	expect(writes).toBe(before);
+});
 test("class scope, unmapped system and unavailability", async () => {
 	expect((await settled(await start("forbidden"))).status).toBe("completed");
 	expect(recovered).toBe(true);

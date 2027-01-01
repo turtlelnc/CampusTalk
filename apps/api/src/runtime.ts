@@ -5,6 +5,8 @@ import { z } from "zod";
 import { type User, type Document, Prisma } from "@prisma/client";
 import {
 	db,
+	documentRefs,
+	lockDocument,
 	check,
 	create,
 	save,
@@ -56,6 +58,7 @@ export async function submit(
 		message_id = uid();
 	try {
 		await db.$transaction(async (tx) => {
+			if (session) await lockDocument(tx, owner, session);
 			await remember(tx, user, body.content);
 			const conversation = session
 				? await get(tx, owner, "session", session)
@@ -435,7 +438,7 @@ async function run(
 }
 export async function cancel(owner: string, id: string) {
 	await db.$transaction(async (tx) => {
-		await tx.$queryRaw`SELECT id FROM Document WHERE id = ${id} AND owner = ${owner} FOR UPDATE`;
+		await lockDocument(tx, owner, id);
 		const row = await get(tx, owner, "task", id),
 			s = state(row);
 		if (s.status === "cancelled") return;
@@ -448,29 +451,45 @@ export async function cancel(owner: string, id: string) {
 	return { id, status: "cancelled" };
 }
 export async function recover() {
-	const rows = await db.document.findMany({
-		where: {
-			kind: "task",
-			OR: ["running", "queued", "cancelling"].map((status) => ({
-				body: { path: "$.status", equals: status },
-			})),
-		},
+	const transient = ["running", "queued", "cancelling"];
+	const tasks = documentRefs({
+		kind: "task",
+		OR: transient.map((status) => ({
+			body: { path: "$.status", equals: status },
+		})),
 	});
-	for (const row of rows)
-		if (["running", "queued", "cancelling"].includes(state(row).status))
-			await db.$transaction(async (tx) => {
-				const id = state(row).approval_id;
-				if (id) {
-					const p = await get(tx, row.owner, "approval", id);
+	for await (const ref of tasks) {
+		await db.$transaction(async (tx) => {
+			await lockDocument(tx, ref.owner, ref.id);
+			const row = await get(tx, ref.owner, "task", ref.id);
+			if (!transient.includes(state(row).status)) return;
+			const id = state(row).approval_id;
+			if (id) {
+				const p = await tx.document.findFirst({
+					where: { id, owner: row.owner, kind: "approval", parent: row.id },
+				});
+				// A missing approval must not block startup. Never discard an
+				// existing receipt or attempt an upstream action during recovery.
+				if (
+					p &&
+					["approved", "executing", "pending"].includes(
+						(p.body as { status: string }).status,
+					)
+				)
 					await save(tx, p, {
 						...(p.body as object),
 						status: "failed",
 						error: "VERIFY_IN_MSH",
 					});
-					state(row).error = "VERIFY_IN_MSH";
-				}
-				await transition(tx, row, "interrupted", {
-					reason: id ? "VERIFY_IN_MSH" : "restart",
+				state(row).error = "VERIFY_IN_MSH";
+				await audit(tx, row.owner, id, "recovery.verify", {
+					taskId: row.id,
+					missing: !p,
 				});
+			}
+			await transition(tx, row, "interrupted", {
+				reason: id ? "VERIFY_IN_MSH" : "restart",
 			});
+		});
+	}
 }

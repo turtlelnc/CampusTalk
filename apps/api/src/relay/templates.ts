@@ -182,9 +182,3 @@ export const templates: Template[] = [
 	activityPrep,
 	weeklySummary,
 ];
-
-export function templateById(id: string) {
-	const template = templates.find((t) => t.id === id);
-	if (!template) throw new Error("UNKNOWN_TEMPLATE");
-	return template;
-}

@@ -2,9 +2,11 @@
 
 English | [简体中文](README_zh.md)
 
-**v0.5.0 · build 26010201** · Builds on [CampusTrace Harness](docs/campustrace.md) with **CampusRelay**: a duty workspace (today's duties, handover, help requests, verification), a restricted rule and 181-case counterexample engine, the “One record, two outcomes” comparison view, a proposal → trial → adoption state machine, a four-kind collaboration points ledger and net-benefit accounting. See [docs/aiy/STATUS.md](docs/aiy/STATUS.md) for status and [docs/aiy/RELEASE_v0.5.0.md](docs/aiy/RELEASE_v0.5.0.md) for upgrade notes.
+**v0.5.1 · build 27010103** · Builds on [CampusTrace Harness](docs/campustrace.md) with **CampusRelay**: a duty workspace (today's duties, handover, help requests, verification), a restricted rule and 181-case counterexample engine, the “One record, two outcomes” comparison view, a proposal → trial → adoption state machine, a four-kind collaboration points ledger and net-benefit accounting. See [docs/aiy/STATUS.md](docs/aiy/STATUS.md) for status and [docs/aiy/RELEASE_v0.5.0.md](docs/aiy/RELEASE_v0.5.0.md) for upgrade notes.
 
-> **Status.** PR [#21](https://github.com/turtlelnc/CampusTalk/pull/21) with the review-fixed V0.5.0 work has been merged into `main` (merge commit `ed7e7a6`); PR #20 was closed after static review and 4 P1 / 6 P2 findings were fixed with regression tests. A follow-up docs-only PR merges the post-merge documentation sync. The published `v0.5.0` tag and Release still point to the pre-fix commit `08792b5`; they are kept immutable and must not be treated as evidence for the fixed code. See the [release status](docs/aiy/RELEASE_v0.5.0.md) and the delivery records: [STATUS](docs/aiy/STATUS.md) · [SECURITY](docs/aiy/SECURITY.md) · [EVALUATION](docs/aiy/EVALUATION.md) · [SOLUTION](docs/aiy/SOLUTION.md) · [DEMO](docs/aiy/DEMO.md) · [DISCLOSURE](docs/aiy/DISCLOSURE.md) · [ROADMAP](docs/aiy/ROADMAP.md).
+**Current engineering records** · [Version history](docs/engineering/long-run/CHANGELOG.md) · [Verification](docs/engineering/long-run/TEST_RESULTS.md) · [Evidence](docs/aiy/INNOVATION_EVIDENCE.md) · [Release history](https://github.com/turtlelnc/CampusTalk/releases)
+
+Class changes are serialized and audited. A student can open assigned duties, personal and class points and their own appeals. Uncertain external writes require manual verification after restart. See [v0.5.0 history](docs/aiy/RELEASE_v0.5.0.md) for the difference between the original tag and the fixes merged through #21.
 
 CampusTalk is a school workspace for teachers, students and administrators.
 A teacher can follow homework accuracy over time, inspect the evidence behind a

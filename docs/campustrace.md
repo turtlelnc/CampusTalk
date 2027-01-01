@@ -1,6 +1,6 @@
 # CampusTrace Harness / 校迹明鉴
 
-CampusTalk v0.5.0 · build 26010201
+CampusTalk v0.5.1 · build 27010103
 
 > 本页说明 CampusTrace Harness（记忆、学校分权、连接器、插件）。V0.5.0 新增的 CampusRelay / 交棒（班务、规则与反例、试行、积分、净收益）及其权限与校验见 [docs/aiy/STATUS.md](aiy/STATUS.md) 与 [docs/aiy/SECURITY.md](aiy/SECURITY.md)；`create_lesson_plan` 现需显式 `duration`（5–120 分钟）。
 

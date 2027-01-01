@@ -4,12 +4,7 @@ import { parse } from "yaml";
 import { randomBytes } from "node:crypto";
 import { Chat, decode } from "../src/provider.js";
 import { seal } from "../src/core.js";
-import {
-	blank,
-	defineView,
-	register,
-	applyAction,
-} from "../src/space.js";
+import { blank, defineView, register, applyAction } from "../src/space.js";
 import { artifact, event } from "../src/shared.js";
 test("OpenAPI matches the release and has unique operation IDs", () => {
 	const doc = parse(
@@ -23,6 +18,21 @@ test("OpenAPI matches the release and has unique operation IDs", () => {
 	).flatMap((p) => Object.values(p).map((x) => x.operationId));
 	expect(new Set(ops).size).toBe(ops.length);
 	expect(doc.openapi).toBe("3.1.0");
+	const relay = readFileSync("src/http/relay.ts", "utf8");
+	const endpoints = [...relay.matchAll(/route\(\s*"(\w+)",\s*"([^"]+)"/g)];
+	expect(endpoints.length).toBeGreaterThanOrEqual(28);
+	for (const [, method, route] of endpoints) {
+		const uri = route.replace(/:(\w+)/g, "{$1}");
+		const op = doc.paths[uri]?.[method];
+		expect(op, method + " " + uri).toBeDefined();
+		if (method === "patch" || method === "post")
+			expect(op.requestBody.required).toBe(true);
+	}
+	expect(doc.paths["/classes/{id}"].post).toBeUndefined();
+	expect(
+		doc.paths["/classes"].get.responses[200].content["application/json"].schema
+			.properties.data.type,
+	).toBe("array");
 	expect(artifact.safeParse({ type: "script" }).success).toBe(false);
 	expect(event.safeParse({ type: "reasoning" }).success).toBe(false);
 });
