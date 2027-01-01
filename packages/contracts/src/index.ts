@@ -405,3 +405,233 @@ export const fact = o({
 	dependencies: z.array(id),
 	evidence: z.array(evidence),
 });
+
+// ── CampusRelay 交棒（V0.5.0）──
+export const step = z.object({
+	id: z.string().min(1),
+	label: z.string().min(1),
+	kind: z.enum([
+		"scan",
+		"record",
+		"count",
+		"verify",
+		"assign",
+		"manual",
+		"handover",
+		"report",
+		"review",
+	]),
+	role: z.string(),
+	manualMinutes: z.number().nonnegative(),
+	operations: z.int().nonnegative(),
+	produces: z.string().optional(),
+	needs: z.array(z.string()).default([]),
+	control: z.boolean().default(false),
+});
+export type Step = z.infer<typeof step>;
+export const ruleCheck: z.ZodType<RuleCheck> = z.discriminatedUnion("op", [
+	z.object({ op: z.literal("count_equal"), key: z.string(), equals: z.int() }),
+	z.object({ op: z.literal("set_equal"), key: z.string(), set: z.array(z.string()) }),
+	z.object({ op: z.literal("required"), key: z.string() }),
+	z.object({
+		op: z.literal("window"),
+		key: z.string(),
+		before: z.iso.datetime().optional(),
+		after: z.iso.datetime().optional(),
+	}),
+	z.object({ op: z.literal("order"), a: z.string(), b: z.string() }),
+	z.object({ op: z.literal("role_separation"), a: z.string(), b: z.string() }),
+	z.object({ op: z.literal("manual"), key: z.string() }),
+	z.object({ op: z.literal("and"), items: z.array(z.lazy(() => ruleCheck)) }),
+	z.object({ op: z.literal("or"), items: z.array(z.lazy(() => ruleCheck)) }),
+	z.object({ op: z.literal("not"), item: z.lazy(() => ruleCheck) }),
+]);
+export type RuleCheck = { op: string } & Record<string, unknown>;
+export const observationPolicy = z.enum(["scans", "scans+count", "scans+physical"]);
+export const ruleSchema = z.object({
+	title: z.string(),
+	template: z.string(),
+	version: z.int().positive(),
+	goal: z.string(),
+	policy: observationPolicy,
+	steps: z.array(step),
+	dependencies: z.array(z.tuple([z.string(), z.string()])).default([]),
+	exceptions: z.array(z.string()).default([]),
+	checks: z.array(ruleCheck).default([]),
+});
+export type Rule = z.infer<typeof ruleSchema>;
+export const scenarioSchema = z.object({
+	id: z.string(),
+	scans: z.array(z.string()),
+	physical: z.array(z.string()),
+	verify: z.array(z.string()).nullable(),
+	actors: z.record(z.string(), z.string()).optional(),
+	at: z.record(z.string(), z.iso.datetime()).optional(),
+	truth: z.boolean(),
+});
+export type Scenario = z.infer<typeof scenarioSchema>;
+
+export const classInput = z.object({
+	name: label,
+	grade: z.string().max(40).optional(),
+	timezone: z.string().max(64).default("Asia/Shanghai"),
+});
+export const memberInput = z.object({
+	username: id,
+	role: z.enum(["HOMEROOM", "SUBJECT_TEACHER", "REP", "MONITOR", "MEMBER"]),
+	label: label.optional(),
+	untilAt: z.iso.datetime().optional(),
+});
+export const memberUpdate = z.object({
+	role: memberInput.shape.role.optional(),
+	active: z.boolean().optional(),
+	label: label.optional(),
+});
+export const ruleSave = z.object({
+	template: id,
+	rule: ruleSchema,
+	status: z.enum(["draft", "active"]).optional(),
+});
+export const verifyInput = z.object({
+	rule: ruleSchema,
+	set: z.enum(["first169", "all181"]).optional(),
+	targetItems: z.array(z.string()).max(64).optional(),
+	customScenarios: z.array(scenarioSchema).max(400).optional(),
+});
+export const recurrence = z.object({
+	every: z.enum(["day", "week", "month"]),
+	interval: z.int().min(1).max(60).default(1),
+	until: z.iso.datetime().optional(),
+});
+export const taskCreate = z.object({
+	template: id,
+	title: label.optional(),
+	notes: z.string().max(2000).optional(),
+	assigneeId: id.optional(),
+	dueAt: z.iso.datetime().optional(),
+	recurrence: recurrence.optional(),
+	evidence: z.array(z.object({})).optional(),
+	rotation: z.array(id).max(64).optional(),
+	targetItems: z.array(z.string()).max(64).optional(),
+});
+export const evidenceInput = z.object({
+	note: z.string().max(2000).optional(),
+	count: z.number().optional(),
+	items: z.array(z.string()).max(100).optional(),
+});
+export const taskAction = z.object({
+	action: z.enum([
+		"assign",
+		"reassign",
+		"start",
+		"submit_evidence",
+		"verify",
+		"request_help",
+		"report_issue",
+		"handover",
+		"rotate",
+		"cancel",
+	]),
+	assigneeId: id.optional(),
+	pass: z.boolean().optional(),
+	evidence: evidenceInput.optional(),
+	note: z.string().max(2000).optional(),
+});
+export const proposalCreate = z.object({
+	template: id,
+	title: label,
+	candidate: ruleSchema,
+	expectedBenefit: z.object({}).passthrough().optional(),
+	risk: z.object({}).passthrough().optional(),
+	evidenceRequirements: z.object({}).passthrough().optional(),
+	rollback: z.object({}).passthrough().optional(),
+	targetItems: z.array(z.string()).max(64).optional(),
+});
+export const proposalTransition = z.object({
+	status: z.enum([
+		"pending_approval",
+		"trial",
+		"pending_settlement",
+		"adopted",
+		"rejected",
+		"paused",
+		"superseded",
+	]),
+});
+export const trialCreate = z.object({
+	groupLabel: label,
+	memberIds: z.array(z.string()).min(1).max(40),
+	status: z.enum(["assigned", "running"]).optional(),
+});
+export const effortInput = z.object({
+	person: z.string().min(1),
+	start: z.number().nonnegative(),
+	end: z.number().nonnegative(),
+	role: z.string().optional(),
+	kind: z.string().optional(),
+});
+export const trialComplete = z.object({
+	efforts: z.array(effortInput).max(200),
+	original: z.array(effortInput).max(200).optional(),
+	observations: z.array(z.object({}).passthrough()).max(100).optional(),
+	independent: z
+		.object({
+			valid: z.boolean().optional(),
+			helpRequested: z.boolean().optional(),
+			helpNote: z.string().max(2000).optional(),
+			teacherInvolvement: z.boolean().optional(),
+			substitutions: z.array(z.string()).max(40).optional(),
+		})
+		.optional(),
+});
+export const pointsSettle = z.object({
+	kind: z.enum(["duty", "improvement", "verification", "public"]),
+	recipientType: z.enum(["person", "group", "class"]),
+	recipientId: z.string().min(1).max(100),
+	taskId: id.optional(),
+	trialId: id.optional(),
+	eventRef: z.string().max(100).optional(),
+	ruleVersion: z.string().max(100).optional(),
+	proposalId: id.optional(),
+	points: z.int().min(-1000).max(1000).optional(),
+	reason: z.string().trim().min(1).max(4000),
+	evidence: z.object({}).passthrough().optional(),
+});
+export const pointsReview = z.object({
+	approve: z.boolean(),
+});
+export const appealCreate = z.object({
+	reason: z.string().trim().min(1).max(4000),
+});
+export const appealDecide = z.object({
+	decision: z.enum(["upheld", "rejected"]),
+	reason: z.string().trim().min(1).max(4000),
+});
+export const counterExampleInput = z.object({
+	classId: id.optional(),
+	template: id,
+	version: z.int().positive().optional(),
+	title: label,
+	spec: scenarioSchema,
+	expected: z.enum(["pass", "fail", "needs_evidence"]),
+	source: z.enum(["synthetic", "reported", "regression"]).optional(),
+});
+
+// 在各自 schema 定义之后注册 relay 输入，避免 TDZ。
+Object.assign(inputs, {
+	classes: classInput,
+	"classes/{id}/members": memberInput,
+	"classes/{id}/rules": ruleSave,
+	"relay/verify": verifyInput,
+	"relay/counter-examples": counterExampleInput,
+	"classes/{id}/tasks": taskCreate,
+	"classes/{id}/tasks/{taskId}/actions": taskAction,
+	"classes/{id}/proposals": proposalCreate,
+	"classes/{id}/proposals/{proposalId}/transition": proposalTransition,
+	"classes/{id}/proposals/{proposalId}/trials": trialCreate,
+	"classes/{id}/proposals/{proposalId}/trials/{trialId}/complete": trialComplete,
+	"classes/{id}/points/settle": pointsSettle,
+	"classes/{id}/points/{entryId}/review": pointsReview,
+	"classes/{id}/points/{entryId}/appeal": appealCreate,
+	"classes/{id}/points/appeals/{appealId}/decide": appealDecide,
+});

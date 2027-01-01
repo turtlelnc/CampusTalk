@@ -18,6 +18,7 @@ model User {
   links     Identity[]
   documents Document[]
   audits    Audit[]
+  memberships ClassMember[]
 }
 
 model Session {
@@ -101,3 +102,191 @@ model School {
   inviteHash String?   @unique
   expiresAt  DateTime?
 }
+
+// CampusRelay 交棒（V0.5.0）：班级、成员与任期、流程版本、任务与班次、
+// 反例、交接、积分流水和争议的共享持久层。
+model ClassRoom {
+  id        String   @id @default(uuid())
+  schoolId  String
+  name      String
+  grade     String?
+  timezone  String   @default("Asia/Shanghai")
+  createdBy String
+  createdAt DateTime @default(now())
+  members   ClassMember[]
+  tasks     RelayTask[]
+  proposals ImprovementProposal[]
+  rules     WorkflowRule[]
+  ledgers   PointLedger[]
+
+  @@index([schoolId])
+}
+
+model ClassMember {
+  id       String    @id @default(uuid())
+  classId  String
+  userId   String
+  role     String    @db.VarChar(24)
+  label    String?
+  active   Boolean   @default(true)
+  joinedAt DateTime  @default(now())
+  untilAt  DateTime?
+  user     User      @relation(fields: [userId], references: [id])
+  class    ClassRoom @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, userId])
+  @@index([userId])
+}
+
+model RelayTask {
+  id         String       @id @default(uuid())
+  classId    String
+  schoolId   String
+  template   String       @db.VarChar(32)
+  title      String
+  status     String       @db.VarChar(24)
+  payload    Json
+  recurrence Json?
+  dueAt      DateTime?
+  assigneeId String?
+  createdBy  String
+  revision   Int          @default(1)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  class      ClassRoom    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  events     RelayEvent[]
+
+  @@index([classId, status])
+  @@index([classId, dueAt])
+  @@index([schoolId])
+}
+
+model RelayEvent {
+  taskId    String    @db.VarChar(36)
+  seq       Int
+  type      String    @db.VarChar(40)
+  timestamp DateTime  @default(now())
+  payload   Json
+  task      RelayTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, seq])
+}
+
+model WorkflowRule {
+  id        String    @id @default(uuid())
+  classId   String
+  template  String    @db.VarChar(32)
+  version   Int       @default(1)
+  title     String
+  body      Json
+  status    String    @db.VarChar(24)
+  createdBy String
+  createdAt DateTime  @default(now())
+  class     ClassRoom @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, template, version])
+  @@index([classId, template])
+}
+
+model ImprovementProposal {
+  id                   String    @id @default(uuid())
+  classId              String
+  schoolId             String
+  template             String    @db.VarChar(32)
+  title                String
+  originalVersion      Int       @default(0)
+  candidate            Json
+  diff                 Json
+  expectedBenefit      Json?
+  risk                 Json?
+  evidenceRequirements Json?
+  rollback             Json?
+  status               String    @db.VarChar(24)
+  createdBy            String
+  revision             Int       @default(1)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+  class                ClassRoom @relation(fields: [classId], references: [id], onDelete: Cascade)
+  trials               TrialRun[]
+
+  @@index([classId, status])
+  @@index([schoolId])
+}
+
+model TrialRun {
+  id          String              @id @default(uuid())
+  proposalId  String
+  classId     String
+  version     Int                 @default(1)
+  groupLabel  String
+  memberIds   Json
+  status      String              @db.VarChar(24)
+  evidence    Json
+  independent Json
+  startedAt   DateTime?
+  endedAt     DateTime?
+  createdBy   String
+  revision    Int                 @default(1)
+  proposal    ImprovementProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+
+  @@index([proposalId, version])
+  @@index([classId])
+}
+
+model PointLedger {
+  id            String        @id @default(uuid())
+  schoolId      String
+  classId       String
+  recipientType String        @db.VarChar(12)
+  recipientId   String
+  taskId        String?
+  ruleVersion   String?
+  proposalId    String?
+  trialId       String?
+  eventRef      String?
+  points        Int
+  kind          String        @db.VarChar(24)
+  reason        String        @db.Text
+  evidence      Json
+  status        String        @db.VarChar(24)
+  businessKey   String        @unique @db.VarChar(191)
+  operatorId    String
+  reviewerId    String?
+  reversingOf   String?
+  reversedBy    String?
+  createdAt     DateTime      @default(now())
+  class         ClassRoom     @relation(fields: [classId], references: [id], onDelete: Cascade)
+  appeals       PointAppeal[]
+
+  @@index([classId, recipientType, recipientId])
+  @@index([schoolId, createdAt])
+}
+
+model PointAppeal {
+  id        String      @id @default(uuid())
+  ledgerId  String      @unique
+  claimantId String
+  reason    String      @db.Text
+  status    String      @db.VarChar(24)
+  decision  String?     @db.VarChar(24)
+  decidedBy String?
+  decidedAt DateTime?
+  createdAt DateTime    @default(now())
+  ledger    PointLedger @relation(fields: [ledgerId], references: [id], onDelete: Cascade)
+}
+
+model CounterExample {
+  id          String   @id @default(uuid())
+  classId     String?
+  template    String   @db.VarChar(32)
+  version     Int      @default(1)
+  title       String
+  spec        Json
+  expected    String   @db.VarChar(24)
+  source      String   @db.VarChar(24)
+  confirmedBy String?
+  createdAt   DateTime @default(now())
+
+  @@index([template])
+}
+

@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-**v0.3.0 · build 27010102** · [CampusTrace Harness / 校迹明鉴](docs/campustrace.md) 支持教师记忆、学校分权管理、只读连接器和对话插件。首次使用可在「设置 → 新手引导」配置 DeepSeek。
+**v0.5.0 · build 26010201** · 在 v0.3.0 的 [CampusTrace Harness / 校迹明鉴](docs/campustrace.md) 之上新增 **CampusRelay / 交棒**：班务工作台（今日班务、交接、求助、核验）、受限规则与 181 例反例引擎、「同一份记录，两种结果」对照视图、提案-试行-采纳状态机、四类协作积分账本与净收益核算。状态见 [docs/aiy/STATUS.md](docs/aiy/STATUS.md)，升级说明见 [docs/aiy/RELEASE_v0.5.0.md](docs/aiy/RELEASE_v0.5.0.md)。
 
 校语是面向教师、学生和学校管理员的校园工作台。以数学复习为例，教师可以查看作业正确率的变化，点开一条复习建议核对依据，再决定是否把它加入学习计划。
 

@@ -2,7 +2,7 @@
 
 English | [简体中文](README_zh.md)
 
-**v0.3.0 · build 27010102** · [CampusTrace Harness / 校迹明鉴](docs/campustrace.md) adds opt-in teacher memory, scoped school administration, read-only connectors and prompt plugins. Start with DeepSeek in Settings → Getting started.
+**v0.5.0 · build 26010201** · Builds on [CampusTrace Harness](docs/campustrace.md) with **CampusRelay**: a duty workspace (today's duties, handover, help requests, verification), a restricted rule and 181-case counterexample engine, the “One record, two outcomes” comparison view, a proposal → trial → adoption state machine, a four-kind collaboration points ledger and net-benefit accounting. See [docs/aiy/STATUS.md](docs/aiy/STATUS.md) for status and [docs/aiy/RELEASE_v0.5.0.md](docs/aiy/RELEASE_v0.5.0.md) for upgrade notes.
 
 CampusTalk is a school workspace for teachers, students and administrators.
 A teacher can follow homework accuracy over time, inspect the evidence behind a

@@ -1,6 +1,6 @@
 # CampusTrace Harness / 校迹明鉴
 
-CampusTalk v0.3.0 · build 27010102
+CampusTalk v0.5.0 · build 26010201
 
 ## 第一次使用
 

@@ -109,3 +109,13 @@ Versioned Prisma documents hold per-user, per-school preferences, school policy
 and owner-bound pending proposals. Confirmation rechecks membership, grants
 and policy revision inside the write transaction. No new database tables are needed.
 See [configuration and limits](campustrace.md).
+
+## CampusRelay / 交棒
+
+V0.5.0 adds shared class tables (`ClassRoom`, `ClassMember`, `RelayTask`, `RelayEvent`, `WorkflowRule`, `ImprovementProposal`, `TrialRun`, `PointLedger`, `PointAppeal`, `CounterExample`) through migration `20270101192550_relay_v05`. Personal `Document` spaces stay owner-scoped and separate.
+
+- Domain service: [relay/service.ts](../apps/api/src/relay/service.ts) owns membership checks, the task state machine (`draft → assigned → running → needs_verification → completed`, with `needs_evidence` and `cancelled`), the proposal state machine (`proposed → pending_approval → trial → pending_settlement → adopted`, plus `rejected`, `paused`, `superseded`), trial guards (two distinct groups, proposer excluded), points settlement and appeal reversal.
+- Rule engine: [relay/rule.ts](../apps/api/src/relay/rule.ts) validates finite operations and returns a three-state verdict (pass / fail / needs_evidence); [relay/cases.ts](../apps/api/src/relay/cases.ts) generates the 181 scenarios from parameters rather than hard-coded answers; [relay/optimize.ts](../apps/api/src/relay/optimize.ts) finds indistinguishable normal/abnormal pairs, suggests the cheapest next check and evaluates edit candidates. All pure functions run without model keys.
+- Net benefit: [relay/benefit.ts](../apps/api/src/relay/benefit.ts) de-duplicates overlapping intervals per person, sums parallel participants, and reports `needs_evidence` instead of treating missing time as zero.
+- HTTP routes: [http/relay.ts](../apps/api/src/http/relay.ts) under `/api/v1`; the web UI lives in [Relay.tsx](../apps/web/src/Relay.tsx) and calls the same `/relay/verify` and `/relay/demo` endpoints as the tests.
+- Agent tools `list_classes`, `list_class_tasks`, `get_class_task`, `run_rule_verification` and `propose_relay_improvement` are read/draft only; a proposal never changes the active rule.
