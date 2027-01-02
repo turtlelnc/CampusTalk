@@ -19,9 +19,9 @@ test("mobile drawer hides the background and gives keyboard focus back", async (
   const tasks = page.getByRole("tab").first();
   await tasks.focus();
   for (const [key, title] of [
-    ["End", "班级积分"],
+    ["End", "班级实验场"],
     ["ArrowRight", "今日班务"],
-    ["ArrowLeft", "班级积分"],
+    ["ArrowLeft", "班级实验场"],
     ["Home", "今日班务"],
   ]) {
     await page.keyboard.press(key);

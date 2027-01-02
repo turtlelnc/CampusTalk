@@ -83,6 +83,7 @@ type Route = {
     | "班级积分";
   id?: string;
   sourceId?: string;
+  learningReview?: boolean;
 };
 const paths: Record<Route["page"], string> = {
   空间: "#spaces",
@@ -678,6 +679,7 @@ function Workspace({
                 }
                 key={nonce}
                 sid={route.id}
+                learningReview={route.learningReview}
                 seed={
                   source ? tr("关于「") + spaceLabel(source) + tr("」，") : ""
                 }
@@ -687,7 +689,17 @@ function Workspace({
                 {...live}
               />
             ) : route.page==="学习反馈" ? (
-              <Learning role={student?"student":"teacher"} user={user} reset={reset} key={version} />
+              <Learning role={student ? "student" : "teacher"} user={user} reset={reset}
+                revision={version}
+                review={student ? (topic) => {
+                  if (!drafts.has("learning-review"))
+                    drafts.set("learning-review", {
+                      text: tr("请围绕以下知识点帮我复习。先提一个问题，等我回答后再给提示。") + "\n" + topic,
+                      files: [], effort: "",
+                    });
+                  go({ page: "AI 会话", learningReview: true });
+                } : undefined}
+              />
             ) : route.page === "班务与交棒" || route.page === "班级积分" ? (
               <Relay
                 initialTab={route.page === "班级积分" ? "points" : "tasks"}

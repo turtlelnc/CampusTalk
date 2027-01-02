@@ -36,7 +36,9 @@ export const familyLink = strict({
 export const invitation = strict({ code: z.string(), expiresAt: iso, id });
 export const learningClass = strict({ id, name: z.string() });
 export const workspace = strict({
-	classes: z.array(learningClass),
+	classes: z.array(
+		learningClass.extend({ unread: z.int().nonnegative().optional() }),
+	),
 	links: z.array(familyLink),
 	canProvision: z.boolean(),
 });

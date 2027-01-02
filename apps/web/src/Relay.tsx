@@ -1,3 +1,4 @@
+import { Twin } from "./Twin";
 import { tr, gatewayMessage } from "./i18n";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -1717,7 +1718,7 @@ function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
   );
 }
 
-type RelayTab = "tasks" | "rules" | "proposals" | "points";
+type RelayTab = "tasks" | "rules" | "proposals" | "points" | "twin";
 
 export function Relay({
   initialTab,
@@ -1770,6 +1771,7 @@ export function Relay({
     { id: "rules", label: tr("规则与反例") },
     { id: "proposals", label: tr("改进与交接") },
     { id: "points", label: tr("班级积分") },
+    { id: "twin", label: tr("班级实验场") },
   ];
   const props =
     current && detail.data?.id === classId
@@ -1860,6 +1862,10 @@ export function Relay({
                   {tab === "proposals" && <ProposalsTab {...props} />}
                   {tab === "points" && <PointsPanel {...props} />}
                   {tab === "rules" && <RulesTab {...props} />}
+                  {tab === "twin" && <Twin {...props} proposals={() => {
+                    setTab("proposals");
+                    document.getElementById("relay-tab-proposals")?.focus();
+                  }} />}
                 </div>
               )}
             </Load>

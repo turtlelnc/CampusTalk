@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { User } from "@prisma/client";
+import { Prisma, type User } from "@prisma/client";
 import * as c from "../../../../packages/contracts/src/learning.js";
 import { audit, check, db, digest, password, type Tx } from "../core.js";
 import { membership, isTeacherRole, writeClass } from "../relay/access.js";
@@ -138,7 +138,28 @@ export async function home(u: User) {
 	const classes = (await listClasses(u))
 		.filter((x) => u.role === "STUDENT" || isTeacherRole(x.myRole))
 		.map(({ id, name }) => ({ id, name }));
-	return { links: [], classes, canProvision: await schoolOwner(db, u) };
+	if (u.role !== "STUDENT" || !classes.length)
+		return { links: [], classes, canProvision: await schoolOwner(db, u) };
+
+	const counts = await db.$queryRaw<{ classId: string; unread: bigint }[]>`
+		SELECT publication.classId, COUNT(*) AS unread
+		FROM LearningRecipient AS recipient
+		JOIN LearningEvent AS publication ON publication.id = recipient.eventId
+		WHERE recipient.studentId = ${u.id} AND recipient.readAt IS NULL
+			AND publication.state = 'published' AND publication.classId IN (${Prisma.join(classes.map(({ id }) => id))})
+		GROUP BY publication.classId
+	`;
+	const unreadByClass = new Map(
+		counts.map(({ classId, unread }) => [classId, Number(unread)]),
+	);
+	return {
+		links: [],
+		classes: classes.map((entry) => ({
+			...entry,
+			unread: unreadByClass.get(entry.id) ?? 0,
+		})),
+		canProvision: false,
+	};
 }
 
 export async function invite(u: User, classId: string, raw: unknown) {
@@ -279,7 +300,14 @@ export async function audience(
 	classId: string,
 	childId?: string,
 ) {
-	check(u.active, 403);
+	// A running model tool may still hold the user snapshot from task start.
+	check(
+		await tx.user.findFirst({
+			where: { id: u.id, active: true, role: u.role, schoolId: u.schoolId },
+			select: { id: true },
+		}),
+		403,
+	);
 	if (staff(u)) {
 		check(!childId, 403);
 		await teacher(tx, u, classId);

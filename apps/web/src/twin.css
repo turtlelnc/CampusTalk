@@ -1,0 +1,37 @@
+.twin, .twinRestore { overflow-wrap: anywhere; }
+.twinSetup, .twinEditor, .twinStep { min-inline-size: 0; box-sizing: border-box; }
+.twinSetup { border: 0; padding: 0; margin: 0; }
+.twinEditor, .twinStep {
+  margin-block: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+.twinLine, .twinFields, .twinSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+.twinLine { justify-content: space-between; }
+.twinFields { align-items: end; margin-block: 0.5rem; }
+.twinFields > label { flex: 1 1 9rem; min-width: 0; }
+.twin input, .twin select { max-inline-size: 100%; min-inline-size: 0; }
+.twin label:not(.check), .twinRestore label:not(.check) { display: grid; gap: 0.25rem; }
+.twinGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0.75rem;
+}
+.twinSummary > div { flex: 1 1 8rem; border-block-start: 1px solid var(--line); padding-block: 0.5rem; }
+.twinSummary strong, .twinSummary small { display: block; }
+.twinSummary strong { margin-block: 0.15rem; font-size: 1.12rem; }
+.twinHistory article, .twinLoads > div { border-block-start: 1px solid var(--line); padding-block: 0.65rem; }
+.twinLoads { list-style: none; padding: 0; }
+.twinBars { display: grid; gap: 0.25rem; margin-block: 0.35rem; }
+.twinBars > span, .twinBars > i { display: block; height: 0.4rem; background: var(--green); }
+.twinBars > :first-child { background: var(--muted); }
+.twinWarning { font-weight: 600; }
+.twinResults, .twinHistory { margin-block-start: 1rem; }
+
+.twinGrid table { inline-size: 100%; min-inline-size: 0; }

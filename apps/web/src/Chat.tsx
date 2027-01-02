@@ -66,6 +66,7 @@ export function Chat({
   track,
   open,
   seed,
+  learningReview,
 }: {
   student: boolean;
   tasks: Task[];
@@ -81,6 +82,7 @@ export function Chat({
   sid?: string;
   open: (s: string) => void;
   seed: string;
+  learningReview?: boolean;
 } & Live) {
   const { data, error } = useData("chat" + sid, version, async (signal) => {
     const [messages, models] = await Promise.all([
@@ -93,7 +95,7 @@ export function Chat({
     ? "session:" + sid
     : source
       ? "space:" + source.id
-      : "new";
+      : learningReview ? "learning-review" : "new";
   const draft = drafts.get(draftKey);
   const [text, type] = useState(draft?.text ?? seed),
     [effort, level] = useState(draft?.effort ?? ""),

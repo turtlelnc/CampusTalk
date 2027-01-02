@@ -12141,6 +12141,10 @@ paths:
                               pattern: ^[a-zA-Z0-9_-]{1,100}$
                             name:
                               type: string
+                            unread:
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
                           required:
                             - id
                             - name

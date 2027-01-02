@@ -31,9 +31,9 @@ const { db, uid, password } = await import("../src/core.js");
 const schoolId = uid();
 const hash = await password(CT_PASSWORD);
 await db.user.createMany({
-	data: ["teacher", "student", "reviewer", "peer", "tutor", "monitor"].map((name) => ({
+	data: ["teacher", "student", "reviewer", "peer", "tutor", "monitor", "parent"].map((name) => ({
 		username: name + "_" + CT_RUN,
-		role: ["teacher", "reviewer", "tutor"].includes(name) ? "TEACHER" : "STUDENT",
+		role: name === "parent" ? "PARENT" : ["teacher", "reviewer", "tutor"].includes(name) ? "TEACHER" : "STUDENT",
 		password: hash,
 		schoolId,
 	})),

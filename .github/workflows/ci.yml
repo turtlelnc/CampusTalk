@@ -18,6 +18,7 @@ jobs:
         options: --health-cmd="mysqladmin ping" --health-interval=5s --health-timeout=3s --health-retries=30
     env:
       DATABASE_URL: mysql://root@127.0.0.1:3306/campustalk_test
+      RELAY_REQUIRE_WASM: "1"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -28,6 +29,14 @@ jobs:
         with:
           node-version: 24
       - run: npm install -g pnpm@10.34.10
+      - name: Build and verify the pinned Rust module
+        run: |
+          rustup show
+          cargo fmt --all -- --check
+          cargo clippy --locked --all-targets --all-features -- -D warnings
+          cargo clippy --locked --target wasm32-unknown-unknown --all-features -- -D warnings
+          cargo test --locked --workspace
+          cargo build --locked --offline --release --target wasm32-unknown-unknown
       - run: pnpm install --frozen-lockfile
       - run: pnpm generate && pnpm migrate
       - run: pnpm contract && git diff --exit-code

@@ -249,6 +249,14 @@ test("one publication yields three scoped projections, one delivery per recipien
 		/internal_only|student_only|2x \+|studentIds|"answer"/,
 	);
 	expect(other.text).not.toContain(id);
+	const studentHome = await get("/learning/workspace", "student");
+	const otherHome = await get("/learning/workspace", "other");
+	expect(c.workspace.parse(studentHome.body.data).classes).toContainEqual(
+		expect.objectContaining({ id: classId, unread: 1 }),
+	);
+	expect(c.workspace.parse(otherHome.body.data).classes).toContainEqual(
+		expect.objectContaining({ id: classId, unread: 0 }),
+	);
 	expect(own.body.data.items[0].proof.revision).toEqual(
 		family.body.data.items[0].proof.revision,
 	);
@@ -414,4 +422,23 @@ test("the transfer task and a later spaced check are both required, with determi
 		"schedule",
 		"attempt",
 	]);
+});
+
+test("a running review tool rechecks the student's active account", async () => {
+	const actor = users.student;
+	await db.user.update({ where: { id: actor.id }, data: { active: false } });
+	try {
+		await expect(
+			execute(
+				actor,
+				"get_my_learning_plan",
+				{ classId },
+				AbortSignal.timeout(5000),
+				uid(),
+				"",
+			),
+		).rejects.toMatchObject({ status: 403 });
+	} finally {
+		await db.user.update({ where: { id: actor.id }, data: { active: true } });
+	}
 });
