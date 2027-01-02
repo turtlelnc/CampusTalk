@@ -115,3 +115,7 @@ curl http://127.0.0.1:3001/api/v1/health
 生产环境使用 `NODE_ENV=production`、HTTPS 来源、专用 MySQL 用户和相互独立的会话及加密密钥。原生部署可用 `CT_BIND_HOST=127.0.0.1` 在反向代理后运行 API。启动完成后，`GET /api/v1/health` 检查 MySQL；依赖不可用时返回 503。由服务管理器向 API 发出 SIGTERM 可停止接收新请求、结束 SSE 并在限时内等待任务与数据库连接关闭。重启后需先核验状态不明的外部写入。
 
 [单机验证](capacity.md)记录测试库、负载、目标规格、恢复演练和数据解读方式。[Rust 运维说明](rust.md)说明如何构建及部署 Wasm、用影子模式对比结果，以及通过 `RELAY_COMPUTE=ts` 恢复 TypeScript 路径。发布前备份库和加密密钥。[v0.7.0 升级与降级说明](aiy/RELEASE_v0.7.0.md)
+
+## v0.8 candidate
+
+Apply `pnpm migrate` after backup on an isolated upgrade copy first. Keep one API instance. The API Dockerfile uses BuildKit. In an environment requiring a private CA, pass a trusted public certificate bundle at build time with `docker build --secret id=build_ca,src=/etc/ssl/certs/ca-certificates.crt -f apps/api/Dockerfile -t campustalk:local .`. Omit that flag on standard networks. No private key, env file or runtime credential belongs in the context. The container retains the TypeScript fallback. This build alone does not verify production recovery. See the [candidate notes](aiy/RELEASE_v0.8.0.md).

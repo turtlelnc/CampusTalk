@@ -1,3 +1,4 @@
+import {verifyEconomy} from "./economy-fixture.js";
 import request from "supertest";
 import { beforeAll, afterAll, test, expect } from "vitest";
 import { randomBytes } from "node:crypto";
@@ -342,6 +343,7 @@ test("提案→审批→试行→两次独立验收→采纳", async () => {
 	}
 	// 试行未满两次不能采纳
 	await post(`classes/${classId}/proposals/${proposalId}/transition`, { status: "adopted" }, cookieA, 409);
+	await verifyEconomy(api,classId,proposalId,cookieA);
 	await post(`classes/${classId}/proposals/${proposalId}/transition`, { status: "pending_settlement" }, cookieA, 200);
 	await post(`classes/${classId}/proposals/${proposalId}/transition`, { status: "adopted" }, cookieA, 200);
 	// 采纳后生效规则被替换

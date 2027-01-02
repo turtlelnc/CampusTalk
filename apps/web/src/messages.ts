@@ -1,6 +1,8 @@
+import { economyMessages } from "./economy-messages";
 import { learningMessages } from "./learning-messages";
 import { twinMessages } from "./twin-messages";
 export const messages = {
+  ...economyMessages,
   ...twinMessages,
   ...learningMessages,
   候选检查范围: ["Candidates checked", "候選檢查範圍"],

@@ -21,6 +21,7 @@ export async function settlePoints(user: User, classId: string, input: unknown) 
 		const proposalId = kind === "improvement" ? body.proposalId : undefined;
 		const trialId = kind === "verification" ? body.trialId : undefined;
 		const eventRef = kind === "public" || kind === "verification" ? body.eventRef?.trim() : undefined;
+		let proof: {recordId:string;digest:string;revision:number}|undefined;
 		let ruleVersion = kind === "public" ? body.ruleVersion?.trim() : undefined;
 		if (kind === "duty") {
 			check(taskId, 422, "TASK_REFERENCE_REQUIRED");
@@ -31,7 +32,9 @@ export async function settlePoints(user: User, classId: string, input: unknown) 
 			check(proposalId, 422, "PROPOSAL_REFERENCE_REQUIRED");
 			const proposal = await tx.improvementProposal.findFirst({ where: { id: proposalId, classId } });
 			check(proposal && proposal.id === proposalId, 422, "PROPOSAL_NOT_FOUND");
-			ruleVersion = body.ruleVersion?.trim() || proposal.id;
+			check(proposal.status==="adopted",409,"ADOPTION_REQUIRED");
+   proof=(await assertProposalEligible(tx,user,classId,proposal,"adopted")).economy;
+   ruleVersion = body.ruleVersion?.trim() || proposal.id;
 		} else if (kind === "verification") {
 			check(trialId && eventRef, 422, "VERIFICATION_REFERENCE_REQUIRED");
 			const trial = await tx.trialRun.findFirst({ where: { id: trialId, classId } });
@@ -63,9 +66,14 @@ export async function settlePoints(user: User, classId: string, input: unknown) 
 			check(existing.points === points, 409, "SETTLEMENT_CONFLICT");
 			if (kind === "improvement" && body.ruleVersion?.trim())
 				check(existing.ruleVersion === ruleVersion, 409, "SETTLEMENT_CONFLICT");
-			return ledgerView(existing);
+			if(proof&&existing.status==="pending"&&(existing.evidence as {digest?:string})?.digest!==proof.digest){
+    await audit(tx,user.id,existing.id,"relay.points.revalidated",proof);
+    return ledgerView(await tx.pointLedger.update({where:{id:existing.id},data:{evidence:json(proof)}}));
+   }
+   return ledgerView(existing);
 		}
-		const entry = await tx.pointLedger.create({
+		if(proof) check(!(await tx.pointLedger.findFirst({where:{classId,kind,proposalId,reversingOf:null}})),409,"SETTLEMENT_CONFLICT");
+  const entry = await tx.pointLedger.create({
 			data: {
 				schoolId: user.schoolId,
 				classId,
@@ -75,7 +83,7 @@ export async function settlePoints(user: User, classId: string, input: unknown) 
 				points,
 				kind,
 				reason: body.reason,
-				evidence: json(body.evidence ?? {}),
+				evidence: json(proof ?? body.evidence ?? {}),
 				status: "pending",
 				businessKey,
 				operatorId: user.id,
@@ -125,14 +133,16 @@ export async function reviewPoints(user: User, classId: string, entryId: string,
 				: null;
 			check(proposal, 422, "PROPOSAL_REQUIRED");
 			check(["pending_settlement", "adopted"].includes(proposal.status), 409, "INSUFFICIENT_TRIALS");
-			const { trials, roster } = await assertProposalEligible(
+			const { trials, roster, economy } = await assertProposalEligible(
 				tx,
 				user,
 				classId,
 				proposal,
 				proposal.status === "adopted" ? "adopted" : "pending",
 			);
-			const checks = settlementChecks(entry.kind as PointKind, {
+			check(proposal.status==="adopted"&&economy&&economy.digest===(entry.evidence as {digest?:string})?.digest,409,"STALE_EVIDENCE");
+			check(!(await tx.pointLedger.findFirst({where:{classId,proposalId:proposal.id,kind:"improvement",status:"approved",reversingOf:null}})),409,"SETTLEMENT_CONFLICT");
+   const checks = settlementChecks(entry.kind as PointKind, {
 				proposerIds: [proposal.createdBy],
 				trialGroupIds: trials.flatMap((t) => userIdsOf(roster, t.memberIds as string[])),
 				verificationTrialIds: trials.map((t) => t.id),

@@ -1,5 +1,7 @@
 # 披露与贡献（docs/aiy/DISCLOSURE.md）
 
+v0.8.0 候选版见[组织效率演示、实验和评分映射](CAMPUS_ECONOMY.md)与[验证及发布边界](RELEASE_v0.8.0.md)。以下保留此前记录。
+
 > 版本说明：本页保留 v0.5.0 时的披露与待办；v0.7.0 中 Relay/Twin 新界面已纳入 `pnpm e2e`，最新结果见 [TEST_RESULTS](../engineering/long-run/TEST_RESULTS.md)。
 
 ## 开发 AI 与产品 AI 分列

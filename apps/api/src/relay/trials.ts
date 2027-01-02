@@ -158,8 +158,8 @@ export async function listTrials(user: User, classId: string, proposalId: string
 export async function benefitFor(user: User, classId: string, proposalId?: string) {
 	check(isTeacherRole(await role(user, classId)), 403);
 	const trials = proposalId
-		? await db.trialRun.findMany({ where: { proposalId, classId } })
-		: await db.trialRun.findMany({ where: { classId } });
+		? await db.trialRun.findMany({ where: { proposalId, classId, status:"completed" } })
+		: await db.trialRun.findMany({ where: { classId, status:"completed" } });
 	const records = trials.map((t) => {
 		const evidence = t.evidence as { efforts?: Effort[]; original?: Effort[] };
 		return {

@@ -17,3 +17,7 @@ No new migration. Install with the frozen lockfile, generate the client, verify 
 ## v0.7.0 · build 27010203 · draft PR #25
 
 The continuation completes the learning preview and publication UI, verified family linking, role dashboards, student review and the class simulator entry point. It adds multi-class unread delivery, current-account checks for student review tools, live browser test coverage, linked screenshots and Rust CI checks. See the [release notes](../../aiy/RELEASE_v0.7.0.md) and [verification log](TEST_RESULTS.md).
+
+## 0.8.0 · build 27010204
+
+[CampusEconomy](../../aiy/RELEASE_v0.8.0.md) adds class-scoped activity cost evidence, comparison, sign-off, manual review and study export. The release note covers the additive migration, compatibility and rollback. Candidate, pending review.

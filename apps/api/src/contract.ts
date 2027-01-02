@@ -14,10 +14,12 @@ import {
 	learningQueries,
 	learningGets,
 } from "../../../packages/contracts/src/learning.js";
+import {economyInputs,economyQueries,economyResponses,economyGets} from "../../../packages/contracts/src/economy.js";
 const allInputs: Record<string, z.ZodType> = {
 	...c.inputs,
 	...learningInputs,
 	...twinInputs,
+	...economyInputs,
 };
 // OpenAPI resolves references at the document root. Hoist Zod's recursive
 // definitions into components before embedding any schema inside a response.
@@ -266,6 +268,7 @@ const relayLists = new Set([
 const queries: Record<string, string[]> = {
 	...learningQueries,
 	...twinQueries,
+	...economyQueries,
 	"relay/counter-examples": ["template!", "classId"],
 	"classes/{id}/rules": ["template!"],
 	"classes/{id}/tasks": ["template", "status", "assigneeId"],
@@ -309,6 +312,7 @@ const totals = z.array(z.looseObject({ id: c.id, points: z.int() }));
 const relayResponses: Record<string, z.ZodType> = {
 	...learningResponses,
 	...twinResponses,
+	...economyResponses,
 	"get classes": room.extend({ myRole: c.memberInput.shape.role }),
 	"post classes": detail,
 	"get classes/{id}": detail,
@@ -402,6 +406,7 @@ operations.push([
 		...relayLists,
 		...learningGets,
 		...twinGets,
+	...economyGets,
 		"classes/{id}",
 		"relay/templates",
 		"relay/demo",

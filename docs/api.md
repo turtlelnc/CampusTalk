@@ -174,3 +174,17 @@ Class teachers use `POST /classes/{id}/learning/preview` with a manual or author
 ## Rule simulation
 
 `POST /classes/{id}/twin` compares a versioned rule with a structured candidate using a fictional plan. It returns scheduling, workload, verification, projected points and uncertainty. This operation is read-only. Teachers can list versions at `GET /classes/{id}/rules/history`, submit a verified candidate to the ordinary proposal and trial workflow, or restore an eligible old version with `POST /classes/{id}/rules/rollback`. Rollback creates a version and audit record in the class transaction.
+
+## CampusEconomy
+
+Under `/api/v1/classes/{id}/economy`, use a teacher session, current school/class access and normal write protection. See [generated schemas](../packages/contracts/openapi.yaml) and [typed inputs](../packages/contracts/src/economy.ts).
+
+| Verb and suffix | Behavior |
+|---|---|
+| GET | `priority` selects labor, potential, rework, supervision, handover, missing or frequency. `period` selects week, month or all. Returns at most 24 recently updated proposals and signals bounded samples. The task sample uses creation time. |
+| POST `/compare` | Up to 12 estimates or simulations with the same origin and baseline for dominance. No accounting writes. Global 128 KiB body limit applies first. |
+| POST `/records` | Supply proposalId, client_request_id, expected_revision (zero initially), reason and action. Observe with a trial scenario. Confirm separately with latest digest and completeLabor set to true after checking omissions. A correction is a new observation. |
+| GET `/records` | Required proposalId and optional exclusive revision before. Follow next for earlier pages of five. |
+| POST / GET `/experiments` | Save a scoped idempotent study or export the newest 200 records as JSON. No eligibility effect. |
+
+Use integer seconds from the start of each run for activities. Raw Relay trial timestamps remain milliseconds. Cash and reference time values use integer minor units, with null for missing values. Retry identical writes with the same request ID after transport loss. Refresh on 409, correct invalid scope on 422, never retry a 403 with model-supplied identities. Original `/benefit` shows the submitted trial intervals, excluding corrections. Use the economy dashboard for current eligibility. Existing proposal transitions now require signed evidence before pending settlement. Improvement points require adoption, positive net labor, acceptable risk and quality, and actor confirmation.

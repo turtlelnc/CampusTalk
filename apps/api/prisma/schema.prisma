@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  economyRecords EconomyRecord[]
   id        String     @id @default(uuid())
   schoolId  String
   username  String     @unique
@@ -106,6 +107,7 @@ model School {
 // CampusRelay 交棒（V0.5.0）：班级、成员与任期、流程版本、任务与班次、
 // 反例、交接、积分流水和争议的共享持久层。
 model ClassRoom {
+  economyRecords EconomyRecord[]
   familyLinks FamilyLink[]
   feedback LearningEvent[]
   id        String   @id @default(uuid())
@@ -191,6 +193,7 @@ model WorkflowRule {
 }
 
 model ImprovementProposal {
+  economyRecords EconomyRecord[]
   id                   String    @id @default(uuid())
   classId              String
   schoolId             String
@@ -343,4 +346,23 @@ model LearningRecipient {
 
   @@unique([eventId, studentId])
   @@index([studentId, eventId])
+}
+
+// Immutable observations, decisions and experiment notebooks.
+model EconomyRecord {
+  id         String @id @default(uuid())
+  classId    String
+  room       ClassRoom @relation(fields:[classId], references:[id], onDelete: Restrict)
+  schoolId   String
+  ownerId    String
+  owner      User @relation(fields:[ownerId], references:[id], onDelete: Restrict)
+  proposalId String?
+  proposal   ImprovementProposal? @relation(fields:[proposalId], references:[id], onDelete: Restrict)
+  stream     String @db.VarChar(120)
+  revision   Int
+  snapshot   Json
+  createdAt  DateTime @default(now())
+  @@unique([classId,stream,revision])
+  @@index([classId,proposalId,revision])
+  @@index([classId,createdAt])
 }

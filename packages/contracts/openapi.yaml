@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: CampusTalk Gateway
-  version: 0.7.0
+  version: 0.8.0
 servers:
   - url: /api/v1
 paths:
@@ -11195,6 +11195,2604 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /classes/{id}/economy/compare:
+    post:
+      operationId: post_classes_id_economy_compare
+      security:
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-zA-Z0-9_-]{1,100}$
+        - in: header
+          name: X-CampusTalk
+          description: "Require X-CampusTalk: 1 or X-Requested-With: CampusTalk and
+            trusted Origin"
+          required: false
+          schema:
+            const: "1"
+            type: string
+        - in: header
+          name: X-Requested-With
+          required: false
+          schema:
+            const: CampusTalk
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                scenarios:
+                  minItems: 1
+                  maxItems: 12
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      title:
+                        type: string
+                        minLength: 1
+                        maxLength: 120
+                        pattern: ^[^<>]+$
+                      goal:
+                        type: string
+                        minLength: 1
+                        maxLength: 120
+                        pattern: ^[^<>]+$
+                      assumption:
+                        type: string
+                        minLength: 1
+                        maxLength: 120
+                        pattern: ^[^<>]+$
+                      origin:
+                        type: string
+                        enum:
+                          - simulation
+                          - estimate
+                          - trial
+                      baseline:
+                        type: object
+                        properties:
+                          scope:
+                            type: string
+                            minLength: 1
+                            maxLength: 120
+                            pattern: ^[^<>]+$
+                          standard:
+                            type: string
+                            minLength: 1
+                            maxLength: 120
+                            pattern: ^[^<>]+$
+                          weeks:
+                            type: integer
+                            minimum: 1
+                            maximum: 52
+                          quality:
+                            anyOf:
+                              - type: integer
+                                minimum: 0
+                                maximum: 100
+                              - type: "null"
+                          risk:
+                            anyOf:
+                              - type: integer
+                                minimum: 0
+                                maximum: 100
+                              - type: "null"
+                          modelCents:
+                            anyOf:
+                              - type: integer
+                                minimum: 0
+                                maximum: 1000000000
+                              - type: "null"
+                          serverCents:
+                            anyOf:
+                              - type: integer
+                                minimum: 0
+                                maximum: 1000000000
+                              - type: "null"
+                          runs:
+                            minItems: 1
+                            maxItems: 24
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                trialId:
+                                  type: string
+                                  pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                rows:
+                                  minItems: 1
+                                  maxItems: 80
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      person:
+                                        type: string
+                                        pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                      role:
+                                        type: string
+                                        minLength: 1
+                                        maxLength: 120
+                                        pattern: ^[^<>]+$
+                                      step:
+                                        type: string
+                                        minLength: 1
+                                        maxLength: 120
+                                        pattern: ^[^<>]+$
+                                      kind:
+                                        type: string
+                                        enum:
+                                          - work
+                                          - communication
+                                          - wait
+                                          - supervision
+                                          - rework
+                                          - setup
+                                          - other
+                                      start:
+                                        type: integer
+                                        minimum: 0
+                                        maximum: 604800
+                                      end:
+                                        type: integer
+                                        minimum: 0
+                                        maximum: 604800
+                                    required:
+                                      - person
+                                      - role
+                                      - step
+                                      - kind
+                                      - start
+                                      - end
+                                    additionalProperties: false
+                              required:
+                                - trialId
+                                - rows
+                              additionalProperties: false
+                        required:
+                          - scope
+                          - standard
+                          - weeks
+                          - quality
+                          - risk
+                          - modelCents
+                          - serverCents
+                          - runs
+                        additionalProperties: false
+                      candidate:
+                        type: object
+                        properties:
+                          scope:
+                            type: string
+                            minLength: 1
+                            maxLength: 120
+                            pattern: ^[^<>]+$
+                          standard:
+                            type: string
+                            minLength: 1
+                            maxLength: 120
+                            pattern: ^[^<>]+$
+                          weeks:
+                            type: integer
+                            minimum: 1
+                            maximum: 52
+                          quality:
+                            anyOf:
+                              - type: integer
+                                minimum: 0
+                                maximum: 100
+                              - type: "null"
+                          risk:
+                            anyOf:
+                              - type: integer
+                                minimum: 0
+                                maximum: 100
+                              - type: "null"
+                          modelCents:
+                            anyOf:
+                              - type: integer
+                                minimum: 0
+                                maximum: 1000000000
+                              - type: "null"
+                          serverCents:
+                            anyOf:
+                              - type: integer
+                                minimum: 0
+                                maximum: 1000000000
+                              - type: "null"
+                          runs:
+                            minItems: 1
+                            maxItems: 24
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                trialId:
+                                  type: string
+                                  pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                rows:
+                                  minItems: 1
+                                  maxItems: 80
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      person:
+                                        type: string
+                                        pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                      role:
+                                        type: string
+                                        minLength: 1
+                                        maxLength: 120
+                                        pattern: ^[^<>]+$
+                                      step:
+                                        type: string
+                                        minLength: 1
+                                        maxLength: 120
+                                        pattern: ^[^<>]+$
+                                      kind:
+                                        type: string
+                                        enum:
+                                          - work
+                                          - communication
+                                          - wait
+                                          - supervision
+                                          - rework
+                                          - setup
+                                          - other
+                                      start:
+                                        type: integer
+                                        minimum: 0
+                                        maximum: 604800
+                                      end:
+                                        type: integer
+                                        minimum: 0
+                                        maximum: 604800
+                                    required:
+                                      - person
+                                      - role
+                                      - step
+                                      - kind
+                                      - start
+                                      - end
+                                    additionalProperties: false
+                              required:
+                                - trialId
+                                - rows
+                              additionalProperties: false
+                        required:
+                          - scope
+                          - standard
+                          - weeks
+                          - quality
+                          - risk
+                          - modelCents
+                          - serverCents
+                          - runs
+                        additionalProperties: false
+                      maxIncrease:
+                        type: integer
+                        minimum: 0
+                        maximum: 604800
+                      hourlyValueCents:
+                        anyOf:
+                          - type: integer
+                            minimum: 0
+                            maximum: 1000000000
+                          - type: "null"
+                      expectedSeconds:
+                        anyOf:
+                          - type: integer
+                            minimum: -1000000000
+                            maximum: 1000000000
+                          - type: "null"
+                      source:
+                        type: string
+                        minLength: 1
+                        maxLength: 120
+                        pattern: ^[^<>]+$
+                    required:
+                      - title
+                      - goal
+                      - assumption
+                      - origin
+                      - baseline
+                      - candidate
+                      - maxIncrease
+                      - hourlyValueCents
+                      - expectedSeconds
+                      - source
+                    additionalProperties: false
+              required:
+                - scenarios
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      results:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            title:
+                              type: string
+                            origin:
+                              type: string
+                              enum:
+                                - simulation
+                                - estimate
+                                - trial
+                            baseline:
+                              type: object
+                              properties:
+                                seconds:
+                                  type: number
+                                elapsed:
+                                  type: number
+                                wait:
+                                  type: number
+                                rework:
+                                  type: number
+                                supervision:
+                                  type: number
+                                communication:
+                                  type: number
+                                setup:
+                                  type: number
+                                other:
+                                  type: number
+                                overlap:
+                                  type: number
+                                perTask:
+                                  type: number
+                                weekly:
+                                  type: number
+                                perPerson:
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      key:
+                                        type: string
+                                      after:
+                                        type: number
+                                    required:
+                                      - key
+                                      - after
+                                    additionalProperties: false
+                                perRole:
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      key:
+                                        type: string
+                                      after:
+                                        type: number
+                                    required:
+                                      - key
+                                      - after
+                                    additionalProperties: false
+                              required:
+                                - seconds
+                                - elapsed
+                                - wait
+                                - rework
+                                - supervision
+                                - communication
+                                - setup
+                                - other
+                                - overlap
+                                - perTask
+                                - weekly
+                                - perPerson
+                                - perRole
+                              additionalProperties: false
+                            candidate:
+                              type: object
+                              properties:
+                                seconds:
+                                  type: number
+                                elapsed:
+                                  type: number
+                                wait:
+                                  type: number
+                                rework:
+                                  type: number
+                                supervision:
+                                  type: number
+                                communication:
+                                  type: number
+                                setup:
+                                  type: number
+                                other:
+                                  type: number
+                                overlap:
+                                  type: number
+                                perTask:
+                                  type: number
+                                weekly:
+                                  type: number
+                                perPerson:
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      key:
+                                        type: string
+                                      after:
+                                        type: number
+                                    required:
+                                      - key
+                                      - after
+                                    additionalProperties: false
+                                perRole:
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      key:
+                                        type: string
+                                      after:
+                                        type: number
+                                    required:
+                                      - key
+                                      - after
+                                    additionalProperties: false
+                              required:
+                                - seconds
+                                - elapsed
+                                - wait
+                                - rework
+                                - supervision
+                                - communication
+                                - setup
+                                - other
+                                - overlap
+                                - perTask
+                                - weekly
+                                - perPerson
+                                - perRole
+                              additionalProperties: false
+                            net:
+                              type:
+                                - number
+                                - "null"
+                            rate:
+                              type:
+                                - number
+                                - "null"
+                            paybackTasks:
+                              type:
+                                - number
+                                - "null"
+                            valueCents:
+                              type:
+                                - number
+                                - "null"
+                            cashDeltaCents:
+                              type:
+                                - number
+                                - "null"
+                            people:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  key:
+                                    type: string
+                                  before:
+                                    type: number
+                                  after:
+                                    type: number
+                                  delta:
+                                    type: number
+                                required:
+                                  - key
+                                  - before
+                                  - after
+                                  - delta
+                                additionalProperties: false
+                            roles:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  key:
+                                    type: string
+                                  before:
+                                    type: number
+                                  after:
+                                    type: number
+                                  delta:
+                                    type: number
+                                required:
+                                  - key
+                                  - before
+                                  - after
+                                  - delta
+                                additionalProperties: false
+                            peak:
+                              type:
+                                - number
+                                - "null"
+                            increase:
+                              type:
+                                - number
+                                - "null"
+                            spread:
+                              type:
+                                - number
+                                - "null"
+                            quality:
+                              type:
+                                - number
+                                - "null"
+                            risk:
+                              type:
+                                - number
+                                - "null"
+                            blocked:
+                              type: array
+                              items:
+                                type: string
+                            completeness:
+                              type: number
+                            dominatedBy:
+                              type: array
+                              items:
+                                type: string
+                            frontier:
+                              type: boolean
+                            range:
+                              anyOf:
+                                - type: array
+                                  prefixItems:
+                                    - type: number
+                                    - type: number
+                                  items: false
+                                  minItems: 2
+                                  maxItems: 2
+                                - type: "null"
+                            tradeoffs:
+                              type: array
+                              items:
+                                type: string
+                          required:
+                            - title
+                            - origin
+                            - baseline
+                            - candidate
+                            - net
+                            - rate
+                            - paybackTasks
+                            - valueCents
+                            - cashDeltaCents
+                            - people
+                            - roles
+                            - peak
+                            - increase
+                            - spread
+                            - quality
+                            - risk
+                            - blocked
+                            - completeness
+                            - dominatedBy
+                            - frontier
+                            - range
+                            - tradeoffs
+                          additionalProperties: false
+                    required:
+                      - results
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /classes/{id}/economy/records:
+    post:
+      operationId: post_classes_id_economy_records
+      security:
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-zA-Z0-9_-]{1,100}$
+        - in: header
+          name: X-CampusTalk
+          description: "Require X-CampusTalk: 1 or X-Requested-With: CampusTalk and
+            trusted Origin"
+          required: false
+          schema:
+            const: "1"
+            type: string
+        - in: header
+          name: X-Requested-With
+          required: false
+          schema:
+            const: CampusTalk
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                proposalId:
+                  type: string
+                  pattern: ^[a-zA-Z0-9_-]{1,100}$
+                client_request_id:
+                  type: string
+                  pattern: ^[a-zA-Z0-9_-]{1,100}$
+                expected_revision:
+                  type: integer
+                  minimum: 0
+                  maximum: 9007199254740991
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                  pattern: ^[^<>]+$
+                action:
+                  oneOf:
+                    - type: object
+                      properties:
+                        kind:
+                          type: string
+                          const: observe
+                        scenario:
+                          type: object
+                          properties:
+                            title:
+                              type: string
+                              minLength: 1
+                              maxLength: 120
+                              pattern: ^[^<>]+$
+                            goal:
+                              type: string
+                              minLength: 1
+                              maxLength: 120
+                              pattern: ^[^<>]+$
+                            assumption:
+                              type: string
+                              minLength: 1
+                              maxLength: 120
+                              pattern: ^[^<>]+$
+                            origin:
+                              type: string
+                              enum:
+                                - simulation
+                                - estimate
+                                - trial
+                            baseline:
+                              type: object
+                              properties:
+                                scope:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 120
+                                  pattern: ^[^<>]+$
+                                standard:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 120
+                                  pattern: ^[^<>]+$
+                                weeks:
+                                  type: integer
+                                  minimum: 1
+                                  maximum: 52
+                                quality:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: 0
+                                      maximum: 100
+                                    - type: "null"
+                                risk:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: 0
+                                      maximum: 100
+                                    - type: "null"
+                                modelCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: 0
+                                      maximum: 1000000000
+                                    - type: "null"
+                                serverCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: 0
+                                      maximum: 1000000000
+                                    - type: "null"
+                                runs:
+                                  minItems: 1
+                                  maxItems: 24
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      trialId:
+                                        type: string
+                                        pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                      rows:
+                                        minItems: 1
+                                        maxItems: 80
+                                        type: array
+                                        items:
+                                          type: object
+                                          properties:
+                                            person:
+                                              type: string
+                                              pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                            role:
+                                              type: string
+                                              minLength: 1
+                                              maxLength: 120
+                                              pattern: ^[^<>]+$
+                                            step:
+                                              type: string
+                                              minLength: 1
+                                              maxLength: 120
+                                              pattern: ^[^<>]+$
+                                            kind:
+                                              type: string
+                                              enum:
+                                                - work
+                                                - communication
+                                                - wait
+                                                - supervision
+                                                - rework
+                                                - setup
+                                                - other
+                                            start:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 604800
+                                            end:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 604800
+                                          required:
+                                            - person
+                                            - role
+                                            - step
+                                            - kind
+                                            - start
+                                            - end
+                                          additionalProperties: false
+                                    required:
+                                      - trialId
+                                      - rows
+                                    additionalProperties: false
+                              required:
+                                - scope
+                                - standard
+                                - weeks
+                                - quality
+                                - risk
+                                - modelCents
+                                - serverCents
+                                - runs
+                              additionalProperties: false
+                            candidate:
+                              type: object
+                              properties:
+                                scope:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 120
+                                  pattern: ^[^<>]+$
+                                standard:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 120
+                                  pattern: ^[^<>]+$
+                                weeks:
+                                  type: integer
+                                  minimum: 1
+                                  maximum: 52
+                                quality:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: 0
+                                      maximum: 100
+                                    - type: "null"
+                                risk:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: 0
+                                      maximum: 100
+                                    - type: "null"
+                                modelCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: 0
+                                      maximum: 1000000000
+                                    - type: "null"
+                                serverCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: 0
+                                      maximum: 1000000000
+                                    - type: "null"
+                                runs:
+                                  minItems: 1
+                                  maxItems: 24
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      trialId:
+                                        type: string
+                                        pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                      rows:
+                                        minItems: 1
+                                        maxItems: 80
+                                        type: array
+                                        items:
+                                          type: object
+                                          properties:
+                                            person:
+                                              type: string
+                                              pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                            role:
+                                              type: string
+                                              minLength: 1
+                                              maxLength: 120
+                                              pattern: ^[^<>]+$
+                                            step:
+                                              type: string
+                                              minLength: 1
+                                              maxLength: 120
+                                              pattern: ^[^<>]+$
+                                            kind:
+                                              type: string
+                                              enum:
+                                                - work
+                                                - communication
+                                                - wait
+                                                - supervision
+                                                - rework
+                                                - setup
+                                                - other
+                                            start:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 604800
+                                            end:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 604800
+                                          required:
+                                            - person
+                                            - role
+                                            - step
+                                            - kind
+                                            - start
+                                            - end
+                                          additionalProperties: false
+                                    required:
+                                      - trialId
+                                      - rows
+                                    additionalProperties: false
+                              required:
+                                - scope
+                                - standard
+                                - weeks
+                                - quality
+                                - risk
+                                - modelCents
+                                - serverCents
+                                - runs
+                              additionalProperties: false
+                            maxIncrease:
+                              type: integer
+                              minimum: 0
+                              maximum: 604800
+                            hourlyValueCents:
+                              anyOf:
+                                - type: integer
+                                  minimum: 0
+                                  maximum: 1000000000
+                                - type: "null"
+                            expectedSeconds:
+                              anyOf:
+                                - type: integer
+                                  minimum: -1000000000
+                                  maximum: 1000000000
+                                - type: "null"
+                            source:
+                              type: string
+                              minLength: 1
+                              maxLength: 120
+                              pattern: ^[^<>]+$
+                          required:
+                            - title
+                            - goal
+                            - assumption
+                            - origin
+                            - baseline
+                            - candidate
+                            - maxIncrease
+                            - hourlyValueCents
+                            - expectedSeconds
+                            - source
+                          additionalProperties: false
+                      required:
+                        - kind
+                        - scenario
+                      additionalProperties: false
+                    - type: object
+                      properties:
+                        kind:
+                          type: string
+                          const: confirm
+                        digest:
+                          type: string
+                          pattern: ^[a-zA-Z0-9_-]{1,100}$
+                        completeLabor:
+                          type: boolean
+                          const: true
+                      required:
+                        - kind
+                        - digest
+                        - completeLabor
+                      additionalProperties: false
+              required:
+                - proposalId
+                - client_request_id
+                - expected_revision
+                - reason
+                - action
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      revision:
+                        type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      id:
+                        type: string
+                        pattern: ^[a-zA-Z0-9_-]{1,100}$
+                      created:
+                        type: string
+                      reason:
+                        type: string
+                      digest:
+                        type: string
+                        pattern: ^[a-zA-Z0-9_-]{1,100}$
+                      confirmed:
+                        type: boolean
+                      dependencies:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              pattern: ^[a-zA-Z0-9_-]{1,100}$
+                            revision:
+                              type: integer
+                              minimum: 0
+                              maximum: 9007199254740991
+                            field:
+                              type: string
+                            digest:
+                              type: string
+                              pattern: ^[a-zA-Z0-9_-]{1,100}$
+                          required:
+                            - id
+                            - revision
+                            - field
+                            - digest
+                          additionalProperties: false
+                      scenario:
+                        type: object
+                        properties:
+                          title:
+                            type: string
+                            minLength: 1
+                            maxLength: 120
+                            pattern: ^[^<>]+$
+                          goal:
+                            type: string
+                            minLength: 1
+                            maxLength: 120
+                            pattern: ^[^<>]+$
+                          assumption:
+                            type: string
+                            minLength: 1
+                            maxLength: 120
+                            pattern: ^[^<>]+$
+                          origin:
+                            type: string
+                            enum:
+                              - simulation
+                              - estimate
+                              - trial
+                          baseline:
+                            type: object
+                            properties:
+                              scope:
+                                type: string
+                                minLength: 1
+                                maxLength: 120
+                                pattern: ^[^<>]+$
+                              standard:
+                                type: string
+                                minLength: 1
+                                maxLength: 120
+                                pattern: ^[^<>]+$
+                              weeks:
+                                type: integer
+                                minimum: 1
+                                maximum: 52
+                              quality:
+                                anyOf:
+                                  - type: integer
+                                    minimum: 0
+                                    maximum: 100
+                                  - type: "null"
+                              risk:
+                                anyOf:
+                                  - type: integer
+                                    minimum: 0
+                                    maximum: 100
+                                  - type: "null"
+                              modelCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: 0
+                                    maximum: 1000000000
+                                  - type: "null"
+                              serverCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: 0
+                                    maximum: 1000000000
+                                  - type: "null"
+                              runs:
+                                minItems: 1
+                                maxItems: 24
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    trialId:
+                                      type: string
+                                      pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                    rows:
+                                      minItems: 1
+                                      maxItems: 80
+                                      type: array
+                                      items:
+                                        type: object
+                                        properties:
+                                          person:
+                                            type: string
+                                            pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                          role:
+                                            type: string
+                                            minLength: 1
+                                            maxLength: 120
+                                            pattern: ^[^<>]+$
+                                          step:
+                                            type: string
+                                            minLength: 1
+                                            maxLength: 120
+                                            pattern: ^[^<>]+$
+                                          kind:
+                                            type: string
+                                            enum:
+                                              - work
+                                              - communication
+                                              - wait
+                                              - supervision
+                                              - rework
+                                              - setup
+                                              - other
+                                          start:
+                                            type: integer
+                                            minimum: 0
+                                            maximum: 604800
+                                          end:
+                                            type: integer
+                                            minimum: 0
+                                            maximum: 604800
+                                        required:
+                                          - person
+                                          - role
+                                          - step
+                                          - kind
+                                          - start
+                                          - end
+                                        additionalProperties: false
+                                  required:
+                                    - trialId
+                                    - rows
+                                  additionalProperties: false
+                            required:
+                              - scope
+                              - standard
+                              - weeks
+                              - quality
+                              - risk
+                              - modelCents
+                              - serverCents
+                              - runs
+                            additionalProperties: false
+                          candidate:
+                            type: object
+                            properties:
+                              scope:
+                                type: string
+                                minLength: 1
+                                maxLength: 120
+                                pattern: ^[^<>]+$
+                              standard:
+                                type: string
+                                minLength: 1
+                                maxLength: 120
+                                pattern: ^[^<>]+$
+                              weeks:
+                                type: integer
+                                minimum: 1
+                                maximum: 52
+                              quality:
+                                anyOf:
+                                  - type: integer
+                                    minimum: 0
+                                    maximum: 100
+                                  - type: "null"
+                              risk:
+                                anyOf:
+                                  - type: integer
+                                    minimum: 0
+                                    maximum: 100
+                                  - type: "null"
+                              modelCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: 0
+                                    maximum: 1000000000
+                                  - type: "null"
+                              serverCents:
+                                anyOf:
+                                  - type: integer
+                                    minimum: 0
+                                    maximum: 1000000000
+                                  - type: "null"
+                              runs:
+                                minItems: 1
+                                maxItems: 24
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    trialId:
+                                      type: string
+                                      pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                    rows:
+                                      minItems: 1
+                                      maxItems: 80
+                                      type: array
+                                      items:
+                                        type: object
+                                        properties:
+                                          person:
+                                            type: string
+                                            pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                          role:
+                                            type: string
+                                            minLength: 1
+                                            maxLength: 120
+                                            pattern: ^[^<>]+$
+                                          step:
+                                            type: string
+                                            minLength: 1
+                                            maxLength: 120
+                                            pattern: ^[^<>]+$
+                                          kind:
+                                            type: string
+                                            enum:
+                                              - work
+                                              - communication
+                                              - wait
+                                              - supervision
+                                              - rework
+                                              - setup
+                                              - other
+                                          start:
+                                            type: integer
+                                            minimum: 0
+                                            maximum: 604800
+                                          end:
+                                            type: integer
+                                            minimum: 0
+                                            maximum: 604800
+                                        required:
+                                          - person
+                                          - role
+                                          - step
+                                          - kind
+                                          - start
+                                          - end
+                                        additionalProperties: false
+                                  required:
+                                    - trialId
+                                    - rows
+                                  additionalProperties: false
+                            required:
+                              - scope
+                              - standard
+                              - weeks
+                              - quality
+                              - risk
+                              - modelCents
+                              - serverCents
+                              - runs
+                            additionalProperties: false
+                          maxIncrease:
+                            type: integer
+                            minimum: 0
+                            maximum: 604800
+                          hourlyValueCents:
+                            anyOf:
+                              - type: integer
+                                minimum: 0
+                                maximum: 1000000000
+                              - type: "null"
+                          expectedSeconds:
+                            anyOf:
+                              - type: integer
+                                minimum: -1000000000
+                                maximum: 1000000000
+                              - type: "null"
+                          source:
+                            type: string
+                            minLength: 1
+                            maxLength: 120
+                            pattern: ^[^<>]+$
+                        required:
+                          - title
+                          - goal
+                          - assumption
+                          - origin
+                          - baseline
+                          - candidate
+                          - maxIncrease
+                          - hourlyValueCents
+                          - expectedSeconds
+                          - source
+                        additionalProperties: false
+                      report:
+                        type: object
+                        properties:
+                          title:
+                            type: string
+                          origin:
+                            type: string
+                            enum:
+                              - simulation
+                              - estimate
+                              - trial
+                          baseline:
+                            type: object
+                            properties:
+                              seconds:
+                                type: number
+                              elapsed:
+                                type: number
+                              wait:
+                                type: number
+                              rework:
+                                type: number
+                              supervision:
+                                type: number
+                              communication:
+                                type: number
+                              setup:
+                                type: number
+                              other:
+                                type: number
+                              overlap:
+                                type: number
+                              perTask:
+                                type: number
+                              weekly:
+                                type: number
+                              perPerson:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    key:
+                                      type: string
+                                    after:
+                                      type: number
+                                  required:
+                                    - key
+                                    - after
+                                  additionalProperties: false
+                              perRole:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    key:
+                                      type: string
+                                    after:
+                                      type: number
+                                  required:
+                                    - key
+                                    - after
+                                  additionalProperties: false
+                            required:
+                              - seconds
+                              - elapsed
+                              - wait
+                              - rework
+                              - supervision
+                              - communication
+                              - setup
+                              - other
+                              - overlap
+                              - perTask
+                              - weekly
+                              - perPerson
+                              - perRole
+                            additionalProperties: false
+                          candidate:
+                            type: object
+                            properties:
+                              seconds:
+                                type: number
+                              elapsed:
+                                type: number
+                              wait:
+                                type: number
+                              rework:
+                                type: number
+                              supervision:
+                                type: number
+                              communication:
+                                type: number
+                              setup:
+                                type: number
+                              other:
+                                type: number
+                              overlap:
+                                type: number
+                              perTask:
+                                type: number
+                              weekly:
+                                type: number
+                              perPerson:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    key:
+                                      type: string
+                                    after:
+                                      type: number
+                                  required:
+                                    - key
+                                    - after
+                                  additionalProperties: false
+                              perRole:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    key:
+                                      type: string
+                                    after:
+                                      type: number
+                                  required:
+                                    - key
+                                    - after
+                                  additionalProperties: false
+                            required:
+                              - seconds
+                              - elapsed
+                              - wait
+                              - rework
+                              - supervision
+                              - communication
+                              - setup
+                              - other
+                              - overlap
+                              - perTask
+                              - weekly
+                              - perPerson
+                              - perRole
+                            additionalProperties: false
+                          net:
+                            type:
+                              - number
+                              - "null"
+                          rate:
+                            type:
+                              - number
+                              - "null"
+                          paybackTasks:
+                            type:
+                              - number
+                              - "null"
+                          valueCents:
+                            type:
+                              - number
+                              - "null"
+                          cashDeltaCents:
+                            type:
+                              - number
+                              - "null"
+                          people:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                key:
+                                  type: string
+                                before:
+                                  type: number
+                                after:
+                                  type: number
+                                delta:
+                                  type: number
+                              required:
+                                - key
+                                - before
+                                - after
+                                - delta
+                              additionalProperties: false
+                          roles:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                key:
+                                  type: string
+                                before:
+                                  type: number
+                                after:
+                                  type: number
+                                delta:
+                                  type: number
+                              required:
+                                - key
+                                - before
+                                - after
+                                - delta
+                              additionalProperties: false
+                          peak:
+                            type:
+                              - number
+                              - "null"
+                          increase:
+                            type:
+                              - number
+                              - "null"
+                          spread:
+                            type:
+                              - number
+                              - "null"
+                          quality:
+                            type:
+                              - number
+                              - "null"
+                          risk:
+                            type:
+                              - number
+                              - "null"
+                          blocked:
+                            type: array
+                            items:
+                              type: string
+                          completeness:
+                            type: number
+                          dominatedBy:
+                            type: array
+                            items:
+                              type: string
+                          frontier:
+                            type: boolean
+                          range:
+                            anyOf:
+                              - type: array
+                                prefixItems:
+                                  - type: number
+                                  - type: number
+                                items: false
+                                minItems: 2
+                                maxItems: 2
+                              - type: "null"
+                          tradeoffs:
+                            type: array
+                            items:
+                              type: string
+                        required:
+                          - title
+                          - origin
+                          - baseline
+                          - candidate
+                          - net
+                          - rate
+                          - paybackTasks
+                          - valueCents
+                          - cashDeltaCents
+                          - people
+                          - roles
+                          - peak
+                          - increase
+                          - spread
+                          - quality
+                          - risk
+                          - blocked
+                          - completeness
+                          - dominatedBy
+                          - frontier
+                          - range
+                          - tradeoffs
+                        additionalProperties: false
+                      recomputed:
+                        type: number
+                    required:
+                      - revision
+                      - id
+                      - created
+                      - reason
+                      - digest
+                      - confirmed
+                      - dependencies
+                      - scenario
+                      - report
+                      - recomputed
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      operationId: get_classes_id_economy_records
+      security:
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-zA-Z0-9_-]{1,100}$
+        - name: proposalId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: before
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            revision:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            id:
+                              type: string
+                              pattern: ^[a-zA-Z0-9_-]{1,100}$
+                            created:
+                              type: string
+                            reason:
+                              type: string
+                            digest:
+                              type: string
+                              pattern: ^[a-zA-Z0-9_-]{1,100}$
+                            confirmed:
+                              type: boolean
+                            dependencies:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  id:
+                                    type: string
+                                    pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                  revision:
+                                    type: integer
+                                    minimum: 0
+                                    maximum: 9007199254740991
+                                  field:
+                                    type: string
+                                  digest:
+                                    type: string
+                                    pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                required:
+                                  - id
+                                  - revision
+                                  - field
+                                  - digest
+                                additionalProperties: false
+                            scenario:
+                              type: object
+                              properties:
+                                title:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 120
+                                  pattern: ^[^<>]+$
+                                goal:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 120
+                                  pattern: ^[^<>]+$
+                                assumption:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 120
+                                  pattern: ^[^<>]+$
+                                origin:
+                                  type: string
+                                  enum:
+                                    - simulation
+                                    - estimate
+                                    - trial
+                                baseline:
+                                  type: object
+                                  properties:
+                                    scope:
+                                      type: string
+                                      minLength: 1
+                                      maxLength: 120
+                                      pattern: ^[^<>]+$
+                                    standard:
+                                      type: string
+                                      minLength: 1
+                                      maxLength: 120
+                                      pattern: ^[^<>]+$
+                                    weeks:
+                                      type: integer
+                                      minimum: 1
+                                      maximum: 52
+                                    quality:
+                                      anyOf:
+                                        - type: integer
+                                          minimum: 0
+                                          maximum: 100
+                                        - type: "null"
+                                    risk:
+                                      anyOf:
+                                        - type: integer
+                                          minimum: 0
+                                          maximum: 100
+                                        - type: "null"
+                                    modelCents:
+                                      anyOf:
+                                        - type: integer
+                                          minimum: 0
+                                          maximum: 1000000000
+                                        - type: "null"
+                                    serverCents:
+                                      anyOf:
+                                        - type: integer
+                                          minimum: 0
+                                          maximum: 1000000000
+                                        - type: "null"
+                                    runs:
+                                      minItems: 1
+                                      maxItems: 24
+                                      type: array
+                                      items:
+                                        type: object
+                                        properties:
+                                          trialId:
+                                            type: string
+                                            pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                          rows:
+                                            minItems: 1
+                                            maxItems: 80
+                                            type: array
+                                            items:
+                                              type: object
+                                              properties:
+                                                person:
+                                                  type: string
+                                                  pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                                role:
+                                                  type: string
+                                                  minLength: 1
+                                                  maxLength: 120
+                                                  pattern: ^[^<>]+$
+                                                step:
+                                                  type: string
+                                                  minLength: 1
+                                                  maxLength: 120
+                                                  pattern: ^[^<>]+$
+                                                kind:
+                                                  type: string
+                                                  enum:
+                                                    - work
+                                                    - communication
+                                                    - wait
+                                                    - supervision
+                                                    - rework
+                                                    - setup
+                                                    - other
+                                                start:
+                                                  type: integer
+                                                  minimum: 0
+                                                  maximum: 604800
+                                                end:
+                                                  type: integer
+                                                  minimum: 0
+                                                  maximum: 604800
+                                              required:
+                                                - person
+                                                - role
+                                                - step
+                                                - kind
+                                                - start
+                                                - end
+                                              additionalProperties: false
+                                        required:
+                                          - trialId
+                                          - rows
+                                        additionalProperties: false
+                                  required:
+                                    - scope
+                                    - standard
+                                    - weeks
+                                    - quality
+                                    - risk
+                                    - modelCents
+                                    - serverCents
+                                    - runs
+                                  additionalProperties: false
+                                candidate:
+                                  type: object
+                                  properties:
+                                    scope:
+                                      type: string
+                                      minLength: 1
+                                      maxLength: 120
+                                      pattern: ^[^<>]+$
+                                    standard:
+                                      type: string
+                                      minLength: 1
+                                      maxLength: 120
+                                      pattern: ^[^<>]+$
+                                    weeks:
+                                      type: integer
+                                      minimum: 1
+                                      maximum: 52
+                                    quality:
+                                      anyOf:
+                                        - type: integer
+                                          minimum: 0
+                                          maximum: 100
+                                        - type: "null"
+                                    risk:
+                                      anyOf:
+                                        - type: integer
+                                          minimum: 0
+                                          maximum: 100
+                                        - type: "null"
+                                    modelCents:
+                                      anyOf:
+                                        - type: integer
+                                          minimum: 0
+                                          maximum: 1000000000
+                                        - type: "null"
+                                    serverCents:
+                                      anyOf:
+                                        - type: integer
+                                          minimum: 0
+                                          maximum: 1000000000
+                                        - type: "null"
+                                    runs:
+                                      minItems: 1
+                                      maxItems: 24
+                                      type: array
+                                      items:
+                                        type: object
+                                        properties:
+                                          trialId:
+                                            type: string
+                                            pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                          rows:
+                                            minItems: 1
+                                            maxItems: 80
+                                            type: array
+                                            items:
+                                              type: object
+                                              properties:
+                                                person:
+                                                  type: string
+                                                  pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                                role:
+                                                  type: string
+                                                  minLength: 1
+                                                  maxLength: 120
+                                                  pattern: ^[^<>]+$
+                                                step:
+                                                  type: string
+                                                  minLength: 1
+                                                  maxLength: 120
+                                                  pattern: ^[^<>]+$
+                                                kind:
+                                                  type: string
+                                                  enum:
+                                                    - work
+                                                    - communication
+                                                    - wait
+                                                    - supervision
+                                                    - rework
+                                                    - setup
+                                                    - other
+                                                start:
+                                                  type: integer
+                                                  minimum: 0
+                                                  maximum: 604800
+                                                end:
+                                                  type: integer
+                                                  minimum: 0
+                                                  maximum: 604800
+                                              required:
+                                                - person
+                                                - role
+                                                - step
+                                                - kind
+                                                - start
+                                                - end
+                                              additionalProperties: false
+                                        required:
+                                          - trialId
+                                          - rows
+                                        additionalProperties: false
+                                  required:
+                                    - scope
+                                    - standard
+                                    - weeks
+                                    - quality
+                                    - risk
+                                    - modelCents
+                                    - serverCents
+                                    - runs
+                                  additionalProperties: false
+                                maxIncrease:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 604800
+                                hourlyValueCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: 0
+                                      maximum: 1000000000
+                                    - type: "null"
+                                expectedSeconds:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -1000000000
+                                      maximum: 1000000000
+                                    - type: "null"
+                                source:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 120
+                                  pattern: ^[^<>]+$
+                              required:
+                                - title
+                                - goal
+                                - assumption
+                                - origin
+                                - baseline
+                                - candidate
+                                - maxIncrease
+                                - hourlyValueCents
+                                - expectedSeconds
+                                - source
+                              additionalProperties: false
+                            report:
+                              type: object
+                              properties:
+                                title:
+                                  type: string
+                                origin:
+                                  type: string
+                                  enum:
+                                    - simulation
+                                    - estimate
+                                    - trial
+                                baseline:
+                                  type: object
+                                  properties:
+                                    seconds:
+                                      type: number
+                                    elapsed:
+                                      type: number
+                                    wait:
+                                      type: number
+                                    rework:
+                                      type: number
+                                    supervision:
+                                      type: number
+                                    communication:
+                                      type: number
+                                    setup:
+                                      type: number
+                                    other:
+                                      type: number
+                                    overlap:
+                                      type: number
+                                    perTask:
+                                      type: number
+                                    weekly:
+                                      type: number
+                                    perPerson:
+                                      type: array
+                                      items:
+                                        type: object
+                                        properties:
+                                          key:
+                                            type: string
+                                          after:
+                                            type: number
+                                        required:
+                                          - key
+                                          - after
+                                        additionalProperties: false
+                                    perRole:
+                                      type: array
+                                      items:
+                                        type: object
+                                        properties:
+                                          key:
+                                            type: string
+                                          after:
+                                            type: number
+                                        required:
+                                          - key
+                                          - after
+                                        additionalProperties: false
+                                  required:
+                                    - seconds
+                                    - elapsed
+                                    - wait
+                                    - rework
+                                    - supervision
+                                    - communication
+                                    - setup
+                                    - other
+                                    - overlap
+                                    - perTask
+                                    - weekly
+                                    - perPerson
+                                    - perRole
+                                  additionalProperties: false
+                                candidate:
+                                  type: object
+                                  properties:
+                                    seconds:
+                                      type: number
+                                    elapsed:
+                                      type: number
+                                    wait:
+                                      type: number
+                                    rework:
+                                      type: number
+                                    supervision:
+                                      type: number
+                                    communication:
+                                      type: number
+                                    setup:
+                                      type: number
+                                    other:
+                                      type: number
+                                    overlap:
+                                      type: number
+                                    perTask:
+                                      type: number
+                                    weekly:
+                                      type: number
+                                    perPerson:
+                                      type: array
+                                      items:
+                                        type: object
+                                        properties:
+                                          key:
+                                            type: string
+                                          after:
+                                            type: number
+                                        required:
+                                          - key
+                                          - after
+                                        additionalProperties: false
+                                    perRole:
+                                      type: array
+                                      items:
+                                        type: object
+                                        properties:
+                                          key:
+                                            type: string
+                                          after:
+                                            type: number
+                                        required:
+                                          - key
+                                          - after
+                                        additionalProperties: false
+                                  required:
+                                    - seconds
+                                    - elapsed
+                                    - wait
+                                    - rework
+                                    - supervision
+                                    - communication
+                                    - setup
+                                    - other
+                                    - overlap
+                                    - perTask
+                                    - weekly
+                                    - perPerson
+                                    - perRole
+                                  additionalProperties: false
+                                net:
+                                  type:
+                                    - number
+                                    - "null"
+                                rate:
+                                  type:
+                                    - number
+                                    - "null"
+                                paybackTasks:
+                                  type:
+                                    - number
+                                    - "null"
+                                valueCents:
+                                  type:
+                                    - number
+                                    - "null"
+                                cashDeltaCents:
+                                  type:
+                                    - number
+                                    - "null"
+                                people:
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      key:
+                                        type: string
+                                      before:
+                                        type: number
+                                      after:
+                                        type: number
+                                      delta:
+                                        type: number
+                                    required:
+                                      - key
+                                      - before
+                                      - after
+                                      - delta
+                                    additionalProperties: false
+                                roles:
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      key:
+                                        type: string
+                                      before:
+                                        type: number
+                                      after:
+                                        type: number
+                                      delta:
+                                        type: number
+                                    required:
+                                      - key
+                                      - before
+                                      - after
+                                      - delta
+                                    additionalProperties: false
+                                peak:
+                                  type:
+                                    - number
+                                    - "null"
+                                increase:
+                                  type:
+                                    - number
+                                    - "null"
+                                spread:
+                                  type:
+                                    - number
+                                    - "null"
+                                quality:
+                                  type:
+                                    - number
+                                    - "null"
+                                risk:
+                                  type:
+                                    - number
+                                    - "null"
+                                blocked:
+                                  type: array
+                                  items:
+                                    type: string
+                                completeness:
+                                  type: number
+                                dominatedBy:
+                                  type: array
+                                  items:
+                                    type: string
+                                frontier:
+                                  type: boolean
+                                range:
+                                  anyOf:
+                                    - type: array
+                                      prefixItems:
+                                        - type: number
+                                        - type: number
+                                      items: false
+                                      minItems: 2
+                                      maxItems: 2
+                                    - type: "null"
+                                tradeoffs:
+                                  type: array
+                                  items:
+                                    type: string
+                              required:
+                                - title
+                                - origin
+                                - baseline
+                                - candidate
+                                - net
+                                - rate
+                                - paybackTasks
+                                - valueCents
+                                - cashDeltaCents
+                                - people
+                                - roles
+                                - peak
+                                - increase
+                                - spread
+                                - quality
+                                - risk
+                                - blocked
+                                - completeness
+                                - dominatedBy
+                                - frontier
+                                - range
+                                - tradeoffs
+                              additionalProperties: false
+                            recomputed:
+                              type: number
+                          required:
+                            - revision
+                            - id
+                            - created
+                            - reason
+                            - digest
+                            - confirmed
+                            - dependencies
+                            - scenario
+                            - report
+                            - recomputed
+                          additionalProperties: false
+                      next:
+                        type:
+                          - number
+                          - "null"
+                    required:
+                      - items
+                      - next
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /classes/{id}/economy/experiments:
+    post:
+      operationId: post_classes_id_economy_experiments
+      security:
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-zA-Z0-9_-]{1,100}$
+        - in: header
+          name: X-CampusTalk
+          description: "Require X-CampusTalk: 1 or X-Requested-With: CampusTalk and
+            trusted Origin"
+          required: false
+          schema:
+            const: "1"
+            type: string
+        - in: header
+          name: X-Requested-With
+          required: false
+          schema:
+            const: CampusTalk
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                client_request_id:
+                  type: string
+                  pattern: ^[a-zA-Z0-9_-]{1,100}$
+                group:
+                  type: string
+                  enum:
+                    - A
+                    - B
+                    - C
+                    - D
+                task:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                  pattern: ^[^<>]+$
+                scope:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                  pattern: ^[^<>]+$
+                standard:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                  pattern: ^[^<>]+$
+                people:
+                  type: integer
+                  minimum: 1
+                  maximum: 500
+                start:
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                end:
+                  type: string
+                  format: date-time
+                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                personSeconds:
+                  type: integer
+                  minimum: 0
+                  maximum: 1000000000
+                operations:
+                  type: integer
+                  minimum: 0
+                  maximum: 100000
+                rework:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000
+                quality:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                  pattern: ^[^<>]+$
+                completed:
+                  type: boolean
+                ai:
+                  type: boolean
+                modelCents:
+                  anyOf:
+                    - type: integer
+                      minimum: 0
+                      maximum: 1000000000
+                    - type: "null"
+                feedback:
+                  type: string
+                  maxLength: 500
+                source:
+                  type: string
+                  minLength: 1
+                  maxLength: 120
+                  pattern: ^[^<>]+$
+                synthetic:
+                  type: boolean
+              required:
+                - client_request_id
+                - group
+                - task
+                - scope
+                - standard
+                - people
+                - start
+                - end
+                - personSeconds
+                - operations
+                - rework
+                - quality
+                - completed
+                - ai
+                - modelCents
+                - feedback
+                - source
+                - synthetic
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        pattern: ^[a-zA-Z0-9_-]{1,100}$
+                    required:
+                      - id
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    get:
+      operationId: get_classes_id_economy_experiments
+      security:
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-zA-Z0-9_-]{1,100}$
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              pattern: ^[a-zA-Z0-9_-]{1,100}$
+                            created:
+                              type: string
+                            data:
+                              type: object
+                              properties:
+                                client_request_id:
+                                  type: string
+                                  pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                group:
+                                  type: string
+                                  enum:
+                                    - A
+                                    - B
+                                    - C
+                                    - D
+                                task:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 120
+                                  pattern: ^[^<>]+$
+                                scope:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 120
+                                  pattern: ^[^<>]+$
+                                standard:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 120
+                                  pattern: ^[^<>]+$
+                                people:
+                                  type: integer
+                                  minimum: 1
+                                  maximum: 500
+                                start:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                end:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                personSeconds:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 1000000000
+                                operations:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 100000
+                                rework:
+                                  type: integer
+                                  minimum: 0
+                                  maximum: 10000
+                                quality:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 120
+                                  pattern: ^[^<>]+$
+                                completed:
+                                  type: boolean
+                                ai:
+                                  type: boolean
+                                modelCents:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: 0
+                                      maximum: 1000000000
+                                    - type: "null"
+                                feedback:
+                                  type: string
+                                  maxLength: 500
+                                source:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 120
+                                  pattern: ^[^<>]+$
+                                synthetic:
+                                  type: boolean
+                              required:
+                                - client_request_id
+                                - group
+                                - task
+                                - scope
+                                - standard
+                                - people
+                                - start
+                                - end
+                                - personSeconds
+                                - operations
+                                - rework
+                                - quality
+                                - completed
+                                - ai
+                                - modelCents
+                                - feedback
+                                - source
+                                - synthetic
+                              additionalProperties: false
+                          required:
+                            - id
+                            - created
+                            - data
+                          additionalProperties: false
+                      truncated:
+                        type: boolean
+                    required:
+                      - items
+                      - truncated
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /school/imports:
     post:
       operationId: post_school_imports
@@ -13787,6 +16385,884 @@ paths:
                       - initial
                       - items
                       - nextBefore
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /classes/{id}/economy:
+    get:
+      operationId: get_classes_id_economy
+      security:
+        - session: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-zA-Z0-9_-]{1,100}$
+        - name: priority
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: period
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - ok
+                  - request_id
+                  - requestId
+                  - data
+                properties:
+                  ok:
+                    const: true
+                  request_id:
+                    type: string
+                  requestId:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      plans:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                              pattern: ^[a-zA-Z0-9_-]{1,100}$
+                            title:
+                              type: string
+                            template:
+                              type: string
+                            version:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            status:
+                              type: string
+                            trials:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  id:
+                                    type: string
+                                    pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                  version:
+                                    type: integer
+                                    exclusiveMinimum: 0
+                                    maximum: 9007199254740991
+                                  group:
+                                    type: string
+                                  members:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        id:
+                                          type: string
+                                          pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                        role:
+                                          type: string
+                                        name:
+                                          type: string
+                                      required:
+                                        - id
+                                        - role
+                                        - name
+                                      additionalProperties: false
+                                  original:
+                                    type: number
+                                  revised:
+                                    type: number
+                                  evidence:
+                                    type: object
+                                    properties:
+                                      id:
+                                        type: string
+                                        pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                      revision:
+                                        type: integer
+                                        minimum: 0
+                                        maximum: 9007199254740991
+                                      field:
+                                        type: string
+                                      digest:
+                                        type: string
+                                        pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                    required:
+                                      - id
+                                      - revision
+                                      - field
+                                      - digest
+                                    additionalProperties: false
+                                required:
+                                  - id
+                                  - version
+                                  - group
+                                  - members
+                                  - original
+                                  - revised
+                                  - evidence
+                                additionalProperties: false
+                            revision:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            checks:
+                              anyOf:
+                                - type: object
+                                  properties:
+                                    total:
+                                      type: number
+                                    misplace:
+                                      type: number
+                                    misreject:
+                                      type: number
+                                    needs_evidence:
+                                      type: number
+                                  required:
+                                    - total
+                                    - misplace
+                                    - misreject
+                                    - needs_evidence
+                                  additionalProperties: false
+                                - type: "null"
+                            current:
+                              anyOf:
+                                - type: object
+                                  properties:
+                                    revision:
+                                      type: integer
+                                      exclusiveMinimum: 0
+                                      maximum: 9007199254740991
+                                    id:
+                                      type: string
+                                      pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                    created:
+                                      type: string
+                                    reason:
+                                      type: string
+                                    digest:
+                                      type: string
+                                      pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                    confirmed:
+                                      type: boolean
+                                    dependencies:
+                                      type: array
+                                      items:
+                                        type: object
+                                        properties:
+                                          id:
+                                            type: string
+                                            pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                          revision:
+                                            type: integer
+                                            minimum: 0
+                                            maximum: 9007199254740991
+                                          field:
+                                            type: string
+                                          digest:
+                                            type: string
+                                            pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                        required:
+                                          - id
+                                          - revision
+                                          - field
+                                          - digest
+                                        additionalProperties: false
+                                    scenario:
+                                      type: object
+                                      properties:
+                                        title:
+                                          type: string
+                                          minLength: 1
+                                          maxLength: 120
+                                          pattern: ^[^<>]+$
+                                        goal:
+                                          type: string
+                                          minLength: 1
+                                          maxLength: 120
+                                          pattern: ^[^<>]+$
+                                        assumption:
+                                          type: string
+                                          minLength: 1
+                                          maxLength: 120
+                                          pattern: ^[^<>]+$
+                                        origin:
+                                          type: string
+                                          enum:
+                                            - simulation
+                                            - estimate
+                                            - trial
+                                        baseline:
+                                          type: object
+                                          properties:
+                                            scope:
+                                              type: string
+                                              minLength: 1
+                                              maxLength: 120
+                                              pattern: ^[^<>]+$
+                                            standard:
+                                              type: string
+                                              minLength: 1
+                                              maxLength: 120
+                                              pattern: ^[^<>]+$
+                                            weeks:
+                                              type: integer
+                                              minimum: 1
+                                              maximum: 52
+                                            quality:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 0
+                                                  maximum: 100
+                                                - type: "null"
+                                            risk:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 0
+                                                  maximum: 100
+                                                - type: "null"
+                                            modelCents:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 0
+                                                  maximum: 1000000000
+                                                - type: "null"
+                                            serverCents:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 0
+                                                  maximum: 1000000000
+                                                - type: "null"
+                                            runs:
+                                              minItems: 1
+                                              maxItems: 24
+                                              type: array
+                                              items:
+                                                type: object
+                                                properties:
+                                                  trialId:
+                                                    type: string
+                                                    pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                                  rows:
+                                                    minItems: 1
+                                                    maxItems: 80
+                                                    type: array
+                                                    items:
+                                                      type: object
+                                                      properties:
+                                                        person:
+                                                          type: string
+                                                          pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                                        role:
+                                                          type: string
+                                                          minLength: 1
+                                                          maxLength: 120
+                                                          pattern: ^[^<>]+$
+                                                        step:
+                                                          type: string
+                                                          minLength: 1
+                                                          maxLength: 120
+                                                          pattern: ^[^<>]+$
+                                                        kind:
+                                                          type: string
+                                                          enum:
+                                                            - work
+                                                            - communication
+                                                            - wait
+                                                            - supervision
+                                                            - rework
+                                                            - setup
+                                                            - other
+                                                        start:
+                                                          type: integer
+                                                          minimum: 0
+                                                          maximum: 604800
+                                                        end:
+                                                          type: integer
+                                                          minimum: 0
+                                                          maximum: 604800
+                                                      required:
+                                                        - person
+                                                        - role
+                                                        - step
+                                                        - kind
+                                                        - start
+                                                        - end
+                                                      additionalProperties: false
+                                                required:
+                                                  - trialId
+                                                  - rows
+                                                additionalProperties: false
+                                          required:
+                                            - scope
+                                            - standard
+                                            - weeks
+                                            - quality
+                                            - risk
+                                            - modelCents
+                                            - serverCents
+                                            - runs
+                                          additionalProperties: false
+                                        candidate:
+                                          type: object
+                                          properties:
+                                            scope:
+                                              type: string
+                                              minLength: 1
+                                              maxLength: 120
+                                              pattern: ^[^<>]+$
+                                            standard:
+                                              type: string
+                                              minLength: 1
+                                              maxLength: 120
+                                              pattern: ^[^<>]+$
+                                            weeks:
+                                              type: integer
+                                              minimum: 1
+                                              maximum: 52
+                                            quality:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 0
+                                                  maximum: 100
+                                                - type: "null"
+                                            risk:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 0
+                                                  maximum: 100
+                                                - type: "null"
+                                            modelCents:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 0
+                                                  maximum: 1000000000
+                                                - type: "null"
+                                            serverCents:
+                                              anyOf:
+                                                - type: integer
+                                                  minimum: 0
+                                                  maximum: 1000000000
+                                                - type: "null"
+                                            runs:
+                                              minItems: 1
+                                              maxItems: 24
+                                              type: array
+                                              items:
+                                                type: object
+                                                properties:
+                                                  trialId:
+                                                    type: string
+                                                    pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                                  rows:
+                                                    minItems: 1
+                                                    maxItems: 80
+                                                    type: array
+                                                    items:
+                                                      type: object
+                                                      properties:
+                                                        person:
+                                                          type: string
+                                                          pattern: ^[a-zA-Z0-9_-]{1,100}$
+                                                        role:
+                                                          type: string
+                                                          minLength: 1
+                                                          maxLength: 120
+                                                          pattern: ^[^<>]+$
+                                                        step:
+                                                          type: string
+                                                          minLength: 1
+                                                          maxLength: 120
+                                                          pattern: ^[^<>]+$
+                                                        kind:
+                                                          type: string
+                                                          enum:
+                                                            - work
+                                                            - communication
+                                                            - wait
+                                                            - supervision
+                                                            - rework
+                                                            - setup
+                                                            - other
+                                                        start:
+                                                          type: integer
+                                                          minimum: 0
+                                                          maximum: 604800
+                                                        end:
+                                                          type: integer
+                                                          minimum: 0
+                                                          maximum: 604800
+                                                      required:
+                                                        - person
+                                                        - role
+                                                        - step
+                                                        - kind
+                                                        - start
+                                                        - end
+                                                      additionalProperties: false
+                                                required:
+                                                  - trialId
+                                                  - rows
+                                                additionalProperties: false
+                                          required:
+                                            - scope
+                                            - standard
+                                            - weeks
+                                            - quality
+                                            - risk
+                                            - modelCents
+                                            - serverCents
+                                            - runs
+                                          additionalProperties: false
+                                        maxIncrease:
+                                          type: integer
+                                          minimum: 0
+                                          maximum: 604800
+                                        hourlyValueCents:
+                                          anyOf:
+                                            - type: integer
+                                              minimum: 0
+                                              maximum: 1000000000
+                                            - type: "null"
+                                        expectedSeconds:
+                                          anyOf:
+                                            - type: integer
+                                              minimum: -1000000000
+                                              maximum: 1000000000
+                                            - type: "null"
+                                        source:
+                                          type: string
+                                          minLength: 1
+                                          maxLength: 120
+                                          pattern: ^[^<>]+$
+                                      required:
+                                        - title
+                                        - goal
+                                        - assumption
+                                        - origin
+                                        - baseline
+                                        - candidate
+                                        - maxIncrease
+                                        - hourlyValueCents
+                                        - expectedSeconds
+                                        - source
+                                      additionalProperties: false
+                                    report:
+                                      type: object
+                                      properties:
+                                        title:
+                                          type: string
+                                        origin:
+                                          type: string
+                                          enum:
+                                            - simulation
+                                            - estimate
+                                            - trial
+                                        baseline:
+                                          type: object
+                                          properties:
+                                            seconds:
+                                              type: number
+                                            elapsed:
+                                              type: number
+                                            wait:
+                                              type: number
+                                            rework:
+                                              type: number
+                                            supervision:
+                                              type: number
+                                            communication:
+                                              type: number
+                                            setup:
+                                              type: number
+                                            other:
+                                              type: number
+                                            overlap:
+                                              type: number
+                                            perTask:
+                                              type: number
+                                            weekly:
+                                              type: number
+                                            perPerson:
+                                              type: array
+                                              items:
+                                                type: object
+                                                properties:
+                                                  key:
+                                                    type: string
+                                                  after:
+                                                    type: number
+                                                required:
+                                                  - key
+                                                  - after
+                                                additionalProperties: false
+                                            perRole:
+                                              type: array
+                                              items:
+                                                type: object
+                                                properties:
+                                                  key:
+                                                    type: string
+                                                  after:
+                                                    type: number
+                                                required:
+                                                  - key
+                                                  - after
+                                                additionalProperties: false
+                                          required:
+                                            - seconds
+                                            - elapsed
+                                            - wait
+                                            - rework
+                                            - supervision
+                                            - communication
+                                            - setup
+                                            - other
+                                            - overlap
+                                            - perTask
+                                            - weekly
+                                            - perPerson
+                                            - perRole
+                                          additionalProperties: false
+                                        candidate:
+                                          type: object
+                                          properties:
+                                            seconds:
+                                              type: number
+                                            elapsed:
+                                              type: number
+                                            wait:
+                                              type: number
+                                            rework:
+                                              type: number
+                                            supervision:
+                                              type: number
+                                            communication:
+                                              type: number
+                                            setup:
+                                              type: number
+                                            other:
+                                              type: number
+                                            overlap:
+                                              type: number
+                                            perTask:
+                                              type: number
+                                            weekly:
+                                              type: number
+                                            perPerson:
+                                              type: array
+                                              items:
+                                                type: object
+                                                properties:
+                                                  key:
+                                                    type: string
+                                                  after:
+                                                    type: number
+                                                required:
+                                                  - key
+                                                  - after
+                                                additionalProperties: false
+                                            perRole:
+                                              type: array
+                                              items:
+                                                type: object
+                                                properties:
+                                                  key:
+                                                    type: string
+                                                  after:
+                                                    type: number
+                                                required:
+                                                  - key
+                                                  - after
+                                                additionalProperties: false
+                                          required:
+                                            - seconds
+                                            - elapsed
+                                            - wait
+                                            - rework
+                                            - supervision
+                                            - communication
+                                            - setup
+                                            - other
+                                            - overlap
+                                            - perTask
+                                            - weekly
+                                            - perPerson
+                                            - perRole
+                                          additionalProperties: false
+                                        net:
+                                          type:
+                                            - number
+                                            - "null"
+                                        rate:
+                                          type:
+                                            - number
+                                            - "null"
+                                        paybackTasks:
+                                          type:
+                                            - number
+                                            - "null"
+                                        valueCents:
+                                          type:
+                                            - number
+                                            - "null"
+                                        cashDeltaCents:
+                                          type:
+                                            - number
+                                            - "null"
+                                        people:
+                                          type: array
+                                          items:
+                                            type: object
+                                            properties:
+                                              key:
+                                                type: string
+                                              before:
+                                                type: number
+                                              after:
+                                                type: number
+                                              delta:
+                                                type: number
+                                            required:
+                                              - key
+                                              - before
+                                              - after
+                                              - delta
+                                            additionalProperties: false
+                                        roles:
+                                          type: array
+                                          items:
+                                            type: object
+                                            properties:
+                                              key:
+                                                type: string
+                                              before:
+                                                type: number
+                                              after:
+                                                type: number
+                                              delta:
+                                                type: number
+                                            required:
+                                              - key
+                                              - before
+                                              - after
+                                              - delta
+                                            additionalProperties: false
+                                        peak:
+                                          type:
+                                            - number
+                                            - "null"
+                                        increase:
+                                          type:
+                                            - number
+                                            - "null"
+                                        spread:
+                                          type:
+                                            - number
+                                            - "null"
+                                        quality:
+                                          type:
+                                            - number
+                                            - "null"
+                                        risk:
+                                          type:
+                                            - number
+                                            - "null"
+                                        blocked:
+                                          type: array
+                                          items:
+                                            type: string
+                                        completeness:
+                                          type: number
+                                        dominatedBy:
+                                          type: array
+                                          items:
+                                            type: string
+                                        frontier:
+                                          type: boolean
+                                        range:
+                                          anyOf:
+                                            - type: array
+                                              prefixItems:
+                                                - type: number
+                                                - type: number
+                                              items: false
+                                              minItems: 2
+                                              maxItems: 2
+                                            - type: "null"
+                                        tradeoffs:
+                                          type: array
+                                          items:
+                                            type: string
+                                      required:
+                                        - title
+                                        - origin
+                                        - baseline
+                                        - candidate
+                                        - net
+                                        - rate
+                                        - paybackTasks
+                                        - valueCents
+                                        - cashDeltaCents
+                                        - people
+                                        - roles
+                                        - peak
+                                        - increase
+                                        - spread
+                                        - quality
+                                        - risk
+                                        - blocked
+                                        - completeness
+                                        - dominatedBy
+                                        - frontier
+                                        - range
+                                        - tradeoffs
+                                      additionalProperties: false
+                                    recomputed:
+                                      type: number
+                                  required:
+                                    - revision
+                                    - id
+                                    - created
+                                    - reason
+                                    - digest
+                                    - confirmed
+                                    - dependencies
+                                    - scenario
+                                    - report
+                                    - recomputed
+                                  additionalProperties: false
+                                - type: "null"
+                            blocker:
+                              type:
+                                - string
+                                - "null"
+                            verified:
+                              type: boolean
+                            review:
+                              type: array
+                              items:
+                                type: string
+                                pattern: ^[a-zA-Z0-9_-]{1,100}$
+                            pending:
+                              type: array
+                              items:
+                                type: string
+                                pattern: ^[a-zA-Z0-9_-]{1,100}$
+                            estimated:
+                              type:
+                                - number
+                                - "null"
+                          required:
+                            - id
+                            - title
+                            - template
+                            - version
+                            - status
+                            - trials
+                            - revision
+                            - checks
+                            - current
+                            - blocker
+                            - verified
+                            - review
+                            - pending
+                            - estimated
+                          additionalProperties: false
+                      opportunities:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            template:
+                              type: string
+                            count:
+                              type: number
+                            labor:
+                              type:
+                                - number
+                                - "null"
+                            rework:
+                              type: number
+                            supervision:
+                              type:
+                                - number
+                                - "null"
+                            handover:
+                              type: number
+                            missing:
+                              type: number
+                            open:
+                              type: number
+                            steps:
+                              type: array
+                              items:
+                                type: string
+                            refs:
+                              type: array
+                              items:
+                                type: string
+                                pattern: ^[a-zA-Z0-9_-]{1,100}$
+                            potential:
+                              type:
+                                - number
+                                - "null"
+                            setup:
+                              type:
+                                - number
+                                - "null"
+                            risk:
+                              type:
+                                - number
+                                - "null"
+                          required:
+                            - template
+                            - count
+                            - labor
+                            - rework
+                            - supervision
+                            - handover
+                            - missing
+                            - open
+                            - steps
+                            - refs
+                            - potential
+                            - setup
+                            - risk
+                          additionalProperties: false
+                      truncated:
+                        type: boolean
+                      verified:
+                        type:
+                          - number
+                          - "null"
+                      estimated:
+                        type:
+                          - number
+                          - "null"
+                    required:
+                      - plans
+                      - opportunities
+                      - truncated
+                      - verified
+                      - estimated
                     additionalProperties: false
         default:
           description: Error

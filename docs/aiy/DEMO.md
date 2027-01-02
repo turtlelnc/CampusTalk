@@ -1,5 +1,7 @@
 # 三分钟演示稿（docs/aiy/DEMO.md）
 
+v0.8.0 候选版见[组织效率演示、实验和评分映射](CAMPUS_ECONOMY.md)与[验证及发布边界](RELEASE_v0.8.0.md)。以下保留此前记录。
+
 > 版本说明：文中引用的 96/13/21 等测试数字与 CI run 属于 v0.5.0 历史记录；v0.7.0 的验证见 [TEST_RESULTS](../engineering/long-run/TEST_RESULTS.md) 与独立审查记录。
 
 > 所有演示数据为虚构；两轮轮值回放须标注「演示回放」，不得冒充三分钟内完成的真实长期试验。

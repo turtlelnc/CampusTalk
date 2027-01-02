@@ -1,4 +1,5 @@
-import { type User, Prisma } from "@prisma/client";
+import { latest, requireCurrent } from "../economy/evidence.js";
+import { type User, Prisma, type ImprovementProposal } from "@prisma/client";
 import { db, check, json, audit } from "../core.js";
 import { targetIds } from "./cases.js";
 import { appendVersion, currentRule, origin, storedRule } from "./governance-store.js";
@@ -42,12 +43,13 @@ export async function assertProposalEligible(
 	tx: Prisma.TransactionClient,
 	user: User,
 	classId: string,
-	proposal: { id: string; template: string; candidate: unknown; originalVersion: number; diff: unknown; expectedBenefit: unknown; createdBy: string },
+	proposal: ImprovementProposal,
 	mode: "pending" | "adopted",
+	stage: "observe" | "decision" = "decision",
 ) {
 	const rule = await ruleGate(tx, classId, proposal, mode);
 	const trials = await tx.trialRun.findMany({
-		where: { proposalId: proposal.id, status: "completed" },
+		where: { classId, proposalId: proposal.id, status: "completed" },
 		orderBy: { version: "asc" },
 	});
 	check(trials.length >= 2, 409, "INSUFFICIENT_TRIALS");
@@ -60,7 +62,7 @@ export async function assertProposalEligible(
 			user: { active: true, schoolId: user.schoolId },
 			OR: [{ untilAt: null }, { untilAt: { gt: new Date() } }],
 		},
-		select: { id: true, userId: true },
+		select: { id: true, userId: true, role:true },
 	});
 	const memberSets = trials.map((t) => userIdsOf(roster, t.memberIds as string[]));
 	check(!memberSets.flat().includes(proposal.createdBy), 409, "SELF_VERIFICATION");
@@ -93,7 +95,10 @@ export async function assertProposalEligible(
 		409,
 		"OPEN_TRIALS",
 	);
-	return { ...rule, trials, roster };
+	check(new Set(trials.map(t=>t.groupLabel.trim().normalize("NFKC").toLowerCase())).size===trials.length,409,"SAME_GROUP_REPEATED");
+ check(new Set(memberSets.flat()).size===memberSets.flat().length,409,"SAME_MEMBERS");
+ const economy=stage==="decision"?requireCurrent(await latest(tx,classId,proposal.id),proposal,trials,new Map(roster.map(m=>[m.id,m.role]))):undefined;
+ return { ...rule, trials, roster, economy };
 }
 
 // ---- 改进提案与交接 ----
@@ -240,6 +245,7 @@ export async function proposalTransition(
 		await audit(tx, user.id, p.id, "relay.proposal.transition", {
 			classId,
 			from: p.status,
+			economy: adoption?.economy,
 			to: body.status,
 			revision: updated.revision,
 		});

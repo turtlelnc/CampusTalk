@@ -1,3 +1,5 @@
+import {economicRead,economyTools} from "./economy/agent.js";
+import {query as economicQuery} from "../../../packages/contracts/src/economy.js";
 import { loadFeed } from "./learning/feed.js";
 import { proposeChange, readConnector, recall } from "./trace.js";
 import {
@@ -101,6 +103,7 @@ function behavior(data: Behavior) {
 }
 const recallInput = c.o({ keyword: z.string().trim().min(2).max(60) });
 export const registry = [
+ ...economyTools.map(([name,description])=>tool(name,description,economicQuery,["economy:read"])),
  tool("get_my_learning_plan","仅查询当前学生本人在已加入班级内的复习进度和下一步，不含答案或他人资料。请引用版本，不替学生作答。",c.o({classId:c.id}),["learning:read:own"]),
 	tool(
 		"recall_chats",
@@ -266,6 +269,9 @@ export async function execute(
 		);
 	}
 	let result: object = {};
+ if(economyTools.some(([key])=>key===name)){
+  return {commit,artifacts,result:await economicRead(user,name,input)};
+ }
 	if (name === "get_my_learning_plan") {
   const feed = await loadFeed(user,c.o({classId:c.id}).parse(input).classId,{});
   const items=feed.items.flatMap(v=>v.role==="student"?[{
