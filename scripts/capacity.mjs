@@ -54,6 +54,7 @@ async function benchmark({ db, host, actor, request, metrics }) {
     ["GET auth/me", "auth/me", (d) => d.id === actor.id],
     ["GET classes", "classes", (d) => d.length === 1 && d[0].id === classId],
     ["GET class", "classes/" + classId, (d) => d.id === classId && d.members.length === 30],
+    ["GET economy", "classes/" + classId + "/economy", (d) => d.opportunities.length === 1 && d.opportunities[0].count === 60 && d.verified === null],
     ["GET duties", "classes/" + classId + "/tasks", (d) => d.length === 60 && d.every((t) => t.classId === classId)],
     ["GET tasks", "tasks?limit=20", (d) => d.items.length === 20 && d.next_cursor],
     ["PATCH session", null, (d, c) => d.id === c.id && d.revision === c.revision + 1],
