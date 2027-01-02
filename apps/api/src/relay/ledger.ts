@@ -3,6 +3,7 @@ import { db, check, json, audit, hash } from "../core.js";
 import { businessKeyFor, defaultConfig, settlementChecks, type PointKind } from "./points.js";
 import { isTeacherRole, membership, writeClass, activeMember, userIdsOf } from "./access.js";
 import * as c from "./contracts.js";
+import { assertProposalEligible } from "./proposals.js";
 
 // ---- 积分 ----
 export async function settlePoints(user: User, classId: string, input: unknown) {
@@ -124,20 +125,12 @@ export async function reviewPoints(user: User, classId: string, entryId: string,
 				: null;
 			check(proposal, 422, "PROPOSAL_REQUIRED");
 			check(["pending_settlement", "adopted"].includes(proposal.status), 409, "INSUFFICIENT_TRIALS");
-			const trials = await tx.trialRun.findMany({
-				where: { proposalId: proposal.id, status: "completed" },
-			});
-			const groups = new Set(trials.map((t) => t.groupLabel));
-			const roster = await tx.classMember.findMany({
-				where: { classId },
-				select: { id: true, userId: true },
-			});
-			const memberSets = trials.map((t) => userIdsOf(roster, t.memberIds as string[]).join(","));
-			check(groups.size >= 2 && new Set(memberSets).size >= 2, 409, "INSUFFICIENT_TRIALS");
-			check(
-				!trials.some((t) => userIdsOf(roster, t.memberIds as string[]).includes(proposal.createdBy)),
-				409,
-				"SELF_VERIFICATION",
+			const { trials, roster } = await assertProposalEligible(
+				tx,
+				user,
+				classId,
+				proposal,
+				proposal.status === "adopted" ? "adopted" : "pending",
 			);
 			const checks = settlementChecks(entry.kind as PointKind, {
 				proposerIds: [proposal.createdBy],

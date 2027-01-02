@@ -43,6 +43,7 @@ test("mobile drawer hides the background and gives keyboard focus back", async (
   }
   await page.getByRole("tab", { name: "班级实验场" }).click();
   await page.getByRole("button", { name: "运行模拟" }).click();
+  await expect(page.getByRole("region", { name: "模拟结果" })).toBeFocused();
   await expect(page.getByRole("region", { name: "模拟对照" })).toBeVisible();
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "125%";
@@ -120,4 +121,17 @@ test("settings can be dismissed with Escape and focus returns to its button", as
   await expect(page.getByRole("dialog")).toHaveAccessibleName("设置");
   await page.keyboard.press("Escape");
   await expect(settings).toBeFocused();
+});
+
+test("a failed simulation keeps keyboard focus on the run button", async ({ page }) => {
+  await page.goto("/#relay");
+  await page.getByRole("tab", { name: "班级实验场" }).click();
+  await page.route("**/api/v1/classes/*/twin", (route) =>
+    route.fulfill({ status: 503, json: { ok: false, error: { code: "SERVICE_UNAVAILABLE", message: "暂时不可用" } } }),
+  );
+  const run = page.getByRole("button", { name: "运行模拟" });
+  await run.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(run).toBeFocused();
 });

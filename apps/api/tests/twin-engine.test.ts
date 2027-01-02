@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { twinInput, twinReport, type TwinPlan } from "../../../packages/contracts/src/twin.js";
+import { governedRule, twinInput, twinReport, type TwinPlan } from "../../../packages/contracts/src/twin.js";
 import { templates } from "../src/relay/templates.js";
-import { proposalRule, reviewRule } from "../src/relay/governance.js";
+import { diffRules, proposalRule, reviewRule } from "../src/relay/governance.js";
 import { simulate } from "../src/relay/twin-engine.js";
 import { binaryRule4, targetIds } from "../src/relay/cases.js";
 import type { Rule } from "../src/relay/rule.js";
@@ -21,6 +21,8 @@ const plan: TwinPlan = {
 
 describe("deterministic CampusTwin", () => {
 	test("runs the Relay cases, role schedule, net benefit and conditional points on the same inputs", () => {
+		expect(diffRules(base, base).changed).toEqual([]);
+		expect(diffRules(base, governedRule.parse(base)).changed).toEqual([]);
 		const scenario = structuredClone({base, revised, plan});
 		const report = twinReport.parse(simulate(base, 0, revised, plan));
 		expect(simulate(base, 0, revised, plan)).toEqual(report);

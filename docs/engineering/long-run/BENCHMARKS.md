@@ -1,6 +1,6 @@
 # Performance evidence
 
-Linux x86_64 container with a shared 2 CPU quota and 8 GiB memory limit. Node 24.22.3 and isolated MySQL 8.4.13. Measurements here apply only to the named workload. No external model latency or real school traffic in local fixtures.
+Linux x86_64 shared Cloud host observed with 2 vCPU and 8 GiB. No enforceable container cgroup quota was confirmed for the v0.7 run (see [BLOCKERS](BLOCKERS.md)); the measurements below are descriptive and do not validate the 1x1, 2x2 or 2x4 profiles. Node 24.22.3 and isolated MySQL 8.4.13. Measurements here apply only to the named workload. No external model latency or real school traffic in local fixtures.
 
 ## v0.5.1 · 44aa9dc
 
@@ -28,7 +28,7 @@ Vite build on 86e3dc9. Entry script 463.17 kB (153.59 gzip), main CSS 24.29 kB (
 
 ## v0.7.0 continuation · 708678f
 
-Linux x86_64, Intel Xeon Platinum 8573C, cgroup quota 2 CPUs and 8 GiB, Node 24.22.3. The compiled API and locked 1.101.0 Rust/Wasm artifact use fictional data. This is one run on the Cloud host. The 1×1, 2×2 and 2×4 profiles require a separately constrained runtime.
+Linux x86_64, Intel Xeon Platinum 8573C, shared Cloud host observed with 2 vCPU and 8 GiB (enforceable cgroup quota not verified), Node 24.22.3. The compiled API and locked 1.101.0 Rust/Wasm artifact use fictional data. This is one run on the Cloud host. The 1×1, 2×2 and 2×4 profiles require a separately constrained runtime.
 
 `node scripts/bench-rust.mjs` warmed each mode five times. It required matching reports and verified that the worker entered the requested mode. Ranking timings include data packing and output validation in the Wasm path. Worker timings include verification and transport. P95 is nearest rank.
 
@@ -37,7 +37,7 @@ Linux x86_64, Intel Xeon Platinum 8573C, cgroup quota 2 CPUs and 8 GiB, Node 24.
 | Equipment fixture, 181 cases | 100 | 12 | 0.1223 ms | 0.2752 ms | 15.4329 ms | 3.3785 ms | 4.2328 ms |
 | Dense fixture, 400 cases | 50 | 40,000 | 62.8422 ms | 0.8100 ms | 92.8855 ms | 135.9532 ms | 11.7821 ms |
 
-The Wasm file was 19,739 bytes, the first Wasm load took 32.09 ms and peak Node process RSS was 282,400 KiB. The dense batch benefits from the bounded Rust bitset implementation. The standard case ranking is sub-millisecond in either mode, and the complete worker timings come from one run in a shared environment. TypeScript remains the default and Rust is opt-in.
+The Wasm file was 19,739 bytes, the first Wasm load took 32.09 ms and peak Node process RSS was 282,400 KiB. The dense batch benefits from the bounded Rust bitset implementation. The standard case ranking is sub-millisecond in either mode, and the complete worker timings come from one run in a shared environment; fixed mode ordering and a small warm-up make the TS worker tail sensitive to cold-start/order noise, so treat cross-mode worker timings as descriptive. TypeScript remains the default and Rust is opt-in.
 
 ### Loopback API capacity
 
@@ -56,4 +56,4 @@ Sampled peak API RSS was 297,832 KiB. API process CPU was 65.82 CPU-seconds and 
 
 ### SSE and restart
 
-`node scripts/soak.mjs` opened eight streams for 60 ticks on the same profile. It received 480 ordered events and exercised 118 reconnects. The graceful drain took 325 ms and the two scoped restarts took 655 and 644 ms. The harness marked four tasks interrupted, quarantined two uncertain writes, rejected four renewed approvals, preserved the existing receipt, returned 410 for the expired cursor and recorded zero duplicate terminal events. API peak RSS was 116,916 KiB. The short sample is a recovery regression and leaves long-duration stability unverified.
+`node scripts/soak.mjs` opened eight streams for 60 ticks on the same profile. It received 480 ordered events and exercised 118 reconnects. The graceful drain took 325 ms and the two scoped restarts took 655 and 644 ms. The harness marked four tasks interrupted, quarantined two uncertain writes, rejected four renewed approvals, preserved the existing receipt, returned 410 for the expired cursor and recorded zero duplicate terminal events. API peak RSS was 116,916 KiB for the initial worker before restart; the current harness also samples restarted workers. The short sample is a recovery regression and leaves long-duration stability unverified.

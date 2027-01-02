@@ -137,7 +137,7 @@ export const twinInputs: Record<string, z.ZodType> = {
 export const twinResponses: Record<string, z.ZodType> = {
 	"post classes/{id}/twin": twinReport,
 	"get classes/{id}/rules/history": ruleHistory,
-	"post classes/{id}/rules/rollback": z.object({ id, version, restoredFrom: version, status: z.literal("active") }),
+  "post classes/{id}/rules/rollback": z.object({ id, version, restoredFrom: version, status: z.enum(["active", "superseded"]) }),
 };
 export const twinQueries: Record<string, string[]> = {
 	"classes/{id}/rules/history": ["template!", "before"],

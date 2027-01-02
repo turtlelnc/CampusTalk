@@ -75,10 +75,11 @@ async function worker() {
   const { managedServer } = await load("operations");
   const service = managedServer(app());
   process.once("disconnect", () => process.exit(1));
-  process.once("SIGTERM", async () => {
+  async function shutdown() {
     const ok = await service.stop(hasRunningTasks, () => db.$disconnect());
     process.exit(ok && !attemptedOutbound ? 0 : 1);
-  });
+  }
+  process.once("SIGTERM", () => { void shutdown(); });
   const { CT_CAPACITY_OWNER: owner, CT_CAPACITY_SCHOOL: schoolId } = process.env;
   assert(owner && schoolId);
   const actor = await db.user.findUniqueOrThrow({ where: { id: owner } });
@@ -89,6 +90,7 @@ async function worker() {
   service.ready();
   process.on("message", (message) => {
     if (message === "crash") process.exit(42);
+    if (message === "shutdown") { void shutdown(); return; }
     service.server.getConnections((_error, connections) => {
       const cpu = process.cpuUsage();
       process.send({
@@ -135,6 +137,7 @@ export async function withFixture(run) {
   }
   async function stop(crash = false) {
     if (crash) child.send("crash");
+    else if (process.platform === "win32") child.send("shutdown");
     else child.kill("SIGTERM");
     const [code] = await exited;
     child = undefined;

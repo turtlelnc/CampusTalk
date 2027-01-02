@@ -22,6 +22,7 @@ const { CT_RUN, CT_PASSWORD } = z
 	})
 	.parse(process.env);
 Object.assign(process.env, {
+	NODE_ENV: "test",
 	APP_SECRET: randomBytes(32).toString("hex"),
 	ENCRYPTION_KEY: randomBytes(32).toString("hex"),
 	FRONTEND_ORIGIN: "http://127.0.0.1:5282",

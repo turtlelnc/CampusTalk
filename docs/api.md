@@ -165,7 +165,7 @@ For document lists use the exact `next_cursor` from the previous page. A foreign
 
 ## Learning feedback
 
-Use `GET /learning/workspace` for the signed-in user's available classes or active family links. A school administrator provisions a student or parent via `POST /learning/accounts`. A class teacher confirms the guardian relationship in the school's process before `POST /classes/{id}/learning/invite`. The designated parent alone can accept the unexpired code at `POST /learning/accept`. Either a class teacher or the linked parent can revoke the binding using its current revision.
+Use `GET /learning/workspace` for the signed-in user's available classes or active family links. The school owner administrator (`School.adminId`) provisions a student or parent via `POST /learning/accounts`. A class teacher confirms the guardian relationship in the school's process before `POST /classes/{id}/learning/invite`. The designated parent alone can accept the unexpired code at `POST /learning/accept`. Either a class teacher or the linked parent can revoke the binding using its current revision. Deactivating or expiring class membership revokes family links; accepting a new invitation is required after re-enrolment.
 
 Class teachers use `POST /classes/{id}/learning/preview` with a manual or authorized MSH source, selected students and role-specific notes. Publish the identical reviewed draft and preview receipt with a `client_request_id` at `/classes/{id}/learning/publish`. A replay returns the original publication. If the source, recipients, active links or base version changed, review a new preview before retrying. Supply `replaces` to supersede an earlier version of the same source.
 

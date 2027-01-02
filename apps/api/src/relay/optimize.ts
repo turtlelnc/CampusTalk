@@ -78,7 +78,7 @@ export function buildPair(rule: Rule, abnormal: Scenario, normal: Scenario): Cou
 		pb = [...normal.physical].sort();
 	if (JSON.stringify(pa) !== JSON.stringify(pb)) {
 		for (let i = 0; i < Math.max(pa.length, pb.length); i++)
-			if (pa[i] !== pb[i]) hidden.push(`${pa[i] ?? "无"} → ${pb[i] ?? "无"}`);
+			if (pa[i] !== pb[i]) hidden.push(`${pa[i] ?? "—"} → ${pb[i] ?? "—"}`);
 	}
 	return {
 		a: abnormal,

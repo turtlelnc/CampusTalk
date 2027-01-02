@@ -2,9 +2,17 @@ import type { User, WorkflowRule } from "@prisma/client";
 import { z } from "zod";
 import { check, audit, json, type Tx } from "../core.js";
 import { governedRule } from "../../../../packages/contracts/src/twin.js";
-import { id } from "./contracts.js";
+import { id, ruleSchema } from "./contracts.js";
 import type { Rule } from "./rule.js";
 import { templates } from "./templates.js";
+
+// v0.6 accepted stored rules without v0.7's tighter governance limits. Reads
+// must keep those rows visible so upgrades do not strand an active rule;
+// every new write still goes through governedRule in the callers.
+export function storedRule(body: unknown): Rule {
+	const strict = governedRule.safeParse(body);
+	return strict.success ? strict.data : ruleSchema.parse(body);
+}
 
 export function templateById(name: string) {
 	const template = templates.find((t) => t.id === name);
@@ -18,7 +26,7 @@ export async function currentRule(tx: Tx, classId: string, template: string) {
 		where: { classId, template, status: "active" },
 		orderBy: { version: "desc" },
 	});
-	return { saved, version: saved?.version ?? 0, rule: saved ? governedRule.parse(saved.body) : initial };
+	return { saved, version: saved?.version ?? 0, rule: saved ? storedRule(saved.body) : initial };
 }
 
 export async function previousRule(tx: Tx, classId: string, template: string, version: number) {
@@ -27,7 +35,7 @@ export async function previousRule(tx: Tx, classId: string, template: string, ve
 		where: { classId, template, version, status: "superseded" },
 	});
 	check(row, 409, "VERSION_NOT_RESTORABLE");
-	return governedRule.parse(row.body);
+	return storedRule(row.body);
 }
 
 // Only the server writes provenance, after stripping unknown rule properties.

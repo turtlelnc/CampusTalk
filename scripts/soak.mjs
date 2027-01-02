@@ -54,7 +54,9 @@ async function exercise({ db, host, actor, request, start, stop, metrics }) {
   });
   const streams = await Promise.all(Array.from({ length: count }, () => subscribe(request, task.id, 0)));
   let disconnects = 0;
+  let blockedReapprovals = 0;
   const first = await metrics(), readings = [first];
+  const restartReadings = [];
   const begin = performance.now();
   for (let seq = 1; seq <= ticks; seq++) {
     await sleep(Math.max(0, begin + 1000 * seq - performance.now()));
@@ -73,7 +75,7 @@ async function exercise({ db, host, actor, request, start, stop, metrics }) {
   }
   const elapsed = performance.now() - begin;
   const last = readings.at(-1);
-  const peak = (key) => Math.max(...readings.map((row) => row[key]));
+  const peak = (key) => Math.max(...[...readings, ...restartReadings].map((row) => row[key]));
   const draining = performance.now();
   await stop();
   for (const stream of streams) assert.equal(await stream.next(), null);
@@ -146,9 +148,10 @@ async function exercise({ db, host, actor, request, start, stop, metrics }) {
         method: "POST", body: JSON.stringify({ decision: "approve", operation_hash }),
       });
       assert.equal(retry.status, 409);
+      blockedReapprovals++;
       await retry.body.cancel();
     }
-    await metrics();
+    restartReadings.push(await metrics());
     if (!pass) await stop();
   }
   console.log(JSON.stringify({
@@ -158,8 +161,10 @@ async function exercise({ db, host, actor, request, start, stop, metrics }) {
     process_cpu_ms: Math.round((last.cpu_us - first.cpu_us) / 1000),
     rss_start_kib: first.rss_kib, rss_end_kib: last.rss_kib, lifetime_peak_kib: last.peak_kib,
     peak_http_connections: peak("http_connections"), peak_mysql_global_connections: peak("mysql_connections"),
-    recovery: { restart_ms: restartMs, interrupted: 4, quarantined: 2, blocked_reapprovals: 4,
-      receipt_preserved: true, expired_cursor_410: true, duplicate_terminal_events: 0 },
+      restart_samples: restartReadings.length,
+      recovery: { restart_ms: restartMs, interrupted: new Set([...abandoned, ...uncertain.map((item) => item.id)]).size,
+			quarantined: uncertain.length, blocked_reapprovals: blockedReapprovals,
+			receipt_preserved: true, expired_cursor_410: true, duplicate_terminal_events: 0 },
   }, null, 2));
 }
 

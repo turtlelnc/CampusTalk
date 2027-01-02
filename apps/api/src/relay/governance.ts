@@ -22,7 +22,18 @@ export function ordered(ids: string[], edges: [string, string][]) {
 	return order;
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const stable = (value: unknown): unknown =>
+	Array.isArray(value)
+		? value.map(stable)
+		: value && typeof value === "object"
+			? Object.fromEntries(
+					Object.keys(value as Record<string, unknown>)
+						.sort()
+						.map((key) => [key, stable((value as Record<string, unknown>)[key])]),
+				)
+			: value;
+const same = (a: unknown, b: unknown) =>
+	JSON.stringify(stable(a)) === JSON.stringify(stable(b));
 const difference = (a: Rule["dependencies"], b: Rule["dependencies"]) => {
 	const existing = new Set(b.map((edge) => JSON.stringify(edge)));
 	return a.filter((edge) => !existing.has(JSON.stringify(edge)));
