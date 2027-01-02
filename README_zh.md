@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-**v0.6.0 · build 27010201** · 在 **CampusRelay / 交棒** 中分配班务、退回待补证据或复核申诉。教师可直接管理成员、审核提案、比较两组试行结果，无需配置模型密钥。[浏览器集成测试](docs/development.md#browser-integration)使用虚构学校。[CampusTrace Harness / 校迹明鉴](docs/campustrace.md) 负责 AI 辅助任务。
+**v0.7.0 · build 27010203** · 在 **CampusRelay / 交棒** 中分配班务、退回待补证据或复核申诉。教师可直接管理成员、审核提案、比较两组试行结果，无需配置模型密钥。[浏览器集成测试](docs/development.md#browser-integration)使用虚构学校。[CampusTrace Harness / 校迹明鉴](docs/campustrace.md) 负责 AI 辅助任务。
 
 **工程记录** · [版本变更](docs/engineering/long-run/CHANGELOG.md) · [验证结果](docs/engineering/long-run/TEST_RESULTS.md) · [创新证据](docs/aiy/INNOVATION_EVIDENCE.md) · [发布历史](https://github.com/turtlelnc/CampusTalk/releases)
 

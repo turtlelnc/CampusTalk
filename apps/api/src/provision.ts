@@ -7,7 +7,7 @@ const username = id.parse(process.env.CT_USERNAME);
 const system = process.env.CT_SYSTEM;
 if (!system) {
 	const role = z
-		.enum(["TEACHER", "STUDENT", "SCHOOL_ADMIN", "SYSTEM_ADMIN"])
+		.enum(["TEACHER", "STUDENT", "PARENT", "SCHOOL_ADMIN", "SYSTEM_ADMIN"])
 		.parse(process.env.CT_ROLE);
 	const schoolId = id.parse(process.env.CT_SCHOOL);
 	await db.user.create({
@@ -23,6 +23,7 @@ if (!system) {
 } else {
 	z.enum(["MSH", "MC"]).parse(system);
 	const user = await db.user.findUniqueOrThrow({ where: { username } });
+	check(user.role !== "PARENT", 403);
 	const externalUserId = id.parse(process.env.CT_EXTERNAL_ID),
 		externalRole = id.parse(process.env.CT_EXTERNAL_ROLE);
 	const map = scope.parse(JSON.parse(process.env.CT_SCOPE ?? ""));

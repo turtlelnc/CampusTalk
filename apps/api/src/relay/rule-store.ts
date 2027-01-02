@@ -1,77 +1,50 @@
 import { type User } from "@prisma/client";
 import { z } from "zod";
 import { db, check, json, audit, type Tx } from "../core.js";
-import { templates } from "./templates.js";
-import { verification } from "./verification.js";
-import { isTeacherRole, role, writeClass } from "./access.js";
+import { appendVersion, currentRule, templateById } from "./governance-store.js";
+import { reviewRule, structure } from "./governance.js";
+import { governedRule } from "../../../../packages/contracts/src/twin.js";
+import { verificationAsync } from "./compute.js";
+import { isTeacherRole, role, writeClass, creation } from "./access.js";
 import * as c from "./contracts.js";
 
-export function templateById(id: string) {
-	const template = templates.find((t) => t.id === id);
-	check(template, 422, "UNKNOWN_TEMPLATE");
-	return template;
-}
+export { templateById };
 
 export async function activeRule(user: User, classId: string, template: string) {
 	await role(user, classId);
-	const saved = await db.workflowRule.findFirst({
-		where: { classId, template, status: "active" },
-		orderBy: { version: "desc" },
-	});
-	if (saved)
-		return {
-			saved: true,
-			rule: c.ruleSchema.parse(saved.body),
-			id: saved.id,
-			version: saved.version,
-			title: saved.title,
-		};
-	return {
-		saved: false,
-		rule: templateById(template).defaultRule,
-		id: "",
-		version: 0,
-		title: templateById(template).defaultRule.title,
-	};
+	const { saved, version, rule } = await currentRule(db, classId, template);
+	return { saved: !!saved, rule, id: saved?.id ?? "", version, title: rule.title };
 }
 
 export async function saveRule(user: User, classId: string, input: unknown) {
 	const body = c.ruleSave.parse(input);
-	const rule = c.ruleSchema.parse(body.rule);
+	const rule = governedRule.parse(body.rule);
 	check(rule.template === body.template, 422);
-	const status = body.status ?? "active";
 	return writeClass(user, classId, async (tx, actor) => {
 		check(isTeacherRole(actor.role), 403);
-		templateById(body.template);
-		// 只有新版本激活时才替换生效规则；保存草稿不得让当前规则失效或回退到默认规则。
-		if (status === "active")
-			await tx.workflowRule.updateMany({
-				where: { classId, template: body.template, status: "active" },
-				data: { status: "superseded" },
-			});
-		const latest = await tx.workflowRule.findFirst({
-			where: { classId, template: body.template },
-			orderBy: { version: "desc" },
-		});
-		const version = (latest?.version ?? 0) + 1;
-		await audit(tx, user.id, classId, "relay.rule.saved", { template: body.template, version, status });
-		return tx.workflowRule.create({
-			data: {
-				classId,
-				template: body.template,
-				version,
-				title: rule.title,
-				body: json(rule),
-				status,
-				createdBy: user.id,
-			},
+		const request = await creation(tx, user, classId, "rule-save", body);
+		if (request.replay)
+			return tx.workflowRule.findFirstOrThrow({ where: { id: request.id, classId } });
+		const current = await currentRule(tx, classId, body.template);
+		if (body.expected_version !== undefined)
+			check(current.version === body.expected_version, 409, "RULE_CHANGED");
+		// Keep v1's teacher-managed legacy imports. Equipment activation must
+		// pass the same complete scenario suite as an adopted proposal.
+		if (body.status !== "draft") {
+			if (rule.template === "equipment-return")
+				check(!reviewRule(rule, current.rule).issues.length, 409, "UNSAFE_RULE");
+			else if (rule.steps.length || rule.dependencies.length)
+				check(!structure(rule, current.rule).issues.size, 409, "INVALID_DEPENDENCIES");
+		}
+		return appendVersion(tx, user, classId, current.saved, rule, {
+			id: request.id, draft: body.status === "draft",
 		});
 	});
 }
 
 export { templateList, demoOverview } from "./verification.js";
 export async function runVerification(_user: User, input: unknown) {
-	return verification(input);
+	return verificationAsync(input);
 }
 
 export async function saveCounterExample(user: User, input: unknown) {

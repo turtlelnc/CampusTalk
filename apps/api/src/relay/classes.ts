@@ -99,7 +99,7 @@ export async function addMember(user: User, classId: string, input: unknown) {
 		const target = await tx.user.findFirst({
 			where: { username: body.username, schoolId: user.schoolId, active: true },
 		});
-		check(target, 404);
+		check(target && target.role !== "PARENT", 404);
 		check(effectiveRole(target.role, body.role) === body.role, 403);
 		check(target.role !== "SCHOOL_ADMIN" || user.role === "SCHOOL_ADMIN", 403);
 		const values = {
@@ -133,7 +133,14 @@ export async function updateMember(user: User, classId: string, memberId: string
 			role: body.role,
 			active: body.active,
 		});
-		return tx.classMember.update({ where: { id: memberId }, data: body });
+		if (body.active === false) {
+      const links = await tx.familyLink.updateMany({
+        where: { classId, studentId: member.userId, state: { in: ["active","invited"] } },
+        data: { state: "revoked", tokenHash: null, revision: {increment: 1} }
+      });
+      if(links.count) await audit(tx,user.id,member.id,"family.membership.revoked",{classId,count:links.count});
+    }
+    return tx.classMember.update({ where: { id: memberId }, data: body });
 	});
 }
 

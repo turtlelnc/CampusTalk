@@ -3,6 +3,7 @@ import { db, check, json, audit } from "../core.js";
 import { netBenefit, type Effort } from "./benefit.js";
 import { isTeacherRole, role, writeClass, creation, userIdsOf } from "./access.js";
 import * as c from "./contracts.js";
+import { currentRule } from "./governance-store.js";
 
 export async function createTrial(user: User, classId: string, proposalId: string, input: unknown) {
 	const body = c.trialCreate.parse(input);
@@ -16,6 +17,7 @@ export async function createTrial(user: User, classId: string, proposalId: strin
 				await tx.trialRun.findFirstOrThrow({ where: { id: request.id, proposalId, classId } }),
 			);
 		check(p.status === "trial", 409, "NOT_IN_TRIAL");
+		check((await currentRule(tx, classId, p.template)).version === p.originalVersion, 409, "RULE_CHANGED");
 
 		// 连续两次由不同的非提案小组独立执行：成员必须是本班在岗有效成员、
 		// 与上一轮不是同一批人（按 User.id 比较），且不含提案人（proposal.createdBy 是 User.id）。
@@ -107,9 +109,11 @@ export async function completeTrial(
 		check(isTeacherRole(actor.role), 403);
 		const proposal = await tx.improvementProposal.findFirst({ where: { id: proposalId, classId } });
 		check(proposal?.status === "trial", 409, "NOT_IN_TRIAL");
+		check((await currentRule(tx, classId, proposal.template)).version === proposal.originalVersion, 409, "RULE_CHANGED");
 		check(
 			body.efforts.length > 0 &&
-				[...body.efforts, ...(body.original ?? [])].every((e) => e.end >= e.start),
+				[...body.efforts, ...(body.original ?? [])].every((e) =>
+					e.person.trim() && e.end > e.start && e.end <= Number.MAX_SAFE_INTEGER),
 			422,
 		);
 		const trial = await tx.trialRun.findFirst({ where: { id: trialId, proposalId, classId } });
@@ -122,7 +126,10 @@ export async function completeTrial(
 		};
 		const independent = body.independent ?? {};
 		// 未满足独立性时只影响验证资格，不影响当次班务完成。
-		const valid = body.independent?.valid !== false;
+		const valid = independent.valid === true && !independent.teacherInvolvement &&
+			!independent.helpRequested && !independent.substitutions?.length && !!body.original?.length;
+		if (valid && (proposal.diff as { twin?: unknown }).twin)
+			check(body.observations?.some((r) => typeof r.note === "string" && r.note.trim()), 422, "MISSING_EVIDENCE");
 		const updated = await tx.trialRun.update({
 			where: { id: trialId },
 			data: {

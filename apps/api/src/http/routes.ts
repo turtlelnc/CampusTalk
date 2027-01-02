@@ -2,6 +2,7 @@ import type { Router, Request, Response } from "express";
 import type { User } from "@prisma/client";
 import { z } from "zod";
 import { check, expose } from "../core.js";
+import { trackOperation } from "../operations.js";
 import * as c from "../shared.js";
 const errors: Record<number, string> = {
 	400: "请求格式错误",
@@ -93,11 +94,8 @@ export function routes(router: Router) {
 		status = 200,
 	) {
 		router[method](path, async (req, res) => {
-			const data = await fn(
-				res.locals.user,
-				String(req.params.id ?? ""),
-				req,
-				res,
+			const data = await trackOperation(() =>
+				fn(res.locals.user, String(req.params.id ?? ""), req, res),
 			);
 			if (!res.headersSent) ok(res, data, status);
 		});

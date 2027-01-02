@@ -1,4 +1,4 @@
-import { observe, compare, metrics, ruleCost, type Rule, type Scenario, type Verdict } from "./rule.js";
+import { observe, metrics, ruleCost, type Rule, type Scenario } from "./rule.js";
 
 // 反例查找与流程优化（V5-03）：纯函数。
 // AI 负责从自然语言提出可测试的假设，程序负责证明具体失败或报告覆盖边界。
@@ -12,52 +12,63 @@ export type CounterPair = {
 	nextCheck: { label: string; burden: number }; // 能区分二者的下一项检查
 };
 
+// Both engines consume only groups containing conflicting truth values.
+// Keep original order in each dimension, including ties and duplicate IDs.
+export type ConflictGroup = { fail: Scenario[]; pass: Scenario[] };
+export type RankedPair = [distance: number, group: number, fail: number, pass: number];
+export type RankPairs = (groups: ConflictGroup[], limit: number) => RankedPair[];
+
+export function distance(a: Set<string>, b: Set<string>) {
+	let size = a.size + b.size;
+	for (const value of a) if (b.has(value)) size -= 2;
+	return size;
+}
+
+export const rankPairs: RankPairs = (groups, limit) => {
+	const selected: RankedPair[] = [];
+	if (limit <= 0) return selected;
+	const byDistance = (x: RankedPair, y: RankedPair) => x[0] - y[0];
+	for (const [group, { fail, pass }] of groups.entries()) {
+		const normal = pass.map((s) => new Set(s.physical));
+		for (const [i, scenario] of fail.entries()) {
+			const abnormal = new Set(scenario.physical);
+			for (const [j, items] of normal.entries()) {
+				const d = distance(abnormal, items);
+				if (selected.length >= limit && selected[limit - 1][0] <= d) continue;
+				selected.push([d, group, i, j]);
+				if (selected.length >= limit) {
+					selected.sort(byDistance);
+					selected.length = limit;
+				}
+			}
+		}
+	}
+	return selected.sort(byDistance);
+};
+
 // 对同一流程按观测值正规化分组；存在 O(a)=O(b) 且 Q(a)!=Q(b) 时给出反例对。
 export function findCounterexamples(
 	rule: Rule,
 	scenarios: Scenario[],
 	limit = Number.POSITIVE_INFINITY,
+	rank: RankPairs = rankPairs,
 ): { pairs: CounterPair[]; groups: number; indistinguishable: number } {
-	const groups = new Map<string, Scenario[]>();
-	const normalize = (s: Scenario) => JSON.stringify(observe(rule, s));
+	const groups = new Map<string, ConflictGroup>();
 	for (const s of scenarios) {
-		const key = normalize(s);
-		const list = groups.get(key) ?? [];
-		list.push(s);
-		groups.set(key, list);
+		const key = JSON.stringify(observe(rule, s));
+		let group = groups.get(key);
+		if (!group) {
+			group = { fail: [], pass: [] };
+			groups.set(key, group);
+		}
+		(s.truth ? group.pass : group.fail).push(s);
 	}
-	const selected: { a: Scenario; b: Scenario; distance: number }[] = [];
-	let indistinguishable = 0;
-	for (const members of groups.values()) {
-		const pass = members.filter((s) => s.truth);
-		const fail = members.filter((s) => !s.truth);
-		if (!pass.length || !fail.length) continue;
-		indistinguishable += members.length;
-		if (limit <= 0) continue;
-		for (const a of fail)
-			for (const b of pass) {
-				const distance = diffSize(a, b);
-				if (selected.length >= limit && selected[limit - 1].distance <= distance) continue;
-				selected.push({ a, b, distance });
-				if (selected.length >= limit) {
-					selected.sort((x, y) => x.distance - y.distance);
-					selected.length = limit;
-				}
-			}
-	}
-	// 差异尽量小：优先展示仅一件不同的一对。
-	const pairs = selected
-		.sort((x, y) => x.distance - y.distance)
-		.map(({ a, b }) => buildPair(rule, a, b));
+	const conflicts = [...groups.values()].filter((g) => g.fail.length && g.pass.length);
+	const indistinguishable = conflicts.reduce((n, g) => n + g.fail.length + g.pass.length, 0);
+	const pairs = rank(conflicts, limit).map(([, group, i, j]) =>
+		buildPair(rule, conflicts[group].fail[i], conflicts[group].pass[j]),
+	);
 	return { pairs, groups: groups.size, indistinguishable };
-}
-
-function diffSize(a: Scenario, b: Scenario) {
-	const sa = new Set(a.physical),
-		sb = new Set(b.physical);
-	let d = 0;
-	for (const x of new Set([...sa, ...sb])) if (sa.has(x) !== sb.has(x)) d++;
-	return d;
 }
 
 export function buildPair(rule: Rule, abnormal: Scenario, normal: Scenario): CounterPair {
@@ -85,7 +96,7 @@ export function buildPair(rule: Rule, abnormal: Scenario, normal: Scenario): Cou
 }
 
 // 找能区分冲突样本的最低负担候选观察。存在未消除冲突时不声称全局最优。
-export function suggestCheck(rule: Rule, a: Scenario, b: Scenario): { label: string; burden: number } {
+export function suggestCheck(_rule: Rule, a: Scenario, b: Scenario): { label: string; burden: number } {
 	const candidates: { label: string; burden: number; split: boolean }[] = [
 		{
 			label: "核对柜内实物数量",

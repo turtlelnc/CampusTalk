@@ -1,0 +1,9 @@
+[workspace]
+members = ["rust/relay-compute"]
+resolver = "3"
+
+[profile.release]
+panic = "abort"
+lto = true
+codegen-units = 1
+strip = "symbols"

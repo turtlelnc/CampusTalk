@@ -123,7 +123,8 @@ export function permissions(role: string) {
 	return (
 		(
 			{
-				STUDENT: basic,
+				PARENT: ["family:read:bound"],
+				STUDENT: [...basic, "learning:read:own"],
 				TEACHER: staff,
 				SCHOOL_ADMIN: [...staff, "integrations:manage"],
 				SYSTEM_ADMIN: [...basic, "integrations:manage"],

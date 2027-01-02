@@ -1,4 +1,7 @@
 import type { Plugin } from "vite";
+import { simulate } from "../../api/src/relay/twin-engine";
+import { templates } from "../../api/src/relay/templates";
+import { twinInput, twinReport } from "../../../packages/contracts/src/twin";
 import type { ServerResponse } from "node:http";
 import type { Task, Row, View, Field, Fact } from "../src/protocol";
 import {
@@ -292,6 +295,11 @@ export function mock(): Plugin {
         const b = JSON.parse(raw || "{}");
         // Read-only fictional class. Use the same deterministic verifier as the API.
         // Persistence and permissions are covered against the isolated MySQL server.
+        if(group==="learning"&&id==="workspace"&&!post) return send({classes:[{id:"fixture",name:"八年级二班"}],links:[],canProvision:false});
+        if(group==="classes"&&id==="fixture"&&sub==="learning"){
+          if(post)return send({},403);
+          return send({students:[],links:[],items:[],next_cursor:null});
+        }
         if (group === "classes") {
           const room = {
             id: "fixture",
@@ -299,6 +307,15 @@ export function mock(): Plugin {
             timezone: "Asia/Shanghai",
             myRole: "MEMBER",
           };
+          if (id === room.id && sub === "twin" && post) {
+            const body = twinInput.safeParse(b);
+            if (!body.success) return send({}, 422);
+            const {template, candidate, plan, expected_version, targetItems, replay_version} = body.data;
+            const initial = templates.find((t) => t.id === template)?.defaultRule;
+            if (!initial || candidate.template !== template) return send({}, 422);
+            if (expected_version !== 0 || replay_version) return send({}, 409);
+            return send(twinReport.parse(simulate(initial, 0, candidate, plan, targetItems)));
+          }
           if (req.method !== "GET") return send({}, 403);
           if (!id) return send([room]);
           if (id !== room.id) return send({}, 404);
@@ -319,14 +336,13 @@ export function mock(): Plugin {
               entries: [],
               appeals: [],
             });
-          if (sub === "rules")
-            return send({
-              saved: false,
-              rule: demoOverview().flow,
-              id: "",
-              version: 0,
-              title: "教具归还",
-            });
+          if (sub === "rules") {
+            if (req.url?.split("?")[0].endsWith("/history")) return send({},403);
+            const name = new URL(req.url!, "http://localhost").searchParams.get("template");
+            const rule = templates.find((t)=>t.id===name)?.defaultRule;
+            if (!rule) return send({},422);
+            return send({ saved:false, rule, id:"", version:0, title:rule.title });
+          }
           if (sub === "benefit")
             return send({ status: "needs_evidence", reasons: [] });
           return send({}, 404);

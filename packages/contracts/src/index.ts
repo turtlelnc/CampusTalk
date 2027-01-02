@@ -514,6 +514,8 @@ export const ruleInput = z.preprocess((raw, ctx) => {
 const targets = z.array(z.string().min(1).max(100)).max(64)
 	.refine(items=>new Set(items).size===items.length, "Duplicate target");
 export const ruleSave = z.object({
+	client_request_id: id.optional(),
+	expected_version: z.int().nonnegative().optional(),
 	template: id,
 	rule: ruleInput,
 	status: z.enum(["draft", "active"]).optional(),
@@ -566,6 +568,7 @@ export const taskAction = z.object({
 	note: z.string().max(2000).optional(),
 });
 export const proposalCreate = z.object({
+	expected_version: z.int().nonnegative().optional(),
 	client_request_id: id.optional(),
 	template: id,
 	title: label,

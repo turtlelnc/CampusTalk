@@ -2,7 +2,7 @@
 
 English | [简体中文](README_zh.md)
 
-**v0.6.0 · build 27010201** · Use **CampusRelay** to assign a duty, return incomplete evidence and review an appeal. Teachers can manage members, review a proposed rule and compare two trial groups without a model key. [Browser checks](docs/development.md#browser-integration) use a fictional school. [CampusTrace Harness](docs/campustrace.md) handles assisted tasks.
+**v0.7.0 · build 27010203** · Use **CampusRelay** to assign a duty, return incomplete evidence and review an appeal. Teachers can manage members, review a proposed rule and compare two trial groups without a model key. [Browser checks](docs/development.md#browser-integration) use a fictional school. [CampusTrace Harness](docs/campustrace.md) handles assisted tasks.
 
 **Current engineering records** · [Version history](docs/engineering/long-run/CHANGELOG.md) · [Verification](docs/engineering/long-run/TEST_RESULTS.md) · [Evidence](docs/aiy/INNOVATION_EVIDENCE.md) · [Release history](https://github.com/turtlelnc/CampusTalk/releases)
 

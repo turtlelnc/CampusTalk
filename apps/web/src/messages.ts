@@ -1,4 +1,6 @@
+import { twinMessages } from "./twin-messages";
 export const messages = {
+  ...twinMessages,
   候选检查范围: ["Candidates checked", "候選檢查範圍"],
   核验完成: ["Verification complete", "核驗完成"],
   暂无改进提案: ["No proposals yet", "暫無改進提案"],
