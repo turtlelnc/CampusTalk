@@ -38,13 +38,16 @@ export function fail(res: Response, status: number, code: string) {
 		},
 	});
 }
-export function page(req: Request, items: object[]) {
-	const { cursor, limit } = z
+export function pagination(req: Request) {
+	return z
 		.strictObject({
 			limit: z.coerce.number().int().min(1).max(100).default(50),
 			cursor: c.id.optional(),
 		})
 		.parse(req.query);
+}
+export function page(req: Request, items: object[]) {
+	const { cursor, limit } = pagination(req);
 	const index = cursor
 		? items.findIndex((x) => (x as { id: string }).id === cursor) + 1
 		: 0;

@@ -23,3 +23,7 @@ Concurrent startup originally failed with CONFLICT in save during the second sca
 ### Published v0.5.1
 
 [PR #23](https://github.com/turtlelnc/CampusTalk/pull/23) and [CI 53201726531](https://github.com/turtlelnc/CampusTalk/actions/runs/53201726531) passed. The captured PR diff matched 51 files (+3375, −737) at 9976554 over 2eebf6e. The merge had an identical tree, [main CI 53202162374](https://github.com/turtlelnc/CampusTalk/actions/runs/53202162374) passed. [Release](https://github.com/turtlelnc/CampusTalk/releases/tag/v0.5.1) verified with the tag on c7cb274d011adf556086134669e1c52186736a9cf9c0249114de1268d18023db.
+
+### U1 module split and query bounds
+
+The resumed test database had stopped. Initial pnpm migrate failed to connect. Restarted the existing isolated MySQL process and repeated migrate successfully. Typecheck and 19 Relay route tests passed after extracting domain modules at eb4c189. The API build and 29 gateway cases passed with new tests for equal timestamps, deleted records and scoped cursors.

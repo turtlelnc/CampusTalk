@@ -17,3 +17,7 @@ Vite entry 499.44 kB (161.12 kB gzip), CSS 31.49 (7.98 gzip). Starting main entr
 ### Task listing baseline on v0.5.1
 
 Node 24, loopback isolated MySQL. The script in scripts/bench-pages.mjs measures 4 concurrent clients issuing 40 authenticated requests each after 4 warm-ups. Each requests 20 of 500 fictional tasks with 2 KiB per task. Before pagination the three runs took 3.126, 3.146 and 2.488 seconds. Nearest-rank P95 values were 140.53, 120.07 and 91.90 ms. Process RSS peaks were 372260, 368368 and 360696 KiB. This measures fetch through JSON decoding in one Node process including the driver and client. No model call.
+
+### v0.6.0 pagination
+
+Same page benchmark after resuming the isolated server. One repeat with the v0.5.1 build produced 124.03 ms P95 at 362800 KiB peak. With database pagination, three runs took 645, 519 and 666 ms total for 160 requests each. P95 values were 25.53, 20.81 and 31.75 ms, with process peaks of 215196, 213908 and 215236 KiB. No failed requests. Retain the bounded query. These numbers include the local client. They do not include school traffic or measure end-to-end UI latency.
