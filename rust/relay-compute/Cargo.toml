@@ -1,0 +1,9 @@
+[package]
+name = "relay-compute"
+version = "0.7.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]

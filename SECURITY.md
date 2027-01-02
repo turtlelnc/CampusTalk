@@ -101,3 +101,7 @@ sensitive records out of preferences and chat. See [limits](docs/campustrace.md)
 ### Concurrency and visibility
 
 A staff assignment requires a teacher account or school administrator. Students see assigned duties, their own points and public class points. Disputes are claimant-scoped for students. A claimant cannot decide the appeal. Verify uncertain publications directly in the source system. A restart interrupts transient work without replay. Only use fictional, de-identified examples for public counterexamples.
+
+## Learning feedback and family links
+
+A school teacher must verify guardianship under the school's policy before issuing a code to a designated parent account. Keep the code private. The API binds the code to that account and child, checks expiry and active membership, and rechecks the binding on each request. A revoked link closes subsequent access to the affected child. The parent's dashboard and record questions use authorized projections. The student AI review is an editable draft in the existing model interface. Sending it uses the selected model's data-handling terms. A model cannot mark a learning outcome verified or approve a rules change.

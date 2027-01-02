@@ -450,9 +450,10 @@ export async function cancel(owner: string, id: string) {
 	running.get(id)?.abort();
 	return { id, status: "cancelled" };
 }
-export async function recover() {
+export async function recover(owner?: string) {
 	const transient = ["running", "queued", "cancelling"];
 	const tasks = documentRefs({
+		owner,
 		kind: "task",
 		OR: transient.map((status) => ({
 			body: { path: "$.status", equals: status },
@@ -493,3 +494,5 @@ export async function recover() {
 		});
 	}
 }
+
+export const hasRunningTasks = () => running.size > 0;

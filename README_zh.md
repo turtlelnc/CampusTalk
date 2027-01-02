@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-**v0.6.0 · build 27010201** · 在 **CampusRelay / 交棒** 中分配班务、退回待补证据或复核申诉。教师可直接管理成员、审核提案、比较两组试行结果，无需配置模型密钥。[浏览器集成测试](docs/development.md#browser-integration)使用虚构学校。[CampusTrace Harness / 校迹明鉴](docs/campustrace.md) 负责 AI 辅助任务。
+**v0.7.0 · build 27010203** · 在 **CampusRelay / 交棒** 中分配班务、退回待补证据或复核申诉。教师可直接管理成员、审核提案、比较两组试行结果，无需配置模型密钥。[浏览器集成测试](docs/development.md#browser-integration)使用虚构学校。[CampusTrace Harness / 校迹明鉴](docs/campustrace.md) 负责 AI 辅助任务。
 
 **工程记录** · [版本变更](docs/engineering/long-run/CHANGELOG.md) · [验证结果](docs/engineering/long-run/TEST_RESULTS.md) · [创新证据](docs/aiy/INNOVATION_EVIDENCE.md) · [发布历史](https://github.com/turtlelnc/CampusTalk/releases)
 
@@ -54,6 +54,9 @@ GATEWAY=http://127.0.0.1:3001 pnpm dev:web --host 127.0.0.1 --port 5173 --strict
 - **可选集成**　教师经授权可通过 [MES-Homework](https://github.com/turtlelnc/MES-Homework)（MSH）生成练习草稿，确认后提交作业批改。[MES-MoralScore](https://github.com/turtlelnc/MES-MoralScore)（MC）工具提供只读查询，可用于起草报告。两个系统分别授权。
 - **班务与交棒（CampusRelay）**　打开「班务与交棒」（`#relay`）：七个班务模板；分派 → 接班 → 提交佐证 → 核验通过或退回需补证（负责人可「补充佐证并重新提交」），以及交接与轮换。「规则与反例」页签展示同一份扫码记录与两种入柜结果（扫码时 A07 正确、入柜变为 B01），可查看为何无法判断、把核验移到入柜时、重跑测试、查看新旧步骤；「改进与交接」走提案 → 两轮不同成员组试行 → 采纳；「班级积分」为四类账本，按类型要求对应引用（已完成班务、提案、试行+依据、规则版本+目标），冲正采用追加负值并在汇总中与原始流水相抵。班主任/管理员无需成员记录也按班主任解析，学生只接触获授权任务；反例样例区分公开样例与班级记录（跨班、跨校不可读写）。
 - **可核对记录**　版本、审查修复与测试数字均记录在 [docs/aiy/STATUS.md](docs/aiy/STATUS.md)，脱敏截图在 [docs/assets/relay](docs/assets/relay/)。
+
+- **学习反馈。** 在 `#learning` 预览并发布三方反馈。学生仅处理自己的重做和复习事项。经校方核验并绑定的家长可查看孩子进展、教师通知与事实来源。[v0.7.0 版本说明](docs/aiy/RELEASE_v0.7.0.md)
+- **班级实验场。** 在**班务与交棒 → 班级实验场**中对照虚构任务的负担和反例，经核验后提交规则改进提案。
 
 ![CampusRelay 对照视图：同一份扫码记录与两种入柜结果，高亮 A07 在入柜时变为 B01。图中为虚构数据。](docs/assets/relay/compare-181.png)
 

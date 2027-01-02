@@ -107,3 +107,9 @@ curl http://127.0.0.1:3001/api/v1/health
 | [MES-Homework](https://github.com/turtlelnc/MES-Homework/tree/34af5ce6e4a4f468d41a917653f282cc1c15014f) | 按已复核明细和稳定学生标识核对错题统计 |
 | [MES-MoralScore](https://github.com/turtlelnc/MES-MoralScore/tree/bba4fd631f5e3cb79ccaf4f6df12760af1dcad7c) | 按学校和班级核对行为概况及授权学生记录 |
 | [Codex.cpp](https://github.com/turtlelnc/Codex.cpp/tree/41a95cc500b8b28b16631a42181b413cf02bf31a) | 工具参数流、上下文预算与执行轮次 |
+
+## v0.7.0 单机验证
+
+生产环境使用 `NODE_ENV=production`、HTTPS 来源、专用 MySQL 用户和相互独立的会话及加密密钥。原生部署可用 `CT_BIND_HOST=127.0.0.1` 在反向代理后运行 API。启动完成后，`GET /api/v1/health` 检查 MySQL；依赖不可用时返回 503。由服务管理器向 API 发出 SIGTERM 可停止接收新请求、结束 SSE 并在限时内等待任务与数据库连接关闭。重启后需先核验状态不明的外部写入。
+
+[单机验证](capacity.md)记录测试库、负载、目标规格、恢复演练和数据解读方式。[Rust 运维说明](rust.md)说明如何构建及部署 Wasm、用影子模式对比结果，以及通过 `RELAY_COMPUTE=ts` 恢复 TypeScript 路径。发布前备份库和加密密钥。[v0.7.0 升级与降级说明](aiy/RELEASE_v0.7.0.md)

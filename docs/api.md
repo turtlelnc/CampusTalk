@@ -162,3 +162,15 @@ Send an optional stable `client_request_id` on duty, proposal and trial creation
 Duty verification records the optional note in the task payload as `reviewNote` and in its event as `note`. Earlier records can lack the field. A class member can see the feedback associated with their authorized task. Keep private staff notes out of this field.
 
 For document lists use the exact `next_cursor` from the previous page. A foreign, removed or no-longer-pending anchor can yield 400. Start a fresh traversal in that case. The server orders by creation timestamp and ID in the same direction, reads a bounded batch at a time and skips tombstones. The existing envelope is unchanged.
+
+## Learning feedback
+
+Use `GET /learning/workspace` for the signed-in user's available classes or active family links. A school administrator provisions a student or parent via `POST /learning/accounts`. A class teacher confirms the guardian relationship in the school's process before `POST /classes/{id}/learning/invite`. The designated parent alone can accept the unexpired code at `POST /learning/accept`. Either a class teacher or the linked parent can revoke the binding using its current revision.
+
+Class teachers use `POST /classes/{id}/learning/preview` with a manual or authorized MSH source, selected students and role-specific notes. Publish the identical reviewed draft and preview receipt with a `client_request_id` at `/classes/{id}/learning/publish`. A replay returns the original publication. If the source, recipients, active links or base version changed, review a new preview before retrying. Supply `replaces` to supersede an earlier version of the same source.
+
+`GET /classes/{id}/learning` paginates the role projection. Students see only their own deliveries. Parents supply the linked `childId`. `POST /classes/{id}/learning/ask` uses that same scope and bounded records. The server selects the intent and evidence without sending the question to a model. Acknowledgement records a student or a parent's own receipt. Learning actions use the current recipient revision and a request ID. The learning state machine and a teacher's explicit assessments control verification. See the [OpenAPI document](../packages/contracts/openapi.yaml) for request and response schemas.
+
+## Rule simulation
+
+`POST /classes/{id}/twin` compares a versioned rule with a structured candidate using a fictional plan. It returns scheduling, workload, verification, projected points and uncertainty. This operation is read-only. Teachers can list versions at `GET /classes/{id}/rules/history`, submit a verified candidate to the ordinary proposal and trial workflow, or restore an eligible old version with `POST /classes/{id}/rules/rollback`. Rollback creates a version and audit record in the class transaction.

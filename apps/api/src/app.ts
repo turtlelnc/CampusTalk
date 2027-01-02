@@ -1,4 +1,5 @@
 import { createAccount } from "./school.js";
+import { readiness } from "./operations.js";
 import express, { type ErrorRequestHandler } from "express";
 import { randomBytes } from "node:crypto";
 import { parse } from "cookie";
@@ -25,6 +26,7 @@ import { filesRoutes } from "./http/files.js";
 import { tasksRoutes } from "./http/tasks.js";
 import { catalogRoutes } from "./http/catalog.js";
 import { spacesRoutes } from "./http/spaces.js";
+import { learningRoutes } from "./http/learning.js";
 import { relayRoutes } from "./http/relay.js";
 function profile(u: User) {
 	return {
@@ -85,8 +87,9 @@ export function app() {
 	});
 	api.use(express.json({ limit: "128kb" }));
 	api.use("/api/v1", router);
+	const ready = readiness(() => db.$queryRaw`SELECT 1`);
 	router.get("/health", async (_req, res) => {
-		await db.$queryRaw`SELECT 1`;
+		check(await ready(), 503);
 		ok(res, { status: "ok" });
 	});
 	const accessLimit = rateLimit({
@@ -135,7 +138,7 @@ export function app() {
 			include: { user: true },
 		});
 		check(session?.user.active, 401);
-		permit(session.user, "tasks:read:own");
+		permit(session.user, session.user.role === "PARENT" ? "family:read:bound" : "tasks:read:own");
 		res.locals.user = session.user;
 		res.locals.hash = hash;
 		next();
@@ -151,6 +154,12 @@ export function app() {
 		await db.session.deleteMany({ where: { hash: res.locals.hash } });
 		res.clearCookie("ct", cookie);
 		return {};
+	});
+	learningRoutes(apiRoutes);
+	// Family accounts have no general assistant, connectors, files or class routes.
+	router.use((_req, res, next) => {
+		check(res.locals.user.role !== "PARENT", 403);
+		next();
 	});
 	schoolRoutes(apiRoutes);
 	catalogRoutes(apiRoutes);

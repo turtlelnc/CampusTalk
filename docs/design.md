@@ -61,3 +61,9 @@ The 「同一份记录，两种结果」 view keeps the shared scan record on to
 [Tokens](../apps/web/src/tokens.css) define shared foreground, surface, border and focus colors across appearances. Keep the login illustration decorative. At phone widths place the language and account controls on their own line below the image. The primary sidebar is collapsible. Tab reaches the skip link, arrow keys move between class tabs, Escape dismisses a dialog and focus returns to its opener. Retain form input on recoverable failures and discard class-specific drafts on a class switch. Use a persistent local-test indicator for fictional fixtures.
 
 [Sign-in](assets/login-v060.png) · [Workspace](assets/home-v060.png) · [Rule comparison](assets/rules-v060.png) · [Narrow dark ledger](assets/mobile-points-v060.png). These Chromium captures use fictional data. Test phone, keyboard, reduced motion, contrast and translated labels again on each changed surface.
+
+## Learning and rule simulation
+
+The publication dialog shows the recipient list and three projections before confirmation. The learning dashboard keeps progress, the next action and source evidence together. A student sees unread deliveries by class and stays in the selected class after marking a record read. The parent dashboard puts teacher notices above record questions. Source details and learning history use native disclosure controls.
+
+Browser fixtures exercise Escape and focus return, keyboard switching in the class tablist, narrow dark and reduced-motion layouts, and Simplified Chinese, Traditional Chinese and English interface labels. The screenshots use fictional accounts. [Teacher preview](assets/v0.7.0/teacher-preview.png) · [Student review](assets/v0.7.0/student-review.png) · [Parent dashboard](assets/v0.7.0/parent-dashboard.png) · [Class simulator](assets/v0.7.0/class-simulator.png)

@@ -1,7 +1,10 @@
 import { type User, Prisma } from "@prisma/client";
 import { db, check, json, audit } from "../core.js";
-import { metrics, type Step } from "./rule.js";
-import { all181, targetIds } from "./cases.js";
+import { targetIds } from "./cases.js";
+import { appendVersion, currentRule } from "./governance-store.js";
+import { diffRules, proposalRule, reviewRule } from "./governance.js";
+import { simulate } from "./twin-engine.js";
+import { governedRule, twinPlan } from "../../../../packages/contracts/src/twin.js";
 import { isTeacherRole, role, writeClass, creation, userIdsOf } from "./access.js";
 import { templateById, activeRule } from "./rule-store.js";
 import * as c from "./contracts.js";
@@ -11,24 +14,21 @@ export async function proposeImprovement(user: User, classId: string, input: unk
 	await role(user, classId);
 	const body = c.proposalCreate.parse(input);
 	const current = await activeRule(user, classId, body.template);
-	const candidate = c.ruleSchema.parse(body.candidate);
-	check(candidate.template === body.template, 422);
-	const targetItems = body.targetItems?.length ? body.targetItems : targetIds();
-	const items = all181(targetItems);
-	const m = metrics(candidate, items);
-	const costBefore = current.rule.steps.reduce((n: number, s: Step) => n + s.manualMinutes, 0);
-	const costAfter = candidate.steps.reduce((n: number, s: Step) => n + s.manualMinutes, 0);
+	const inputRule = governedRule.parse(body.candidate);
+	check(inputRule.template === body.template, 422);
+	const plan = twinPlan.optional().parse(body.expectedBenefit?.twin);
+	if (plan) check(body.expected_version !== undefined, 422, "BASE_VERSION_REQUIRED");
+	const candidate = plan ? inputRule : proposalRule(current.rule, inputRule);
+	const targetItems = body.template === "equipment-return" ?
+		(body.targetItems?.length ? body.targetItems : targetIds()) : [];
+	const twin = plan ? simulate(current.rule, current.version, candidate, plan, targetItems) : undefined;
+	const review = twin?.after.review ?? reviewRule(candidate, current.rule, targetItems);
 	const diff = {
-		removed: current.rule.steps
-			.filter((s: Step) => !candidate.steps.some((x) => x.id === s.id))
-			.map((s) => s.id),
-		added: candidate.steps
-			.filter((s: Step) => !current.rule.steps.some((x) => x.id === s.id))
-			.map((s) => s.id),
-		minutesBefore: costBefore,
-		minutesAfter: costAfter,
+		...diffRules(current.rule, candidate),
 		targetItems,
-		verification: m,
+		verification: review.verification,
+		review,
+		twin,
 	};
 	return writeClass(user, classId, async (tx) => {
 		const request = await creation(tx, user, classId, "proposal", body);
@@ -40,6 +40,8 @@ export async function proposeImprovement(user: User, classId: string, input: unk
 			where: { classId, template: body.template, status: "active" },
 		});
 		check((active?.version ?? 0) === current.version, 409, "RULE_CHANGED");
+		if (body.expected_version !== undefined)
+			check(body.expected_version === current.version, 409, "RULE_CHANGED");
 		const proposal = await tx.improvementProposal.create({
 			data: {
 				id: request.id,
@@ -60,7 +62,10 @@ export async function proposeImprovement(user: User, classId: string, input: unk
 				createdBy: user.id,
 			},
 		});
-		await audit(tx, user.id, proposal.id, "relay.proposal.created", { classId });
+		await audit(tx, user.id, proposal.id, "relay.proposal.created", {
+			classId, template: body.template, baseVersion: current.version,
+			issues: review.issues, model: twin?.model,
+		});
 		return proposalView(proposal);
 	});
 }
@@ -133,19 +138,23 @@ export async function proposalTransition(
 			403,
 		);
 		if (body.expected_revision !== undefined) check(body.expected_revision === p.revision);
-		if (body.status === "trial" || body.status === "adopted") {
-			const active = await tx.workflowRule.findFirst({
-				where: { classId, template: p.template, status: "active" },
-			});
-			check((active?.version ?? 0) === p.originalVersion, 409, "RULE_CHANGED");
-		}
 		check(transitions[p.status].includes(body.status), 409, "INVALID_TRANSITION");
-		if (body.status === "trial" || body.status === "adopted") {
-			const candidate = c.ruleSchema.parse(p.candidate);
+		const gate = ["trial", "pending_settlement", "adopted"].includes(body.status);
+		const active = gate ? await currentRule(tx, classId, p.template) : undefined;
+		const inputRule = active ? governedRule.parse(p.candidate) : undefined;
+		const candidate = active && inputRule && !(p.diff as {review?:unknown}).review
+			? proposalRule(active.rule, inputRule) : inputRule;
+		if (active && candidate) {
+			check(active.version === p.originalVersion, 409, "RULE_CHANGED");
 			check(candidate.template === p.template, 422);
 			const targets = (p.diff as { targetItems?: string[] }).targetItems;
-			const m = metrics(candidate, all181(targets));
-			check(m.misplace === 0, 409, "UNSAFE_RULE");
+			const review = reviewRule(candidate, active.rule, targets);
+			check(!review.issues.length, 409, "UNSAFE_RULE");
+			const plan = twinPlan.optional().parse((p.expectedBenefit as {twin?: unknown} | null)?.twin);
+			if (plan) {
+				const report = simulate(active.rule, active.version, candidate, plan, targets);
+				check(report.netMinutes !== null, 409, "INCOMPLETE_PLAN");
+			}
 		}
 		if (body.status === "pending_settlement" || body.status === "adopted") {
 			const trials = await tx.trialRun.findMany({
@@ -156,39 +165,32 @@ export async function proposalTransition(
 			const groups = new Set(trials.map((t) => t.groupLabel));
 			check(groups.size >= 2, 409, "SAME_GROUP_REPEATED");
 			const roster = await tx.classMember.findMany({
-				where: { classId },
+				where: { classId, active: true, user: {active:true, schoolId:user.schoolId},
+					OR:[{untilAt:null},{untilAt:{gt:new Date()}}] },
 				select: { id: true, userId: true },
 			});
-			const memberSets = trials.map((t) => userIdsOf(roster, t.memberIds as string[]).join(","));
-			check(new Set(memberSets).size >= 2, 409, "SAME_MEMBERS");
+			const memberSets = trials.map((t) => userIdsOf(roster, t.memberIds as string[]));
+			check(!memberSets.flat().includes(p.createdBy), 409, "SELF_VERIFICATION");
+			check(!memberSets.flat().some((id) => id.startsWith("removed:")), 409, "INACTIVE_MEMBER");
+			check(memberSets.some((set, i) => memberSets.some((other,j) =>
+				trials[i].groupLabel !== trials[j].groupLabel && other.every((id) => !set.includes(id))
+			)), 409, "SAME_MEMBERS");
+			for (const trial of trials) {
+				const evidence = trial.evidence as { efforts?: c.EffortBody[]; original?: c.EffortBody[] };
+				const independence = trial.independent as { valid?: boolean; helpRequested?: boolean; teacherInvolvement?: boolean; substitutions?: string[] };
+				check(independence.valid && !independence.helpRequested && !independence.teacherInvolvement &&
+					!independence.substitutions?.length, 409, "NOT_INDEPENDENT");
+				check([evidence.original, evidence.efforts].every((rows) =>
+					rows?.length && rows.every((r) => r.end > r.start && r.person.trim())), 409, "MISSING_EVIDENCE");
+			}
 			check(
 				!(await tx.trialRun.count({ where: { proposalId, status: { in: ["running", "assigned"] } } })),
 				409,
 				"OPEN_TRIALS",
 			);
 		}
-		if (body.status === "adopted") {
-			const candidate = c.ruleSchema.parse(p.candidate);
-			await tx.workflowRule.updateMany({
-				where: { classId, template: p.template, status: "active" },
-				data: { status: "superseded" },
-			});
-			const latest = await tx.workflowRule.findFirst({
-				where: { classId, template: p.template },
-				orderBy: { version: "desc" },
-			});
-			await tx.workflowRule.create({
-				data: {
-					classId,
-					template: p.template,
-					version: (latest?.version ?? 0) + 1,
-					title: candidate.title,
-					body: json(candidate),
-					status: "active",
-					createdBy: user.id,
-				},
-			});
-		}
+		if (body.status === "adopted" && active && candidate)
+			await appendVersion(tx, user, classId, active.saved, candidate, { proposalId: p.id });
 		const updated = await tx.improvementProposal.update({
 			where: { id: proposalId },
 			data: { status: body.status, revision: { increment: 1 } },

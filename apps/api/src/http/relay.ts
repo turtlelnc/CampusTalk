@@ -27,6 +27,10 @@ export function relayRoutes({ route }: Routes) {
 	);
 	route("post", "/classes/:id/rules", (u, id, req) => relay.saveRule(u, id, req.body));
 
+	route("get", "/classes/:id/rules/history", (u, id, req) => relay.history(u, id, req.query));
+	route("post", "/classes/:id/rules/rollback", (u, id, req) => relay.rollback(u, id, req.body));
+	route("post", "/classes/:id/twin", (u, id, req) => relay.twin(u, id, req.body));
+
 	// 班务任务
 	route("get", "/classes/:id/tasks", (u, id, req) =>
 		relay.listTasks(u, id, req.query as Record<string, unknown>),

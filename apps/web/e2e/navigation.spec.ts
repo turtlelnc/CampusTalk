@@ -19,9 +19,9 @@ test("mobile drawer hides the background and gives keyboard focus back", async (
   const tasks = page.getByRole("tab").first();
   await tasks.focus();
   for (const [key, title] of [
-    ["End", "班级积分"],
+    ["End", "班级实验场"],
     ["ArrowRight", "今日班务"],
-    ["ArrowLeft", "班级积分"],
+    ["ArrowLeft", "班级实验场"],
     ["Home", "今日班务"],
   ]) {
     await page.keyboard.press(key);
@@ -41,6 +41,42 @@ test("mobile drawer hides the background and gives keyboard focus back", async (
         .evaluate((el) => el.scrollWidth <= el.clientWidth),
     ).toBe(true);
   }
+  await page.getByRole("tab", { name: "班级实验场" }).click();
+  await page.getByRole("button", { name: "运行模拟" }).click();
+  await expect(page.getByRole("region", { name: "模拟对照" })).toBeVisible();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "125%";
+  });
+  expect(
+    await page
+      .locator("main")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
+});
+test("the simulator's English results reflow with enlarged text on mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.addInitScript(() =>
+    localStorage.setItem("campustalk.language", "en-US"),
+  );
+  await page.goto("/#relay");
+  await page.getByRole("tab", { name: "Class simulator", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Run simulation", exact: true })
+    .click();
+  await expect(
+    page.getByRole("region", { name: "Simulation comparison" }),
+  ).toBeVisible();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "125%";
+  });
+  expect(
+    await page
+      .locator("main")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).toBe(true);
 });
 test("browser history returns to the draft and a failed verification read can be retried", async ({
   page,

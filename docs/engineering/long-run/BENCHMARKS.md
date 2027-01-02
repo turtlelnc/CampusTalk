@@ -25,3 +25,35 @@ Same page benchmark after resuming the isolated server. One repeat with the v0.5
 ### v0.6.0 bundles
 
 Vite build on 86e3dc9. Entry script 463.17 kB (153.59 gzip), main CSS 24.29 kB (6.66 gzip). Additional loads include Relay 44.96 kB JS (13.54 gzip) and 8.67 kB CSS (2.07 gzip), Trace 16.36 kB (6.08 gzip). Measurements compare the HTML entry, exclude later chunks and do not measure interaction time. Initial task rendering is progressive. The browser can still traverse multiple pages for global search. No population-scale latency claim.
+
+## v0.7.0 continuation · 708678f
+
+Linux x86_64, Intel Xeon Platinum 8573C, cgroup quota 2 CPUs and 8 GiB, Node 24.22.3. The compiled API and locked 1.101.0 Rust/Wasm artifact use fictional data. This is one run on the Cloud host. The 1×1, 2×2 and 2×4 profiles require a separately constrained runtime.
+
+`node scripts/bench-rust.mjs` warmed each mode five times. It required matching reports and verified that the worker entered the requested mode. Ranking timings include data packing and output validation in the Wasm path. Worker timings include verification and transport. P95 is nearest rank.
+
+| Batch | Samples per mode | Scenario pairs | TS ranking P95 | Wasm ranking P95 | TS worker P95 | Shadow worker P95 | Wasm worker P95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Equipment fixture, 181 cases | 100 | 12 | 0.1223 ms | 0.2752 ms | 15.4329 ms | 3.3785 ms | 4.2328 ms |
+| Dense fixture, 400 cases | 50 | 40,000 | 62.8422 ms | 0.8100 ms | 92.8855 ms | 135.9532 ms | 11.7821 ms |
+
+The Wasm file was 19,739 bytes, the first Wasm load took 32.09 ms and peak Node process RSS was 282,400 KiB. The dense batch benefits from the bounded Rust bitset implementation. The standard case ranking is sub-millisecond in either mode, and the complete worker timings come from one run in a shared environment. TypeScript remains the default and Rust is opt-in.
+
+### Loopback API capacity
+
+`node scripts/capacity.mjs` used MySQL 8.4.13, pool limit 5, 8 concurrent clients, 96 warm-up requests, six authenticated routes, and a fixture of 30 users, 1 class, 60 duties and 500 task documents with 2 KiB details. The 60-second sample completed 14,219 requests at 236.77 requests/s with zero failures. P50, P95 and P99 were 29.72, 67.37 and 99.49 ms.
+
+| Route | Requests | P95 |
+| --- | ---: | ---: |
+| Current session identity | 2,370 | 40.80 ms |
+| Class list | 2,371 | 52.96 ms |
+| Class details | 2,372 | 78.63 ms |
+| Class duties | 2,370 | 71.36 ms |
+| Task page | 2,368 | 53.12 ms |
+| Session title write | 2,368 | 74.23 ms |
+
+Sampled peak API RSS was 297,832 KiB. API process CPU was 65.82 CPU-seconds and MySQL reported up to six global connections. These results cover only the named loopback routes and fixture workload on the 8 GiB host.
+
+### SSE and restart
+
+`node scripts/soak.mjs` opened eight streams for 60 ticks on the same profile. It received 480 ordered events and exercised 118 reconnects. The graceful drain took 325 ms and the two scoped restarts took 655 and 644 ms. The harness marked four tasks interrupted, quarantined two uncertain writes, rejected four renewed approvals, preserved the existing receipt, returned 410 for the expired cursor and recorded zero duplicate terminal events. API peak RSS was 116,916 KiB. The short sample is a recovery regression and leaves long-duration stability unverified.

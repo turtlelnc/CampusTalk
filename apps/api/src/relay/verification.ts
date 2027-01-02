@@ -2,7 +2,7 @@ import * as c from "./contracts.js";
 import { metrics } from "./rule.js";
 import { templates } from "./templates.js";
 import { all181, first169, targetIds, binaryRules, demoTwist } from "./cases.js";
-import { findCounterexamples, enumerateCandidates, evaluateEdit } from "./optimize.js";
+import { findCounterexamples, enumerateCandidates, evaluateEdit, type RankPairs } from "./optimize.js";
 
 export function templateList() {
 	return templates.map((t) => ({
@@ -24,7 +24,12 @@ export function templateList() {
 
 // 运行验证：169/181 例、反例、候选简化。演示视图与引擎共用同一实现。
 export function verification(input: unknown) {
-	const body = c.verifyInput.parse(input);
+	return verifyParsed(c.verifyInput.parse(input));
+}
+
+export type VerificationInput = ReturnType<typeof c.verifyInput.parse>;
+
+export function verifyParsed(body: VerificationInput, rank?: RankPairs) {
 	const rule = body.rule;
 	const set = body.set ?? "all181";
 	const items = body.customScenarios?.length
@@ -33,7 +38,7 @@ export function verification(input: unknown) {
 			? first169(body.targetItems?.length ? body.targetItems : targetIds())
 			: all181(body.targetItems?.length ? body.targetItems : targetIds());
 	const m = metrics(rule, items);
-	const { pairs } = findCounterexamples(rule, items, 12);
+	const { pairs } = findCounterexamples(rule, items, 12, rank);
 	const { edits, checked, of, note } = enumerateCandidates(
 		rule,
 		Math.min(64, Math.max(1, Math.floor(16000 / items.length))),
@@ -76,9 +81,11 @@ export function demoOverview() {
 		]),
 	);
 	const twist = demoTwist(target);
+	const equipment = templates.find((t) => t.id === "equipment-return");
+	if (!equipment) throw new Error("UNKNOWN_TEMPLATE");
 	return {
 		target,
-		flow: templates.find((t) => t.id === "equipment-return")!.defaultRule,
+		flow: equipment.defaultRule,
 		rules: Object.entries(rules).map(([label, rule]) => ({ label, rule })),
 		summary,
 		twist: { normal: twist.normal, abnormal: twist.abnormal },

@@ -2,9 +2,52 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { stringify } from "yaml";
 import { z } from "zod";
 import * as c from "./shared.js";
+import {
+	twinInputs,
+	twinResponses,
+	twinQueries,
+	twinGets,
+} from "../../../packages/contracts/src/twin.js";
+import {
+	learningInputs,
+	learningResponses,
+	learningQueries,
+	learningGets,
+} from "../../../packages/contracts/src/learning.js";
+const allInputs: Record<string, z.ZodType> = {
+	...c.inputs,
+	...learningInputs,
+	...twinInputs,
+};
+// OpenAPI resolves references at the document root. Hoist Zod's recursive
+// definitions into components before embedding any schema inside a response.
+const definitions: Record<string, unknown> = {};
 const json = (x: z.ZodType) => {
-	const { $schema: _, ...data } = z.toJSONSchema(x);
-	return data;
+	const { $schema: _, $defs, ...data } = z.toJSONSchema(x);
+	if (!$defs) return data;
+	const names = new Map<string, string>();
+	for (const key of Object.keys($defs))
+		names.set(
+			"#/$defs/" + key,
+			"Recursive" + (Object.keys(definitions).length + names.size + 1),
+		);
+	function rewrite(value: unknown): unknown {
+		if (Array.isArray(value)) return value.map(rewrite);
+		if (!value || typeof value !== "object") return value;
+		return Object.fromEntries(
+			Object.entries(value).map(([k, v]) => [
+				k,
+				k === "$ref" && names.has(v)
+					? "#/components/schemas/" + names.get(v)
+					: rewrite(v),
+			]),
+		);
+	}
+	for (const [k, schema] of Object.entries($defs))
+		definitions[names.get("#/$defs/" + k)!] = rewrite(schema);
+	return Object.fromEntries(
+		Object.entries(data).map(([k, v]) => [k, rewrite(v)]),
+	);
 };
 const obj = { type: "object" },
 	str = { type: "string" },
@@ -221,6 +264,8 @@ const relayLists = new Set([
 	"relay/counter-examples",
 ]);
 const queries: Record<string, string[]> = {
+	...learningQueries,
+	...twinQueries,
 	"relay/counter-examples": ["template!", "classId"],
 	"classes/{id}/rules": ["template!"],
 	"classes/{id}/tasks": ["template", "status", "assigneeId"],
@@ -262,6 +307,8 @@ const entry = recordStatus.extend({
 });
 const totals = z.array(z.looseObject({ id: c.id, points: z.int() }));
 const relayResponses: Record<string, z.ZodType> = {
+	...learningResponses,
+	...twinResponses,
 	"get classes": room.extend({ myRole: c.memberInput.shape.role }),
 	"post classes": detail,
 	"get classes/{id}": detail,
@@ -340,7 +387,7 @@ const operations = Object.entries({
 		"files/{id}/content",
 	],
 	post: [
-		...Object.keys(c.inputs).filter((p) => !patchPaths.includes(p)),
+		...Object.keys(allInputs).filter((p) => !patchPaths.includes(p)),
 		"school/imports",
 		"auth/logout",
 		"tasks/{id}/cancel",
@@ -353,6 +400,8 @@ operations.push([
 	"get",
 	[
 		...relayLists,
+		...learningGets,
+		...twinGets,
 		"classes/{id}",
 		"relay/templates",
 		"relay/demo",
@@ -370,7 +419,7 @@ for (const [method, names] of operations) {
 			submit =
 				method === "post" &&
 				(p === "tasks" || p.endsWith("/messages") || p.endsWith("/answer"));
-		const body = ["post", "patch"].includes(method) && c.inputs[p];
+		const body = ["post", "patch"].includes(method) && allInputs[p];
 		const relayResponse = relayResponses[method + " " + p];
 		const item = relayResponse
 			? json(relayResponse)
@@ -537,6 +586,7 @@ const doc = {
 		},
 	},
 };
+Object.assign(doc.components.schemas, definitions);
 writeFileSync(
 	"../../packages/contracts/openapi.yaml",
 	stringify(doc, { aliasDuplicateObjects: false }),

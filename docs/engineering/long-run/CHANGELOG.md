@@ -13,3 +13,7 @@ Upgrade with pnpm install --frozen-lockfile, pnpm generate, pnpm contract and pn
 Split Relay domain modules, bounded document listing, unified navigation and accessible forms. Teachers can manage a class and review evidence without AI. Trial inputs, handover details and reversal checks now run in CI with fictional browser users.
 
 No new migration. Install with the frozen lockfile, generate the client, verify existing migrations, build and deploy both applications. If necessary drain writes, deploy v0.5.1 (c7cb274) and retain the database. The older UI ignores the optional verification note. Keep audit rows and assess pending upstream requests before restarting workers. Remaining limits include full search-page traversal and lack of real classroom feedback.
+
+## v0.7.0 · build 27010203 · draft PR #25
+
+The continuation completes the learning preview and publication UI, verified family linking, role dashboards, student review and the class simulator entry point. It adds multi-class unread delivery, current-account checks for student review tools, live browser test coverage, linked screenshots and Rust CI checks. See the [release notes](../../aiy/RELEASE_v0.7.0.md) and [verification log](TEST_RESULTS.md).

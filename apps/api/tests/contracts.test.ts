@@ -157,3 +157,20 @@ test.each(["openai", "deepseek", "qwen", "compatible"])(
 		}
 	},
 );
+
+test("every embedded OpenAPI schema points to a registered component", () => {
+	const doc = parse(
+		readFileSync("../../packages/contracts/openapi.yaml", "utf8"),
+	);
+	const references = [...JSON.stringify(doc).matchAll(/"\$ref":"([^"]+)"/g)];
+	expect(references.length).toBeGreaterThan(20);
+	for (const [, reference] of references) {
+		expect(reference).toMatch(/^#\/components\/schemas\/[\w-]+$/);
+		expect(doc.components.schemas[reference.split("/").at(-1)!]).toBeDefined();
+	}
+	expect(
+		doc.paths["/classes/{id}/learning/{eventId}/actions"].post.requestBody
+			.required,
+	).toBe(true);
+	expect(doc.paths["/classes/{id}/rules/history"].get).toBeDefined();
+});

@@ -30,7 +30,10 @@ export function Modal({
     };
   }, []);
   return (
-    <dialog aria-labelledby={id} ref={ref} onCancel={close}>
+    <dialog aria-labelledby={id} ref={ref} onCancel={(event) => {
+      event.preventDefault();
+      close();
+    }}>
       <header>
         <h2 id={id}>{title}</h2>
         <button aria-label={tr("关闭")} onClick={close}>

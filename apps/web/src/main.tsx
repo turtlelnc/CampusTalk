@@ -23,6 +23,7 @@ import {
   Layers,
   MessageCircle,
   Trash2,
+  BookOpenCheck,
   Handshake,
   Award,
 } from "lucide-react";
@@ -55,6 +56,7 @@ const Workbench = lazy(async () => ({
 }));
 import { Chat, type Draft } from "./Chat";
 import { TaskPanel } from "./Task";
+const Learning = lazy(() => import("./Learning"));
 const Relay = lazy(async () => ({ default: (await import("./Relay")).Relay }));
 const Plugins = lazy(async () => ({
   default: (await import("./Trace")).Plugins,
@@ -70,6 +72,7 @@ type Route = {
   page:
     | "空间"
     | "AI 会话"
+    | "学习反馈"
     | "任务中心"
     | "校园集成"
     | "模型提供商"
@@ -80,6 +83,7 @@ type Route = {
     | "班级积分";
   id?: string;
   sourceId?: string;
+  learningReview?: boolean;
 };
 const paths: Record<Route["page"], string> = {
   空间: "#spaces",
@@ -87,6 +91,7 @@ const paths: Record<Route["page"], string> = {
   班务与交棒: "#relay",
   班级积分: "#points",
   插件: "#plugins",
+  学习反馈: "#learning",
   任务中心: "#tasks",
   "MSH 作业": "#msh",
   "MC 德育": "#mc",
@@ -182,11 +187,13 @@ function App() {
           <Login refresh={reset} />
         ) : user.data ? (
           <Suspense fallback={<p role="status">{tr("加载中…")}</p>}>
-            <Workspace
-              student={user.data.role === "STUDENT"}
-              user={user.data.name}
-              reset={reset}
-            />
+            {user.data.role === "PARENT" ?
+              <Learning key={user.data.id} role="parent" user={user.data.name} reset={reset} /> :
+              <Workspace key={user.data.id}
+               student={user.data.role === "STUDENT"}
+               user={user.data.name}
+               reset={reset}
+              />}
           </Suspense>
         ) : undefined}
       </Load>
@@ -213,7 +220,7 @@ function Workspace({
   const menuRef = useRef<HTMLElement>(null);
   const [version, update] = useState(0);
   const refresh = useCallback(() => update((n) => n + 1), []);
-  const [route, select] = useState<Route>(initialRoute),
+  const [route, select] = useState<Route>(() => student && !location.hash ? {page:"学习反馈"} : initialRoute()),
     [menu, toggle] = useState(false),
     [dialog, prompt] = useState<"" | "重命名" | "创建空间" | "删除会话">(""),
     [newTask, follow] = useState<Task>();
@@ -434,6 +441,9 @@ function Workspace({
             <Workflow />
             {tr("任务中心")}
             {!!active.length && <small>{active.length}</small>}
+          </button>
+          <button aria-current={route.page==="学习反馈"?"page":undefined} onClick={()=>go({page:"学习反馈"})}>
+            <BookOpenCheck />{tr("学习反馈")}
           </button>
           <button
             aria-current={route.page === "班务与交棒" ? "page" : undefined}
@@ -669,6 +679,7 @@ function Workspace({
                 }
                 key={nonce}
                 sid={route.id}
+                learningReview={route.learningReview}
                 seed={
                   source ? tr("关于「") + spaceLabel(source) + tr("」，") : ""
                 }
@@ -676,6 +687,18 @@ function Workspace({
                   if (id !== route.id) go({ page: "AI 会话", id });
                 }}
                 {...live}
+              />
+            ) : route.page==="学习反馈" ? (
+              <Learning role={student ? "student" : "teacher"} user={user} reset={reset}
+                revision={version}
+                review={student ? (topic) => {
+                  if (!drafts.has("learning-review"))
+                    drafts.set("learning-review", {
+                      text: tr("请围绕以下知识点帮我复习。先提一个问题，等我回答后再给提示。") + "\n" + topic,
+                      files: [], effort: "",
+                    });
+                  go({ page: "AI 会话", learningReview: true });
+                } : undefined}
               />
             ) : route.page === "班务与交棒" || route.page === "班级积分" ? (
               <Relay
