@@ -21,3 +21,7 @@ Node 24, loopback isolated MySQL. The script in scripts/bench-pages.mjs measures
 ### v0.6.0 pagination
 
 Same page benchmark after resuming the isolated server. One repeat with the v0.5.1 build produced 124.03 ms P95 at 362800 KiB peak. With database pagination, three runs took 645, 519 and 666 ms total for 160 requests each. P95 values were 25.53, 20.81 and 31.75 ms, with process peaks of 215196, 213908 and 215236 KiB. No failed requests. Retain the bounded query. These numbers include the local client. They do not include school traffic or measure end-to-end UI latency.
+
+### v0.6.0 bundles
+
+Vite build on 86e3dc9. Entry script 463.17 kB (153.59 gzip), main CSS 24.29 kB (6.66 gzip). Additional loads include Relay 44.96 kB JS (13.54 gzip) and 8.67 kB CSS (2.07 gzip), Trace 16.36 kB (6.08 gzip). Measurements compare the HTML entry, exclude later chunks and do not measure interaction time. Initial task rendering is progressive. The browser can still traverse multiple pages for global search. No population-scale latency claim.

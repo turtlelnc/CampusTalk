@@ -2,7 +2,7 @@
 
 English | [简体中文](README_zh.md)
 
-**v0.5.1 · build 27010103** · Builds on [CampusTrace Harness](docs/campustrace.md) with **CampusRelay**: a duty workspace (today's duties, handover, help requests, verification), a restricted rule and 181-case counterexample engine, the “One record, two outcomes” comparison view, a proposal → trial → adoption state machine, a four-kind collaboration points ledger and net-benefit accounting. See [docs/aiy/STATUS.md](docs/aiy/STATUS.md) for status and [docs/aiy/RELEASE_v0.5.0.md](docs/aiy/RELEASE_v0.5.0.md) for upgrade notes.
+**v0.6.0 · build 27010201** · Use **CampusRelay** to assign a duty, return incomplete evidence and review an appeal. Teachers can manage members, review a proposed rule and compare two trial groups without a model key. [Browser checks](docs/development.md#browser-integration) use a fictional school. [CampusTrace Harness](docs/campustrace.md) handles assisted tasks.
 
 **Current engineering records** · [Version history](docs/engineering/long-run/CHANGELOG.md) · [Verification](docs/engineering/long-run/TEST_RESULTS.md) · [Evidence](docs/aiy/INNOVATION_EVIDENCE.md) · [Release history](https://github.com/turtlelnc/CampusTalk/releases)
 

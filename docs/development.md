@@ -145,3 +145,7 @@ or breaking changes. Document any migration in the release notes.
    record the exact commands, their real results, skipped checks and review
    fixes. Current checkpoints and benchmark records are in [long-run](engineering/long-run/CURRENT_STATE.md). The v0.5.0 tag history is in
    [RELEASE_v0.5.0.md](aiy/RELEASE_v0.5.0.md).
+
+## Browser integration
+
+Run `pnpm e2e` for the in-browser mock. Run `pnpm e2e:live` separately after migrating a local MySQL 8.4 database named `campustalk_test`. The latter starts Express on 127.0.0.1 port 3282 and Vite on port 5282. Do not start existing servers on those ports. Install Chromium with `pnpm --filter @campustalk/web exec playwright install chromium`. To use a local binary, set `CHROMIUM_PATH`. Each run creates a fictional school and distinct test logins with a random per-run password. Keep this database disposable. Rows remain for investigation. The fixtures use no model, MSH or MC credentials. The [tests](../apps/web/live) cover changing membership, evidence, trial review and append-only points reversal.

@@ -110,3 +110,7 @@
 ## v0.5.1 起的复核
 
 见[测试日志](../engineering/long-run/TEST_RESULTS.md)与[创新验证记录](INNOVATION_EVIDENCE.md)。本地隔离 MySQL、浏览器模拟网关、真实上游源码联调和真实学校调研分别标记。
+
+## v0.6.0 复测
+
+运行 `pnpm e2e` 得到 25 个 Mock 用例通过，`pnpm e2e:live` 得到 3 个 Express 与 MySQL 用例通过。两组虚构试行各从 14 降至 10 人分钟，合计 8 人分钟，仅验证核算与界面。未采集使用者反馈。详见[验证日志](../engineering/long-run/TEST_RESULTS.md)。

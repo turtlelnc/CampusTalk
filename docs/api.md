@@ -156,3 +156,9 @@ All routes are relative to `/api/v1` and require a session plus the usual CSRF h
 ### Class writes and retries
 
 Send an optional stable `client_request_id` on duty, proposal and trial creation. The server scopes it by account, school, class and operation, and checks the normalized request on reuse. Replaying an unchanged request returns the existing resource. A conflicting payload returns 409. Use `expected_revision` for task actions and proposal transitions and refresh on conflict. Class detail includes `myMemberId` (empty for an administrator without an assignment identity). Only the current assignee or class teaching staff can read a duty. Teacher status requires the corresponding account type. Only the author or teaching staff may submit a proposal for approval. Staff record trial evidence and decide subsequent transitions.
+
+## v0.6.0 compatible refinements
+
+Duty verification records the optional note in the task payload as `reviewNote` and in its event as `note`. Earlier records can lack the field. A class member can see the feedback associated with their authorized task. Keep private staff notes out of this field.
+
+For document lists use the exact `next_cursor` from the previous page. A foreign, removed or no-longer-pending anchor can yield 400. Start a fresh traversal in that case. The server orders by creation timestamp and ID in the same direction, reads a bounded batch at a time and skips tombstones. The existing envelope is unchanged.

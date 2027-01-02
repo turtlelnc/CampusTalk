@@ -7,3 +7,9 @@ The starting release v0.5.0 points at 08792b5a7e1481089597419ea235d1a3f8ba12059e
 Based on main 2eebf6e. Class writes now serialize role changes, duty actions, trial creation and ledger decisions. Client request ids protect retries. Reversals are linked entries, balances use the whole ledger and student history is scoped. Recovery uses bounded pages, verifies uncertain external writes manually and ends blocked SSE connections. Class PATCH no longer resets an omitted timezone. Generated OpenAPI includes the existing Relay reads and edits. Statement of limits in [security](../../../SECURITY.md).
 
 Upgrade with pnpm install --frozen-lockfile, pnpm generate, pnpm contract and pnpm build. Verify applied migrations with Prisma before starting one instance. No new migration, infrastructure or provider required. Drain writes before reverting both application builds to 2eebf6e. Preserve the live database and audit history. Do not run older class mutations against newer balances or disputed entries. Disable writes during rollback and reconcile outstanding external publications manually.
+
+## v0.6.0 · build 27010201
+
+Split Relay domain modules, bounded document listing, unified navigation and accessible forms. Teachers can manage a class and review evidence without AI. Trial inputs, handover details and reversal checks now run in CI with fictional browser users.
+
+No new migration. Install with the frozen lockfile, generate the client, verify existing migrations, build and deploy both applications. If necessary drain writes, deploy v0.5.1 (c7cb274) and retain the database. The older UI ignores the optional verification note. Keep audit rows and assess pending upstream requests before restarting workers. Remaining limits include full search-page traversal and lack of real classroom feedback.
