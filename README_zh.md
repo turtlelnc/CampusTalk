@@ -67,7 +67,12 @@ GATEWAY=http://127.0.0.1:3001 pnpm dev:web --host 127.0.0.1 --port 5173 --strict
 
 ## 2026.12.27 V0.1.0 最初版本的路演
 
+<details>
+<summary>点击展开查看嵌入视频 (可能在 GitHub 上无法播放)</summary>
+
 <iframe src="//player.bilibili.com/player.html?isOutside=true&aid=117890124615052&bvid=BV1azmTz1EGi&cid=44994396222&p=1" scrolling="no" border="0" frameborder="no" framespacing="0" allowfullscreen="true"></iframe>
+
+</details>
 
 ## 许可证
 
