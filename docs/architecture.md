@@ -127,3 +127,23 @@ V0.5.0 adds shared class tables (`ClassRoom`, `ClassMember`, `RelayTask`, `Relay
 The learning domain uses the shared session and class membership checks. A publication stores one versioned event and one recipient record per selected student. The class transaction commits the preview-bound publication, delivery records and audit entry together. A correction records both versions and supersedes the former event. The teacher, student and parent views construct their fields from role-specific allowlists. The parent resolves a still-active family link and the child's current class membership for every feed, question and read receipt.
 
 CampusTwin uses the same governance rules and deterministic case verifier as CampusRelay. It reads an authorized baseline and runs on a fictional, bounded assignment plan. Publishing rules still requires the teacher workflow. The independent counterexample ranking worker can run TypeScript or the pinned Rust/Wasm module with bounded execution and TypeScript fallback. See [Rust execution](rust.md) and [the version notes](aiy/RELEASE_v0.7.0.md).
+
+## Organizational evidence
+
+```mermaid
+flowchart LR
+  Relay[Class membership and trial evidence] --> Gate[assertProposalEligible]
+  Twin[Rule version and counterexamples] --> Gate
+  Gate -->|observation checks| Cost[Activity intervals and fairness]
+  Cost --> Proof[Versioned EconomyRecord]
+  Proof -->|signed digest| Gate
+  Gate -->|decision checks| Approval[Teacher adoption and point review]
+  Approval --> Ledger[Ledger and appeals]
+  Proof --> Read[Scoped projection]
+  Read --> Teacher[Efficiency tab]
+  Read --> Trace[CampusTrace read tools]
+```
+
+The same class lock serializes trial, evidence and ledger mutations. Observations depend on the proposal rule and ordered trial revisions. The server hashes the candidate, saved comparison and inputs, then appends a new snapshot per change. A run node is reused only for identical normalized input on the same side and trial ID. Aggregates are rebuilt from those nodes. Confirmation binds the latest digest. Approval rechecks membership, disjoint groups, evidence, active rule provenance and eligibility. Superseded evidence cannot approve a pending credit. Submit settlement again to rebind a pending entry under audit. Previously posted points require manual appeal and an independent decision.
+
+Class evidence uses existing Relay identifiers, Audit, Document request fingerprints and CampusTrace tool scopes. MSH EvidenceRegistry is scoped to assignment readings and must not mint classroom work receipts. Rule simulation continues to use the bounded case suite. Economy uses TypeScript. The optional Rust/Wasm worker remains limited to counterexample pair ranking.

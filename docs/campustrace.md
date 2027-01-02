@@ -1,6 +1,6 @@
 # CampusTrace Harness / 校迹明鉴
 
-CampusTalk v0.7.0 · build 27010203
+CampusTalk v0.8.0 · build 27010204
 
 > 本页说明 CampusTrace Harness（记忆、学校分权、连接器、插件）。V0.5.0 新增的 CampusRelay / 交棒（班务、规则与反例、试行、积分、净收益）及其权限与校验见 [docs/aiy/STATUS.md](aiy/STATUS.md) 与 [docs/aiy/SECURITY.md](aiy/SECURITY.md)；`create_lesson_plan` 现需显式 `duration`（5–120 分钟）。
 
@@ -52,3 +52,7 @@ Minimal Core. Limitless Extensions.
 ```
 
 在 README.md 末尾添加插件说明，在根目录 list.md 新增一行 lesson，然后提交 PR 供维护者和 Codex 审查。索引最多 48 项，名称只含字母、数字、下划线或连字符。首次使用需先在源仓库提交 list.md。也可添加公开 GitHub 仓库，或由部署者在 CT_INDEX_URLS 批准 HTTPS JSON 地址，内容为上述对象的数组。安装前检查来源和提示词。
+
+## 组织效率工具
+
+通过 list_classes 定位班级。list_improvement_opportunities、compare_workflow_costs、get_economic_evidence 和 summarize_verified_benefits 共用 economy:read 与服务端成员校验，支持按提案、周期和排序限制。每次最多返回六项机会或五份提案摘要。岗位变化、规则核验、证据版本与阻断码可解释，不向模型送成员明细、试行笔记或实验反馈。工具预算沿用运行时，审计记录调用和范围。propose_relay_improvement 只建立待审核提案，不能签认工时、采纳或决定积分。

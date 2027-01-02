@@ -105,3 +105,7 @@ A staff assignment requires a teacher account or school administrator. Students 
 ## Learning feedback and family links
 
 A school teacher must verify guardianship under the school's policy before issuing a code to a designated parent account. Keep the code private. The API binds the code to that account and child, checks expiry and active membership, and rechecks the binding on each request. A revoked link closes subsequent access to the affected child. The parent's dashboard and record questions use authorized projections. The student AI review is an editable draft in the existing model interface. Sending it uses the selected model's data-handling terms. A model cannot mark a learning outcome verified or approve a rules change.
+
+## Organizational observations
+
+Only authorized teachers and school administrators with an effective classroom teaching role may inspect cost records, sign or export a study. Use anonymous identifiers, verify intervals against original records, and store exported JSON under approved retention controls. Revoke access at the source. Corrections invalidate old eligibility and flag booked awards for manual review. Never edit or delete a ledger row to resolve a dispute. AI tools receive scoped summaries only. Do not put identifying text in reasoning, template metadata or study feedback. No MC write is authorized.

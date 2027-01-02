@@ -1,5 +1,7 @@
 # CampusTalk 交付状态
 
+v0.8.0 候选版见[组织效率演示、实验和评分映射](CAMPUS_ECONOMY.md)与[验证及发布边界](RELEASE_v0.8.0.md)。以下保留此前记录。
+
 [当前工程状态](../engineering/long-run/CURRENT_STATE.md) · [版本与回退](../engineering/long-run/CHANGELOG.md) · [测试](../engineering/long-run/TEST_RESULTS.md) · [创新证据](INNOVATION_EVIDENCE.md)
 
 从 v0.5.1 起，版本快照与已发布标签分开记录。以下保留 v0.5.0 时的执行记录。

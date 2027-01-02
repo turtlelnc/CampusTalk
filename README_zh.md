@@ -1,8 +1,10 @@
 # CampusTalk · 校语
 
+**CampusEconomy 组织效率**帮助教师判断改进是否真正省时，是否把工作转给了学生。在**班务与交棒 → 组织效率**比较虚构教具交接方案，实际试行只用经授权的观测。参阅[演示和依据](docs/aiy/CAMPUS_ECONOMY.md)与[候选版说明](docs/aiy/RELEASE_v0.8.0.md)。本版待维护者审查，未获真实学校部署批准。
+
 [English](README.md) | 简体中文
 
-**v0.7.0 · build 27010203** · 在 **CampusRelay / 交棒** 中分配班务、退回待补证据或复核申诉。教师可直接管理成员、审核提案、比较两组试行结果，无需配置模型密钥。[浏览器集成测试](docs/development.md#browser-integration)使用虚构学校。[CampusTrace Harness / 校迹明鉴](docs/campustrace.md) 负责 AI 辅助任务。
+**v0.8.0 · build 27010204** · 在 **CampusRelay / 交棒** 中分配班务、退回待补证据或复核申诉。教师可直接管理成员、审核提案、比较两组试行结果，无需配置模型密钥。[浏览器集成测试](docs/development.md#browser-integration)使用虚构学校。[CampusTrace Harness / 校迹明鉴](docs/campustrace.md) 负责 AI 辅助任务。
 
 **工程记录** · [版本变更](docs/engineering/long-run/CHANGELOG.md) · [验证结果](docs/engineering/long-run/TEST_RESULTS.md) · [创新证据](docs/aiy/INNOVATION_EVIDENCE.md) · [发布历史](https://github.com/turtlelnc/CampusTalk/releases)
 
