@@ -13,3 +13,7 @@ Intel Xeon Platinum 8573C shared host. pnpm build followed by node scripts/bench
 |3|111.4|1.46|0.582 / 1.861|385 / 457|63032|
 
 Vite entry 499.44 kB (161.12 kB gzip), CSS 31.49 (7.98 gzip). Starting main entry 497.64 (160.49 gzip).
+
+### Task listing baseline on v0.5.1
+
+Node 24, loopback isolated MySQL. The script in scripts/bench-pages.mjs measures 4 concurrent clients issuing 40 authenticated requests each after 4 warm-ups. Each requests 20 of 500 fictional tasks with 2 KiB per task. Before pagination the three runs took 3.126, 3.146 and 2.488 seconds. Nearest-rank P95 values were 140.53, 120.07 and 91.90 ms. Process RSS peaks were 372260, 368368 and 360696 KiB. This measures fetch through JSON decoding in one Node process including the driver and client. No model call.

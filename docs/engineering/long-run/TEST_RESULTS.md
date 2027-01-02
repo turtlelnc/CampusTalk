@@ -19,3 +19,7 @@ Concurrent startup originally failed with CONFLICT in save during the second sca
 - PASS frozen pnpm install, pnpm generate, pnpm migrate (isolated MySQL 8.4.13), pnpm contract, pnpm lint (nonblocking Biome warnings), pnpm typecheck, pnpm test (108 API including MySQL and provider fixtures, 13 web), pnpm build, pnpm e2e (22 Chromium tests against the local mock), pnpm audit --audit-level high. Rechecked access fixes with the same test counts. CI and final revision recorded separately after merge.
 - PASS local upstream integration with fictional accounts. Run pnpm --filter @campustalk/api exec tsx tests/campus-smoke.ts /path/to/MES-Homework /path/to/MES-MoralScore. Tested checkouts 34af5ce6 and bba4fd6. Read MC overview and student, reviewed MSH evidence, 9 records, 0 on replay, +3 in week four, +0.5 rate change, and a three-question receipt after approval. No production service or real school data accessed.
 - NOT RUN live paid provider models, real schools and physical ARM64.
+
+### Published v0.5.1
+
+[PR #23](https://github.com/turtlelnc/CampusTalk/pull/23) and [CI 53201726531](https://github.com/turtlelnc/CampusTalk/actions/runs/53201726531) passed. The captured PR diff matched 51 files (+3375, −737) at 9976554 over 2eebf6e. The merge had an identical tree, [main CI 53202162374](https://github.com/turtlelnc/CampusTalk/actions/runs/53202162374) passed. [Release](https://github.com/turtlelnc/CampusTalk/releases/tag/v0.5.1) verified with the tag on c7cb274d011adf556086134669e1c52186736a9cf9c0249114de1268d18023db.
