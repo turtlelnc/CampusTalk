@@ -65,6 +65,10 @@ GATEWAY=http://127.0.0.1:3001 pnpm dev:web --host 127.0.0.1 --port 5173 --strict
 
 工作区结构、检查命令和发布流程见[开发指南](docs/development.md)。如遇安全问题，请[私下报告](SECURITY_zh.md#报告安全问题)。
 
+## 2026.12.27 V0.1.0 最初版本的路演
+
+<iframe src="//player.bilibili.com/player.html?isOutside=true&aid=117890124615052&bvid=BV1azmTz1EGi&cid=44994396222&p=1" scrolling="no" border="0" frameborder="no" framespacing="0" allowfullscreen="true"></iframe>
+
 ## 许可证
 
 [MIT](LICENSE)
