@@ -52,3 +52,7 @@ The resumed test database had stopped. Initial pnpm migrate failed to connect. R
 PASS on the 2 vCPU, 8 GiB Cloud host. The 60-second API sample recorded 14,219 requests, zero failures and 67.37 ms P95. The SSE run delivered 480 events and exercised 118 reconnects and process recovery. See [reproducible measurements](BENCHMARKS.md). These are synthetic workload results.
 
 PASS `bash -n deploy/rehearse-restore.sh` and the isolated Docker/MySQL 8.4.13 restore at e1006cd. The initial checksum comparison failed because MySQL reprinted 120 column declarations with an explicit character set already implied by their collation. The fix normalizes that exact declaration for comparison and preserves the data and the rest of the schema in the checksum. The repeated run matched the normalized source and target, restored 21 tables and checked an event and its binary attachment, a learning recipient and a points entry.
+
+### Enlarged-text reflow
+
+GitHub CI passed at 5cc2cad before the final reflow fix. The follow-up checked simulator results at 320 CSS px with both Simplified Chinese and English at normal and 125% text size in dark mode with reduced motion. The first pass found that legacy table headers forced one line at English and enlarged Chinese sizes. Wrapping simulator table headers and fixing column widths constrained all four samples to 320 CSS px. The updated keyboard/mobile scenario and the new English enlarged-text Playwright regression both passed locally.

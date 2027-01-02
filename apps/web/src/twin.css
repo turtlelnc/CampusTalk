@@ -34,4 +34,14 @@
 .twinWarning { font-weight: 600; }
 .twinResults, .twinHistory { margin-block-start: 1rem; }
 
-.twinGrid table { inline-size: 100%; min-inline-size: 0; }
+.twinGrid table {
+  inline-size: 100%;
+  table-layout: fixed;
+  white-space: normal;
+}
+.twinGrid thead th:first-child { inline-size: 46%; }
+.twinGrid th, .twinGrid td {
+  min-inline-size: 0;
+  padding-inline: clamp(0.4rem, 2vw, 1.25rem);
+  white-space: normal;
+}
