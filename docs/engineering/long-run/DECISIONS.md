@@ -26,3 +26,9 @@ Functional pass verified sequence resume, awaiting approval, cancellation and ex
 ### S3 contracts and rules
 
 Same-agent functional review found missing reads/PATCH entries and a reset to Shanghai on a partial class edit. Scope-dependent query parameters and the array response shape are now generated and tested against the router. The rule demo and local mock call the same offline verifier. Approval rechecks the submitted target set, including identifiers that coincide with the default external item. Security review added iterative size/depth validation before recursive parsing at both user and tool boundaries. Trial/rotation ids must be canonical even under a case-insensitive MySQL collation. Public sample lists mask other authors' identifiers. Avoid sharing any private data through public samples.
+
+## v0.6.0
+
+Functional pass by the implementing agent. Keep the Relay service facade, share checks and transactions, map actual handover fields and require explicit trial data. Preserve dependencies when removing a redundant step. The previous default example accepted 12 incorrect deposits. Require physical checks and surface real reviewer feedback. Lazy-load the workspaces while retaining focus in the mounted shell.
+
+Separate safety pass by the same agent. Validate cursor owner, kind, parent and canonical ID. The page query skips tombstones without unbounded result materialization. Preserve pending request IDs on unchanged retries. Scope appeal drafts by row and class. Verify revocation after switching between fictional classes. The browser fixture binds to loopback and rejects production and other database names. Use only disposable test data. No independent auditor participated.

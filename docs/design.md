@@ -55,3 +55,9 @@ The 「同一份记录，两种结果」 view keeps the shared scan record on to
 - 今日班务 cards show status as text plus shape/colour; a task returned as 需补证 exposes 「补充佐证并重新提交」 to its assignee and re-enters 待核验 for teacher review. Colour is never the only carrier of status.
 - The 班级积分 settle form renders only the references required by the selected points kind: completed duty task (履职分), proposal (改进分), trial id + evidence reference (验证分), rule version + goal reference (公共积分); individual recipients are chosen from active class members instead of raw ids. Submitting is disabled until the required references are present, and the server re-validates them.
 - New labels and error paths are localised in Simplified Chinese, Traditional Chinese and English; interactive targets stay at 44 px and dark-mode tokens include the application shell around the Relay pages.
+
+## Workspace and class navigation
+
+[Tokens](../apps/web/src/tokens.css) define shared foreground, surface, border and focus colors across appearances. Keep the login illustration decorative. At phone widths place the language and account controls on their own line below the image. The primary sidebar is collapsible. Tab reaches the skip link, arrow keys move between class tabs, Escape dismisses a dialog and focus returns to its opener. Retain form input on recoverable failures and discard class-specific drafts on a class switch. Use a persistent local-test indicator for fictional fixtures.
+
+[Sign-in](assets/login-v060.png) · [Workspace](assets/home-v060.png) · [Rule comparison](assets/rules-v060.png) · [Narrow dark ledger](assets/mobile-points-v060.png). These Chromium captures use fictional data. Test phone, keyboard, reduced motion, contrast and translated labels again on each changed surface.

@@ -1,4 +1,5 @@
-import { type Routes, page, snapshot, type Handler } from "./routes.js";
+import { type Routes, snapshot, type Handler } from "./routes.js";
+import { documentPage } from "./document-page.js";
 import * as c from "../shared.js";
 import { submit, cancel } from "../runtime.js";
 import { decide, revise } from "../approval.js";
@@ -8,26 +9,7 @@ import { stream, terminalStates, state } from "../events.js";
 export function tasksRoutes({ route }: Routes) {
 	for (const kind of ["session", "task", "space"]) {
 		route("get", `/${kind}s`, async (u, _id, req) => {
-			const rows = await db.document.findMany({
-				where: { owner: u.id, kind },
-				omit: { bytes: true },
-				orderBy: [{ created: "desc" }, { id: "desc" }],
-			});
-			return page(
-				req,
-				rows
-					.filter((r) => !(r.body as { deleted?: boolean }).deleted)
-					.map((r) =>
-						kind === "space"
-							? {
-									id: r.id,
-									name: (r.body as { title: string }).title,
-									title: (r.body as { title: string }).title,
-									revision: r.revision,
-								}
-							: snapshot(r),
-					),
-			);
+			return documentPage(req, u.id, kind);
 		});
 		route("get", `/${kind}s/:id`, async (u, id) => {
 			const r = await get(db, u.id, kind, id);
@@ -75,20 +57,7 @@ export function tasksRoutes({ route }: Routes) {
 		async (u, id, req) => {
 			const r = await get(db, u.id, parent, id);
 			check(!(r.body as { deleted?: boolean }).deleted, 404);
-			const rows = await db.document.findMany({
-				where: { owner: u.id, parent: id, kind },
-				orderBy: [{ created: "asc" }, { id: "asc" }],
-			});
-			return page(
-				req,
-				rows
-					.filter(
-						(x) =>
-							kind !== "approval" ||
-							(x.body as { status: string }).status === "pending",
-					)
-					.map(expose),
-			);
+			return documentPage(req, u.id, kind, id);
 		};
 	route("get", "/sessions/:id/messages", children("message", "session"));
 	route("get", "/tasks/:id/approvals", children("approval", "task"));

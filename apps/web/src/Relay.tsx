@@ -1,84 +1,33 @@
-import { tr } from "./i18n";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { tr, gatewayMessage } from "./i18n";
+import { useEffect, useState } from "react";
 import { z } from "zod";
-import { request, key, clientId } from "./api";
+import { request, key, describe, mock } from "./api";
 import { Load, useData, useWrite } from "./hooks";
 import "./relay.css";
 
 // CampusRelay 交棒前端：今日班务、规则反例对照、改进提案与交接卡、班级积分。
 // 所有数据来自网关真实接口；视图与引擎共用 /relay/verify 同一实现。
 
-const classSchema = z.looseObject({
-  id: z.string(),
-  name: z.string(),
-  grade: z.string().nullable().optional(),
-  timezone: z.string().optional(),
-  myRole: z.string(),
-});
-type ClassInfo = z.infer<typeof classSchema>;
-
-const memberSchema = z.looseObject({
-  id: z.string(),
-  userId: z.string(),
-  role: z.string(),
-  label: z.string().nullable().optional(),
-  active: z.boolean(),
-});
-const detailSchema = z.looseObject({
-  myMemberId: z.string().optional(),
-  id: z.string(),
-  name: z.string(),
-  members: z.array(memberSchema),
-});
-type Detail = z.infer<typeof detailSchema>;
-
-const stepSchema = z.looseObject({
-  id: z.string(),
-  label: z.string(),
-  kind: z.string(),
-  role: z.string(),
-  manualMinutes: z.number(),
-  operations: z.number(),
-  control: z.boolean(),
-});
-const ruleSchema = z.looseObject({
-  title: z.string(),
-  template: z.string(),
-  version: z.number(),
-  goal: z.string(),
-  policy: z.string(),
-  steps: z.array(stepSchema),
-  dependencies: z.array(z.array(z.string())).optional(),
-  exceptions: z.array(z.string()),
-  checks: z.array(z.looseObject({ op: z.string() })),
-});
-
-const templateSchema = z.looseObject({
-  id: z.string(),
-  title: z.string(),
-  description: z.string(),
-  roles: z.array(z.string()),
-  defaultSteps: z.array(stepSchema).optional(),
-});
-
-const eventSchema = z.looseObject({
-  seq: z.number(),
-  type: z.string(),
-  timestamp: z.string(),
-  payload: z.unknown(),
-});
-const taskSchema = z.looseObject({
-  revision: z.int().optional(),
-  id: z.string(),
-  title: z.string(),
-  status: z.string(),
-  template: z.string(),
-  dueAt: z.string().nullable().optional(),
-  assigneeId: z.string().nullable().optional(),
-  payload: z.looseObject({ escalated: z.boolean().optional() }).optional(),
-  events: z.array(eventSchema).optional(),
-});
-type TaskInfo = z.infer<typeof taskSchema>;
+import {
+  classSchema,
+  type ClassInfo,
+  detailSchema,
+  type Detail,
+  memberName,
+  roleLabel,
+  ClassTools,
+  available,
+} from "./Classroom";
+import {
+  type TabProps,
+  isTeacher,
+  useCreation,
+  omitStep,
+  scanTargets,
+  confirmPhysical,
+} from "./relay-data";
+import { TasksTab, taskSchema } from "./Duties";
+import { ruleSchema, step } from "../../../packages/contracts/src";
 
 const metricsSchema = z.looseObject({
   total: z.number(),
@@ -128,14 +77,35 @@ const verifySchema = z.looseObject({
   ),
   candidates: z.array(
     z.looseObject({
+      edit: z
+        .looseObject({
+          op: z.string(),
+          stepId: z.string().optional(),
+          position: z.number().optional(),
+          from: z.string().optional(),
+          into: z.string().optional(),
+          label: z.string().optional(),
+          policy: z.string().optional(),
+        })
+        .optional(),
       label: z.string(),
       safe: z.boolean(),
       reason: z.string(),
-      before: z.looseObject({ manualMinutes: z.number(), operations: z.number() }),
-      after: z.looseObject({ manualMinutes: z.number(), operations: z.number() }),
+      before: z.looseObject({
+        manualMinutes: z.number(),
+        operations: z.number(),
+      }),
+      after: z.looseObject({
+        manualMinutes: z.number(),
+        operations: z.number(),
+      }),
     }),
   ),
-  checkedRange: z.looseObject({ checked: z.number(), of: z.number(), note: z.string() }),
+  checkedRange: z.looseObject({
+    checked: z.number(),
+    of: z.number(),
+    note: z.string(),
+  }),
 });
 type VerifyResult = z.infer<typeof verifySchema>;
 
@@ -173,7 +143,9 @@ const handoverSchema = z.looseObject({
   title: z.string(),
   templateTitle: z.string(),
   purpose: z.string(),
-  steps: z.array(stepSchema),
+  steps: z.array(
+    step.pick({ id: true, label: true, kind: true, role: true, control: true }),
+  ),
   exceptions: z.array(z.string()),
   help: z.looseObject({ hint: z.string() }),
   rollback: z.unknown(),
@@ -230,31 +202,6 @@ const pointsSchema = z.looseObject({
 });
 type PointsData = z.infer<typeof pointsSchema>;
 
-const teacherRoles = ["HOMEROOM", "SUBJECT_TEACHER"];
-const isTeacher = (role: string) => teacherRoles.includes(role);
-
-
-function taskStatus(s: string) {
-  switch (s) {
-    case "draft":
-      return tr("草稿");
-    case "assigned":
-      return tr("已分派");
-    case "running":
-      return tr("执行中");
-    case "needs_verification":
-      return tr("待核验");
-    case "needs_evidence":
-      return tr("需补证");
-    case "completed":
-      return tr("已完成");
-    case "cancelled":
-      return tr("已取消");
-    default:
-      return s;
-  }
-}
-
 function proposalStatus(s: string) {
   switch (s) {
     case "proposed":
@@ -310,29 +257,6 @@ function kindLabel(k: string) {
   }
 }
 
-function roleLabel(r: string) {
-  switch (r) {
-    case "HOMEROOM":
-      return tr("班主任");
-    case "SUBJECT_TEACHER":
-      return tr("任课教师");
-    case "REP":
-      return tr("课代表");
-    case "MONITOR":
-      return tr("值日班长");
-    case "MEMBER":
-      return tr("学生");
-    default:
-      return r;
-  }
-}
-
-function memberName(detail: Detail, id?: string | null) {
-  if (!id) return tr("未分派");
-  const m = detail.members.find((x) => x.id === id);
-  return m?.label || m?.userId?.slice(0, 6) || id;
-}
-
 function MetricsRow({ m }: { m: Metrics }) {
   return (
     <dl className="relayMetrics">
@@ -356,279 +280,9 @@ function MetricsRow({ m }: { m: Metrics }) {
   );
 }
 
-interface TabProps {
-  classId: string;
-  detail: Detail;
-  role: string;
-  version: number;
-  refresh: () => void;
-}
-
-function TaskCard({
-  classId,
-  detail,
-  role,
-  task,
-  refresh,
-}: {
-  classId: string;
-  detail: Detail;
-  role: string;
-  task: TaskInfo;
-  refresh: () => void;
-}) {
-  const { run, busy, error } = useWrite(refresh);
-  const [assignee, setAssignee] = useState(task.assigneeId ?? "");
-  const [open, setOpen] = useState(false);
-  const act = (body: object) =>
-    run(async () => {
-      await request(
-        "/classes/" + key(classId) + "/tasks/" + key(task.id) + "/actions",
-        z.looseObject({}),
-        { ...body, expected_revision: task.revision },
-      );
-    });
-  const assignedToMe = !!detail.myMemberId && task.assigneeId === detail.myMemberId;
-  const myMember = detail.members.find((m) => m.id === task.assigneeId);
-  return (
-    <li className="relayTask">
-      <div className="relayTaskHead">
-        <strong>{task.title}</strong>
-        <span className={"relayStatus st-" + task.status}>
-          {taskStatus(task.status)}
-        </span>
-        {task.payload?.escalated && (
-          <span className="relayFlag">{tr("异常已上报")}</span>
-        )}
-      </div>
-      <p className="relayMeta">
-        {tr("负责人")}：{memberName(detail, task.assigneeId)}
-        {task.dueAt && (
-          <>
-            {" · "}
-            {tr("截止")} {task.dueAt.slice(0, 16).replace("T", " ")}
-          </>
-        )}
-        {myMember && <> · {roleLabel(myMember.role)}</>}
-      </p>
-      <div className="relayActions">
-        {isTeacher(role) && task.status === "draft" && (
-          <>
-            <label>
-              {tr("分派给")}
-              <select
-                value={assignee}
-                onChange={(e) => setAssignee(e.target.value)}
-                aria-label={tr("分派给")}
-              >
-                <option value="">{tr("选择成员")}</option>
-                {detail.members
-                  .filter((m) => m.active)
-                  .map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label || m.userId.slice(0, 6) + " · " + roleLabel(m.role)}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <button
-              className="primary"
-              disabled={busy || !assignee}
-              onClick={() => act({ action: "assign", assigneeId: assignee })}
-            >
-              {tr("分派")}
-            </button>
-          </>
-        )}
-        {assignedToMe && task.status === "assigned" && (
-          <button className="primary" disabled={busy} onClick={() => act({ action: "start" })}>
-            {tr("接班")}
-          </button>
-        )}
-        {assignedToMe && (task.status === "running" || task.status === "needs_evidence") && (
-          <>
-            <button
-              className="primary"
-              disabled={busy}
-              onClick={() => act({ action: "submit_evidence", evidence: { note: tr("已完成并提交") } })}
-            >
-              {task.status === "needs_evidence" ? tr("补充佐证并重新提交") : tr("提交佐证")}
-            </button>
-            {task.status === "running" && (
-              <>
-                <button
-                  className="outlined"
-                  disabled={busy}
-                  onClick={() => act({ action: "report_issue", note: tr("执行中遇到问题") })}
-                >
-                  {tr("报告问题")}
-                </button>
-                <button
-                  className="outlined"
-                  disabled={busy}
-                  onClick={() => act({ action: "request_help", note: tr("请求帮助") })}
-                >
-                  {tr("求助")}
-                </button>
-              </>
-            )}
-          </>
-        )}
-        {isTeacher(role) &&
-          task.status === "needs_verification" && (
-            <>
-              <button
-                className="primary"
-                disabled={busy}
-                onClick={() => act({ action: "verify", pass: true })}
-              >
-                {tr("核验通过")}
-              </button>
-              <button
-                className="outlined"
-                disabled={busy}
-                onClick={() => act({ action: "verify", pass: false })}
-              >
-                {tr("需补证")}
-              </button>
-            </>
-          )}
-        {isTeacher(role) &&
-          !["completed", "cancelled"].includes(task.status) && (
-            <button className="outlined" disabled={busy} onClick={() => act({ action: "cancel", note: tr("教师取消") })}>
-              {tr("取消任务")}
-            </button>
-          )}
-        <button
-          className="inline"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        >
-          {open ? tr("收起记录") : tr("查看记录")}
-        </button>
-      </div>
-      {error && <p role="alert">{error}</p>}
-      {open && (
-        <ol className="relayEvents">
-          {(task.events ?? []).map((e) => (
-            <li key={e.seq}>
-              <span className="relayEventType">{e.type}</span> {e.timestamp.slice(0, 19).replace("T", " ")}
-            </li>
-          ))}
-        </ol>
-      )}
-    </li>
-  );
-}
-
-// Preserve an id after network failures only for an unchanged command.
-function useCreation() {
-  const pending = useRef<{ signature: string; id: string } | null>(null);
-  return async (path: string, body: object) => {
-    const signature = JSON.stringify([path,body]);
-    if (pending.current?.signature !== signature)
-      pending.current = { signature, id: clientId() };
-    const result = await request(path, z.looseObject({ id: z.string() }), {
-      ...body, client_request_id: pending.current.id,
-    });
-    pending.current = null;
-    return result;
-  };
-}
-
-function TasksTab({ classId, detail, role, version, refresh }: TabProps) {
-  const submitNew = useCreation();
-  const [filter, setFilter] = useState("");
-  const [templateId, setTemplateId] = useState("cleaning-duty");
-  const [title, setTitle] = useState("");
-  const { run, busy, error } = useWrite(refresh);
-  const templates = useData("relay-templates", version, (signal) =>
-    request("/relay/templates", z.looseObject({ items: z.array(templateSchema) }), undefined, "GET", signal),
-  );
-  const tasks = useData(
-    "relay-tasks:" + classId + ":" + filter,
-    version,
-    (signal) =>
-      request(
-        "/classes/" + key(classId) + "/tasks" + (filter ? "?status=" + filter : ""),
-        z.array(taskSchema),
-        undefined,
-        "GET",
-        signal,
-      ),
-  );
-  const list = tasks.data ?? [];
-  const tpl = templates.data?.items.find((t) => t.id === templateId);
-  return (
-    <section className="relayPanel" aria-label={tr("今日班务")}>
-      <h2>{tr("今日班务")}</h2>
-      <div className="relayFilters">
-        <label>
-          {tr("按状态筛选")}
-          <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label={tr("按状态筛选")}>
-            <option value="">{tr("全部")}</option>
-            {["draft", "assigned", "running", "needs_verification", "needs_evidence", "completed", "cancelled"].map((s) => (
-              <option key={s} value={s}>
-                {taskStatus(s)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      {isTeacher(role) && templates.data && (
-        <form
-          className="relayForm"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run(async () => {
-              await submitNew(
-                "/classes/" + key(classId) + "/tasks",
-                { template: templateId, ...(title.trim() ? { title: title.trim() } : {}) },
-              );
-              setTitle("");
-            });
-          }}
-        >
-          <label>
-            {tr("班务模板")}
-            <select value={templateId} onChange={(e) => setTemplateId(e.target.value)} aria-label={tr("班务模板")}>
-              {templates.data.items.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {tr("任务标题")}
-            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={tpl?.title ?? ""} maxLength={80} />
-          </label>
-          <button className="primary" disabled={busy}>
-            {tr("新建班务")}
-          </button>
-          {problemText(error)}
-        </form>
-      )}
-      {tpl && <p className="relayMeta">{tpl.description}</p>}
-      <Load error={tasks.error} retry={refresh}>
-        {list.length === 0 ? (
-          <p className="relayEmpty">{tr("今天还没有班务。从模板开始创建，或等待教师分派。")}</p>
-        ) : (
-          <ul className="relayList">
-            {list.map((t) => (
-              <TaskCard key={t.id} classId={classId} detail={detail} role={role} task={t} refresh={refresh} />
-            ))}
-          </ul>
-        )}
-      </Load>
-    </section>
-  );
-}
-
 function problemText(error: string) {
   return error ? <p role="alert">{error}</p> : null;
 }
-
 
 function ScenarioGrid({
   title,
@@ -644,7 +298,10 @@ function ScenarioGrid({
   return (
     <div className="relayScene">
       <h3>
-        {title} <span className={"relayVerdict " + (truth ? "ok" : "bad")}>{truth ? tr("合格") : tr("不合格")}</span>
+        {title}{" "}
+        <span className={"relayVerdict " + (truth ? "ok" : "bad")}>
+          {truth ? tr("合格") : tr("不合格")}
+        </span>
       </h3>
       <ol className="relaySlots" aria-label={title}>
         {physical.map((item, i) => {
@@ -659,7 +316,9 @@ function ScenarioGrid({
                       .replace("{n}", String(i + 1))
                       .replace("{a}", reference[i])
                       .replace("{b}", item)
-                  : tr("第 {n} 格：{item}").replace("{n}", String(i + 1)).replace("{item}", item)
+                  : tr("第 {n} 格：{item}")
+                      .replace("{n}", String(i + 1))
+                      .replace("{item}", item)
               }
             >
               {item}
@@ -671,7 +330,36 @@ function ScenarioGrid({
   );
 }
 
-function RulesTab({ version }: TabProps) {
+function editTitle(
+  item: VerifyResult["candidates"][number],
+  flow?: Demo["flow"],
+) {
+  const edit = item.edit;
+  const name = (id?: string) =>
+    gatewayMessage(flow?.steps.find((s) => s.id === id)?.label ?? id ?? "");
+  switch (edit?.op) {
+    case "delete":
+      return tr("删除") + " · " + name(edit.stepId);
+    case "merge":
+      return tr("合并") + " · " + name(edit.from) + " → " + name(edit.into);
+    case "move":
+      return (
+        tr("移动") +
+        " · " +
+        name(edit.stepId) +
+        " → " +
+        ((edit.position ?? 0) + 1)
+      );
+    case "add_check":
+      return tr("新增核验") + " · " + gatewayMessage(edit.label ?? item.label);
+    case "change_policy":
+      return tr("观测策略") + " · " + edit.policy;
+    default:
+      return item.label;
+  }
+}
+
+function RulesTab({ version, refresh }: TabProps) {
   const [ruleIndex, setRuleIndex] = useState(2);
   const [dataset, setDataset] = useState<"first169" | "all181">("all181");
   const [nonce, setNonce] = useState(0);
@@ -679,6 +367,7 @@ function RulesTab({ version }: TabProps) {
   const [showSteps, setShowSteps] = useState(false);
   const [verify, setVerify] = useState<VerifyResult | null>(null);
   const [verifyError, setVerifyError] = useState("");
+  const [flowError, flowFail] = useState("");
   const [flowData, setFlowData] = useState<VerifyResult | null>(null);
   const demoData = useData("relay-demo", version, (signal) =>
     request("/relay/demo", demo, undefined, "GET", signal),
@@ -691,40 +380,61 @@ function RulesTab({ version }: TabProps) {
     const c = new AbortController();
     setVerify(null);
     setVerifyError("");
-    request("/relay/verify", verifySchema, { rule, set: dataset }, "POST", c.signal)
+    request(
+      "/relay/verify",
+      verifySchema,
+      { rule, set: dataset },
+      "POST",
+      c.signal,
+    )
       .then((r) => {
         if (!c.signal.aborted) setVerify(r);
       })
       .catch((e) => {
-        if (!c.signal.aborted) setVerifyError(String((e as Error).message));
+        if (!c.signal.aborted) setVerifyError(describe(e));
       });
     return () => c.abort();
   }, [rule, dataset, nonce]);
   useEffect(() => {
     if (!flow || !showSteps) return;
     const c = new AbortController();
-    request("/relay/verify", verifySchema, { rule: flow, set: "all181" }, "POST", c.signal)
+    setFlowData(null);
+    flowFail("");
+    request(
+      "/relay/verify",
+      verifySchema,
+      { rule: flow, set: "all181" },
+      "POST",
+      c.signal,
+    )
       .then((r) => {
         if (!c.signal.aborted) setFlowData(r);
       })
-      .catch(() => undefined);
+      .catch((e) => {
+        if (!c.signal.aborted) flowFail(describe(e));
+      });
     return () => c.abort();
-  }, [flow, showSteps]);
-  if (!demoData.data) return <Load error={demoData.error} retry={() => undefined} />;
+  }, [flow, showSteps, nonce]);
+  if (!demoData.data) return <Load error={demoData.error} retry={refresh} />;
   const d: Demo = demoData.data;
   const normal = d.twist.normal;
   const abnormal = d.twist.abnormal;
   const selected = rules[ruleIndex];
   const summary = selected ? d.summary[selected.label]?.[dataset] : undefined;
   const counter = verify?.counterexamples?.[0];
-  const diffItem = normal.physical.findIndex((x, i) => x !== abnormal.physical[i]);
+  const metrics = verify?.metrics ?? summary;
+  const diffItem = normal.physical.findIndex(
+    (x, i) => x !== abnormal.physical[i],
+  );
   const normalItem = diffItem >= 0 ? normal.physical[diffItem] : "";
   const abnormalItem = diffItem >= 0 ? abnormal.physical[diffItem] : "";
   return (
     <section className="relayPanel" aria-label={tr("规则与反例")}>
       <h2>{tr("同一份记录，两种结果")}</h2>
       <p className="relayMeta">
-        {tr("上方是同一份扫码记录，下方并排是两个场景的入柜实物。只有差异格被标出。")}
+        {tr(
+          "上方是同一份扫码记录，下方并排是两个场景的入柜实物。只有差异格被标出。",
+        )}
       </p>
       <div className="relayRecord">
         <h3>{tr("同一份扫码记录")}</h3>
@@ -735,7 +445,12 @@ function RulesTab({ version }: TabProps) {
         </ol>
       </div>
       <div className="relayGrids">
-        <ScenarioGrid title={tr("正常场景")} physical={normal.physical} reference={normal.physical} truth={normal.truth} />
+        <ScenarioGrid
+          title={tr("正常场景")}
+          physical={normal.physical}
+          reference={normal.physical}
+          truth={normal.truth}
+        />
         <ScenarioGrid
           title={tr("异常场景")}
           physical={abnormal.physical}
@@ -759,54 +474,82 @@ function RulesTab({ version }: TabProps) {
                 checked={ruleIndex === i}
                 onChange={() => setRuleIndex(i)}
               />
-              <span>{r.label}</span>
+              <span>{gatewayMessage(r.label)}</span>
             </label>
           ))}
         </fieldset>
         <div className="relaySeg" role="group" aria-label={tr("用例集")}>
-          <button aria-pressed={dataset === "first169"} onClick={() => setDataset("first169")}>
+          <button
+            aria-pressed={dataset === "first169"}
+            onClick={() => setDataset("first169")}
+          >
             {tr("169 例")}
           </button>
-          <button aria-pressed={dataset === "all181"} onClick={() => setDataset("all181")}>
+          <button
+            aria-pressed={dataset === "all181"}
+            onClick={() => setDataset("all181")}
+          >
             {tr("181 例")}
           </button>
         </div>
       </div>
       <div className="relayMetricsWrap">
-        <MetricsRow m={(verify?.metrics ?? summary)!} />
+        {metrics ? (
+          <MetricsRow m={metrics} />
+        ) : (
+          !verifyError && <p role="status">{tr("正在核验…")}</p>
+        )}
         {flow && (
           <p className="relayMeta">
             {tr("当前流程人工时间")}：
-            {flow.steps.reduce((n, s) => n + s.manualMinutes, 0)} {tr("人分钟")} · {tr("操作数")}：
-            {flow.steps.reduce((n, s) => n + s.operations, 0)}
+            {flow.steps.reduce((n, s) => n + s.manualMinutes, 0)} {tr("人分钟")}{" "}
+            · {tr("操作数")}：{flow.steps.reduce((n, s) => n + s.operations, 0)}
           </p>
         )}
       </div>
       {verifyError && <p role="alert">{verifyError}</p>}
       <div className="relayActions">
-        <button className="outlined" aria-expanded={showWhy} onClick={() => setShowWhy(!showWhy)}>
+        <button
+          className="outlined"
+          aria-expanded={showWhy}
+          onClick={() => setShowWhy(!showWhy)}
+        >
           {tr("查看为何无法判断")}
         </button>
-        <button className="outlined" disabled={ruleIndex === 3} onClick={() => setRuleIndex(3)}>
+        <button
+          className="outlined"
+          disabled={ruleIndex === 3}
+          onClick={() => setRuleIndex(3)}
+        >
           {tr("把核验移到入柜时")}
         </button>
         <button className="primary" onClick={() => setNonce((n) => n + 1)}>
           {tr("重跑测试")}
         </button>
-        <button className="outlined" aria-expanded={showSteps} onClick={() => setShowSteps(!showSteps)}>
+        <button
+          className="outlined"
+          aria-expanded={showSteps}
+          onClick={() => setShowSteps(!showSteps)}
+        >
           {tr("查看新旧步骤")}
         </button>
       </div>
       {showWhy && (
         <div className="relayNote">
-          {counter ? (
+          {!verify ? (
+            verifyError ? null : (
+              <p role="status">{tr("正在核验…")}</p>
+            )
+          ) : counter ? (
             <>
               <p>
                 <strong>{tr("为什么无法判断")}：</strong>
-                {counter.reason}。
+                {gatewayMessage(counter.reason)}
               </p>
               <p>
-                {tr("能区分它们的下一项检查")}：{counter.nextCheck.label}（{tr("负担")} {counter.nextCheck.burden}）。
+                {tr("能区分它们的下一项检查")}：
+                {gatewayMessage(counter.nextCheck.label)}（{tr("负担")}{" "}
+                {counter.nextCheck.burden}）。
               </p>
             </>
           ) : (
@@ -816,7 +559,9 @@ function RulesTab({ version }: TabProps) {
       )}
       {ruleIndex === 3 && (
         <p className="relayNote">
-          {tr("该规则假定接收人已逐件核验最终实物；真实系统只有在接收人实际核实后才可取得这项证据。")}
+          {tr(
+            "该规则假定接收人已逐件核验最终实物；真实系统只有在接收人实际核实后才可取得这项证据。",
+          )}
         </p>
       )}
       {showSteps && (
@@ -826,36 +571,55 @@ function RulesTab({ version }: TabProps) {
             <ol className="relaySteps">
               {flow.steps.map((s) => (
                 <li key={s.id}>
-                  {s.label} · {s.role} · {s.manualMinutes} {tr("分钟")}
-                  {s.control && <span className="relayFlag">{tr("不可删除")}</span>}
+                  {gatewayMessage(s.label)} · {gatewayMessage(s.role)} ·{" "}
+                  {s.manualMinutes} {tr("分钟")}
+                  {s.control && (
+                    <span className="relayFlag">{tr("不可删除")}</span>
+                  )}
                 </li>
               ))}
             </ol>
+          )}
+          {flowError && (
+            <Load error={flowError} retry={() => setNonce((n) => n + 1)} />
+          )}
+          {flowData && (
+            <p className="relayMeta">
+              {tr("候选检查范围")} · {flowData.checkedRange.checked} /{" "}
+              {flowData.checkedRange.of}
+            </p>
           )}
           {flowData?.candidates?.length ? (
             <ul className="relayCandidates">
               {flowData.candidates.map((c, i) => (
                 <li key={i}>
-                  <strong>{c.label}</strong>：{c.reason}
+                  <strong>{editTitle(c, flow)}</strong> ·{" "}
+                  {gatewayMessage(c.reason)}
                   <span className="relayMeta">
                     {" "}
-                    {c.before.manualMinutes} → {c.after.manualMinutes} {tr("人分钟")}
+                    {c.before.manualMinutes} → {c.after.manualMinutes}{" "}
+                    {tr("人分钟")}
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p>{tr("正在计算候选步骤…")}</p>
+            !flowError && (
+              <p role="status">
+                {flowData ? tr("无候选步骤") : tr("正在计算候选步骤…")}
+              </p>
+            )
           )}
           <p className="relayMeta">
-            {tr("试算与正式采用严格分开：任何规则改动都需要教师审批、两轮独立试行后才能采纳。")}
+            {tr(
+              "试算与正式采用严格分开：任何规则改动都需要教师审批、两轮独立试行后才能采纳。",
+            )}
           </p>
         </div>
       )}
     </section>
   );
 }
-
 
 function ProposalCard({
   classId,
@@ -879,24 +643,40 @@ function ProposalCard({
   const [benefit, setBenefit] = useState<Benefit | null>(null);
   const [group, setGroup] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
+  const [trialId, selectTrial] = useState("");
+  const [observation, setObservation] = useState("");
+  const [outcome, setOutcome] = useState("");
   const [revisedMin, setRevisedMin] = useState("");
   const [originalMin, setOriginalMin] = useState("");
   const trials = useData(
-    "relay-trials:" + proposal.id + ":" + version,
+    "relay-trials:" + proposal.id + ":" + open,
     version,
     (signal) =>
-      request(
-        "/classes/" + key(classId) + "/proposals/" + key(proposal.id) + "/trials",
-        z.array(trialSchema),
-        undefined,
-        "GET",
-        signal,
-      ),
+      !open
+        ? Promise.resolve([])
+        : request(
+            "/classes/" +
+              key(classId) +
+              "/proposals/" +
+              key(proposal.id) +
+              "/trials",
+            z.array(trialSchema),
+            undefined,
+            "GET",
+            signal,
+          ),
+  );
+  const pending = (trials.data ?? []).filter((t) =>
+    ["running", "assigned"].includes(t.status),
   );
   const transition = (status: string) =>
     run(async () => {
       await request(
-        "/classes/" + key(classId) + "/proposals/" + key(proposal.id) + "/transition",
+        "/classes/" +
+          key(classId) +
+          "/proposals/" +
+          key(proposal.id) +
+          "/transition",
         z.looseObject({ id: z.string() }),
         { status, expected_revision: proposal.revision },
       );
@@ -905,7 +685,11 @@ function ProposalCard({
     run(async () => {
       setHandover(
         await request(
-          "/classes/" + key(classId) + "/proposals/" + key(proposal.id) + "/handover",
+          "/classes/" +
+            key(classId) +
+            "/proposals/" +
+            key(proposal.id) +
+            "/handover",
           handoverSchema,
           undefined,
           "GET",
@@ -916,7 +700,10 @@ function ProposalCard({
     run(async () => {
       setBenefit(
         await request(
-          "/classes/" + key(classId) + "/benefit?proposalId=" + encodeURIComponent(proposal.id),
+          "/classes/" +
+            key(classId) +
+            "/benefit?proposalId=" +
+            encodeURIComponent(proposal.id),
           benefitSchema,
           undefined,
           "GET",
@@ -928,82 +715,135 @@ function ProposalCard({
     <li className="relayProposal">
       <div className="relayTaskHead">
         <strong>{proposal.title}</strong>
-        <span className={"relayStatus st-" + proposal.status}>{proposalStatus(proposal.status)}</span>
+        <span className={"relayStatus st-" + proposal.status}>
+          {proposalStatus(proposal.status)}
+        </span>
       </div>
       <p className="relayMeta">
-        {tr("删除步骤")}：{proposal.diff.removed.join("、") || "—"} · {tr("人工时间")} {proposal.diff.minutesBefore} →{" "}
-        {proposal.diff.minutesAfter} {tr("人分钟")} · 181 {tr("例误放")} {proposal.diff.verification.misplace}
+        {tr("删除步骤")}：{proposal.diff.removed.join("、") || "—"} ·{" "}
+        {tr("人工时间")} {proposal.diff.minutesBefore} →{" "}
+        {proposal.diff.minutesAfter} {tr("人分钟")} · 181 {tr("例误放")}{" "}
+        {proposal.diff.verification.misplace}
       </p>
       <div className="relayActions">
-        {proposal.status === "proposed" && (teacher || detail.members.some(m => m.id === detail.myMemberId && m.userId === proposal.createdBy)) && (
-          <button className="primary" disabled={busy} onClick={() => transition("pending_approval")}>
-            {tr("提交审批")}
-          </button>
-        )}
+        {proposal.status === "proposed" &&
+          (teacher ||
+            detail.members.some(
+              (m) =>
+                m.id === detail.myMemberId && m.userId === proposal.createdBy,
+            )) && (
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() => transition("pending_approval")}
+            >
+              {tr("提交审批")}
+            </button>
+          )}
         {proposal.status === "pending_approval" && teacher && (
-          <button className="primary" disabled={busy} onClick={() => transition("trial")}>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => transition("trial")}
+          >
             {tr("批准试行")}
           </button>
         )}
         {proposal.status === "trial" && teacher && (
           <>
-            <button className="primary" disabled={busy} onClick={() => transition("pending_settlement")}>
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() => transition("pending_settlement")}
+            >
               {tr("提交结算")}
             </button>
-            <button className="outlined" disabled={busy} onClick={() => transition("paused")}>
+            <button
+              className="outlined"
+              disabled={busy}
+              onClick={() => transition("paused")}
+            >
               {tr("暂停")}
             </button>
           </>
         )}
         {proposal.status === "paused" && teacher && (
-          <button className="primary" disabled={busy} onClick={() => transition("trial")}>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => transition("trial")}
+          >
             {tr("恢复试行")}
           </button>
         )}
         {proposal.status === "pending_settlement" && teacher && (
-          <button className="primary" disabled={busy} onClick={() => transition("adopted")}>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => transition("adopted")}
+          >
             {tr("采纳")}
           </button>
         )}
-        {["proposed", "pending_approval", "trial", "paused", "pending_settlement"].includes(proposal.status) &&
+        {[
+          "proposed",
+          "pending_approval",
+          "trial",
+          "paused",
+          "pending_settlement",
+        ].includes(proposal.status) &&
           teacher && (
-            <button className="outlined" disabled={busy} onClick={() => transition("rejected")}>
+            <button
+              className="outlined"
+              disabled={busy}
+              onClick={() => transition("rejected")}
+            >
               {tr("驳回")}
             </button>
           )}
         <button className="outlined" disabled={busy} onClick={showHandover}>
           {tr("查看接班卡")}
         </button>
-        <button className="outlined" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <button
+          className="outlined"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+        >
           {open ? tr("收起试行") : tr("试行与验收")}
         </button>
-        {teacher && <button className="outlined" disabled={busy} onClick={loadBenefit}>
-          {tr("核算净收益")}
-        </button>}
+        {teacher && (
+          <button className="outlined" disabled={busy} onClick={loadBenefit}>
+            {tr("核算净收益")}
+          </button>
+        )}
       </div>
       {error && <p role="alert">{error}</p>}
       {handover && (
         <div className="relayNote relayCard">
-          <h3>{tr("交接卡")} · {handover.templateTitle}</h3>
+          <h3>
+            {tr("交接卡")} · {gatewayMessage(handover.templateTitle)}
+          </h3>
           <p>
             <strong>{tr("目的")}：</strong>
-            {handover.purpose}
+            {gatewayMessage(handover.purpose)}
           </p>
           <ol className="relaySteps">
             {handover.steps.map((s) => (
               <li key={s.id}>
-                {s.label} · {s.role}
-                {s.control && <span className="relayFlag">{tr("不可删除")}</span>}
+                {gatewayMessage(s.label)} · {gatewayMessage(s.role)}
+                {s.control && (
+                  <span className="relayFlag">{tr("不可删除")}</span>
+                )}
               </li>
             ))}
           </ol>
           <p>
             <strong>{tr("例外")}：</strong>
-            {handover.exceptions.join("；")}
+            {handover.exceptions.map(gatewayMessage).join(" · ")}
           </p>
           <p>
             <strong>{tr("求助")}：</strong>
-            {handover.help.hint}
+            {gatewayMessage(handover.help.hint)}
           </p>
         </div>
       )}
@@ -1012,17 +852,26 @@ function ProposalCard({
           <h3>{tr("净收益核算")}</h3>
           {benefit.status === "complete" ? (
             <p>
-              {tr("原流程")} {benefit.originalMinutes} − {tr("新流程")} {benefit.revisedMinutes} − {tr("一次性改造")}{" "}
-              {benefit.oneTimeMinutes} = <strong>{benefit.netMinutes} {tr("人分钟")}</strong>
+              {tr("原流程")} {benefit.originalMinutes} − {tr("新流程")}{" "}
+              {benefit.revisedMinutes} − {tr("一次性改造")}{" "}
+              {benefit.oneTimeMinutes} ={" "}
+              <strong>
+                {benefit.netMinutes} {tr("人分钟")}
+              </strong>
             </p>
           ) : (
-            <p>{tr("待补证")}：{(benefit.reasons ?? []).join("；")}</p>
+            <p>
+              {tr("待补证")}：
+              {(benefit.reasons ?? []).map(gatewayMessage).join(" · ")}
+            </p>
           )}
           {!!benefit.roleBurden?.length && (
             <ul className="relayCandidates">
               {benefit.roleBurden.map((r) => (
                 <li key={r.role}>
-                  {r.role}：{r.original} → {r.revised} {tr("分钟")}（{r.delta >= 0 ? "+" : ""}{r.delta}）
+                  {r.role}：{r.original} → {r.revised} {tr("分钟")}（
+                  {r.delta >= 0 ? "+" : ""}
+                  {r.delta}）
                 </li>
               ))}
             </ul>
@@ -1032,10 +881,18 @@ function ProposalCard({
       {open && (
         <div className="relayNote">
           <h3>{tr("试行与验收")}</h3>
+          {!trials.data && <Load error={trials.error} retry={refresh} />}
           <ul className="relayCandidates">
             {(trials.data ?? []).map((t) => (
               <li key={t.id}>
-                {tr("第 {n} 轮").replace("{n}", String(t.version))} · {t.groupLabel} · {t.status} · {tr("成员")}{" "}
+                {tr("第 {n} 轮").replace("{n}", String(t.version))} ·{" "}
+                {t.groupLabel} ·{" "}
+                {t.status === "invalid"
+                  ? tr("作废")
+                  : t.status === "completed"
+                    ? tr("已完成")
+                    : tr("执行中")}{" "}
+                · {tr("成员")}{" "}
                 {t.memberIds.map((id) => memberName(detail, id)).join("、")}
               </li>
             ))}
@@ -1047,7 +904,11 @@ function ProposalCard({
                 e.preventDefault();
                 void run(async () => {
                   await submitNew(
-                    "/classes/" + key(classId) + "/proposals/" + key(proposal.id) + "/trials",
+                    "/classes/" +
+                      key(classId) +
+                      "/proposals/" +
+                      key(proposal.id) +
+                      "/trials",
                     { groupLabel: group.trim(), memberIds: picked },
                   );
                   setGroup("");
@@ -1057,52 +918,143 @@ function ProposalCard({
             >
               <label>
                 {tr("小组名称")}
-                <input value={group} onChange={(e) => setGroup(e.target.value)} required maxLength={80} />
+                <input
+                  value={group}
+                  onChange={(e) => setGroup(e.target.value)}
+                  required
+                  maxLength={80}
+                />
               </label>
               <fieldset>
                 <legend>{tr("小组成员")}</legend>
-                {detail.members.map((m) => (
-                  <label key={m.id} className="relayRadio">
-                    <input
-                      type="checkbox"
-                      checked={picked.includes(m.id)}
-                      onChange={(e) =>
-                        setPicked(e.target.checked ? [...picked, m.id] : picked.filter((x) => x !== m.id))
-                      }
-                    />
-                    <span>{m.label || m.userId.slice(0, 6)}</span>
-                  </label>
-                ))}
+                {detail.members
+                  .filter(
+                    (m) => available(m) && m.userId !== proposal.createdBy,
+                  )
+                  .map((m) => (
+                    <label key={m.id} className="relayRadio">
+                      <input
+                        type="checkbox"
+                        checked={picked.includes(m.id)}
+                        onChange={(e) =>
+                          setPicked(
+                            e.target.checked
+                              ? [...picked, m.id]
+                              : picked.filter((x) => x !== m.id),
+                          )
+                        }
+                      />
+                      <span>{memberName(detail, m.id)}</span>
+                    </label>
+                  ))}
               </fieldset>
-              <button className="primary" disabled={busy || !group.trim() || !picked.length}>
+              <button
+                className="primary"
+                disabled={busy || !group.trim() || !picked.length}
+              >
                 {tr("新建试行")}
               </button>
             </form>
           )}
-          {teacher && proposal.status === "trial" && (trials.data ?? []).some((t) => !["completed", "invalid"].includes(t.status)) && (
+          {teacher && proposal.status === "trial" && pending.length > 0 && (
             <form
               className="relayForm"
               onSubmit={(e) => {
                 e.preventDefault();
-                const trial = (trials.data ?? []).find((t) => !["completed", "invalid"].includes(t.status));
+                const trial = pending.find((t) => t.id === trialId);
                 if (!trial) return;
                 const rev = Number(revisedMin),
                   orig = Number(originalMin);
                 void run(async () => {
                   await request(
-                    "/classes/" + key(classId) + "/proposals/" + key(proposal.id) + "/trials/" + key(trial.id) + "/complete",
+                    "/classes/" +
+                      key(classId) +
+                      "/proposals/" +
+                      key(proposal.id) +
+                      "/trials/" +
+                      key(trial.id) +
+                      "/complete",
                     z.looseObject({ id: z.string() }),
                     {
-                      efforts: [{ person: "验证组", start: 0, end: rev * 60000, role: "值日组" }],
-                      original: [{ person: "原流程", start: 0, end: orig * 60000, role: "值日组" }],
-                      independent: { valid: true, helpRequested: false },
+                      efforts: [
+                        {
+                          person: trial.id,
+                          start: 0,
+                          end: rev * 60000,
+                          kind: "aggregate",
+                        },
+                      ],
+                      original: [
+                        {
+                          person: trial.id,
+                          start: 0,
+                          end: orig * 60000,
+                          kind: "aggregate",
+                        },
+                      ],
+                      observations: [{ note: observation.trim() }],
+                      independent: {
+                        valid: outcome === "independent",
+                        helpRequested: outcome === "help",
+                        teacherInvolvement: outcome === "teacher",
+                      },
                     },
                   );
+                  selectTrial("");
+                  setObservation("");
+                  setOutcome("");
+                  setBenefit(null);
                   setRevisedMin("");
                   setOriginalMin("");
                 });
               }}
             >
+              <label>
+                {tr("试行小组")}
+                <select
+                  aria-label={tr("试行小组")}
+                  value={trialId}
+                  onChange={(e) => {
+                    selectTrial(e.target.value);
+                    setObservation("");
+                    setOutcome("");
+                    setRevisedMin("");
+                    setOriginalMin("");
+                  }}
+                  required
+                >
+                  <option value="">{tr("请选择")}</option>
+                  {pending.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.groupLabel}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {tr("试行依据")}
+                <input
+                  value={observation}
+                  required
+                  maxLength={2000}
+                  placeholder={tr("请输入核验依据")}
+                  onChange={(e) => setObservation(e.target.value)}
+                />
+              </label>
+              <label>
+                {tr("试行结论")}
+                <select
+                  aria-label={tr("试行结论")}
+                  value={outcome}
+                  required
+                  onChange={(e) => setOutcome(e.target.value)}
+                >
+                  <option value="">{tr("请选择")}</option>
+                  <option value="independent">{tr("独立完成")}</option>
+                  <option value="help">{tr("已获得协助")}</option>
+                  <option value="teacher">{tr("教师介入")}</option>
+                </select>
+              </label>
               <label>
                 {tr("本轮新流程人分钟")}
                 <input
@@ -1123,7 +1075,17 @@ function ProposalCard({
                   required
                 />
               </label>
-              <button className="primary" disabled={busy || !revisedMin || !originalMin}>
+              <button
+                className="primary"
+                disabled={
+                  busy ||
+                  !trialId ||
+                  !outcome ||
+                  !observation.trim() ||
+                  !revisedMin ||
+                  !originalMin
+                }
+              >
                 {tr("完成一轮试行")}
               </button>
             </form>
@@ -1138,52 +1100,70 @@ function ProposalsTab({ classId, detail, role, version, refresh }: TabProps) {
   const submitNew = useCreation();
   const [title, setTitle] = useState("");
   const [removeStep, setRemoveStep] = useState("");
+  const [verifyItems, setVerifyItems] = useState(false);
   const { run, busy, error } = useWrite(refresh);
-  const proposals = useData(
-    "relay-proposals:" + classId,
-    version,
-    (signal) =>
-      request(
-        "/classes/" + key(classId) + "/proposals",
-        z.array(proposalSchema),
-        undefined,
-        "GET",
-        signal,
-      ),
+  const proposals = useData("relay-proposals:" + classId, version, (signal) =>
+    request(
+      "/classes/" + key(classId) + "/proposals",
+      z.array(proposalSchema),
+      undefined,
+      "GET",
+      signal,
+    ),
   );
-  const active = useData(
-    "relay-rule:" + classId,
-    version,
-    (signal) =>
-      request(
-        "/classes/" + key(classId) + "/rules?template=equipment-return",
-        z.looseObject({ saved: z.boolean(), rule: ruleSchema, version: z.number() }),
-        undefined,
-        "GET",
-        signal,
-      ),
+  const active = useData("relay-rule:" + classId, version, (signal) =>
+    request(
+      "/classes/" + key(classId) + "/rules?template=equipment-return",
+      z.looseObject({
+        saved: z.boolean(),
+        rule: ruleSchema,
+        version: z.number(),
+      }),
+      undefined,
+      "GET",
+      signal,
+    ),
   );
   const rule = active.data?.rule;
-  const removable = (rule?.steps ?? []).filter((s) => !s.control);
+  const removable = (rule?.steps ?? []).filter(
+    (s) => !s.control && s.kind === "record" && !s.produces,
+  );
+  const targets = scanTargets(rule);
+  const physical =
+    rule?.policy === "scans+physical" &&
+    rule.checks.some((c) => c.key === "verify_set");
+  const canVerify =
+    targets &&
+    rule?.steps.some((s) => s.kind === "verify" && s.control) &&
+    !physical;
   const create = () =>
     run(async () => {
       if (!rule) return;
+      const base = removeStep ? omitStep(rule, removeStep) : rule;
       const candidate = {
-        ...rule,
+        ...(canVerify && verifyItems ? confirmPhysical(base) : base),
         title: title.trim(),
-        steps: rule.steps.filter((s) => s.id !== (removeStep || removable[0]?.id)),
       };
-      await submitNew(
-        "/classes/" + key(classId) + "/proposals",
-        { template: "equipment-return", title: title.trim(), candidate },
-      );
+      await submitNew("/classes/" + key(classId) + "/proposals", {
+        template: "equipment-return",
+        title: title.trim(),
+        candidate,
+        ...(targets ? { targetItems: targets } : {}),
+      });
+      setVerifyItems(false);
+      setRemoveStep("");
       setTitle("");
     });
   return (
     <section className="relayPanel" aria-label={tr("改进与交接")}>
       <h2>{tr("改进与交接")}</h2>
-      <p className="relayMeta">{tr("学生或教师都可以提出改进；模型与提案都不能改变生效规则，须教师审批并两轮独立试行。")}</p>
-      {rule && (
+      <p className="relayMeta">
+        {tr(
+          "学生或教师都可以提出改进；模型与提案都不能改变生效规则，须教师审批并两轮独立试行。",
+        )}
+      </p>
+      {active.error && <Load error={active.error} retry={refresh} />}
+      {rule && !mock && (removable.length > 0 || canVerify) && (
         <form
           className="relayForm"
           onSubmit={(e) => {
@@ -1193,47 +1173,75 @@ function ProposalsTab({ classId, detail, role, version, refresh }: TabProps) {
         >
           <label>
             {tr("提案标题")}
-            <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={80} placeholder={tr("例如：每次扫码后不再抄一遍清单")} />
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              required
+              maxLength={80}
+              placeholder={tr("例如：每次扫码后不再抄一遍清单")}
+            />
           </label>
           <label>
             {tr("要删除的步骤")}
-            <select value={removeStep} onChange={(e) => setRemoveStep(e.target.value)} aria-label={tr("要删除的步骤")}>
+            <select
+              value={removeStep}
+              onChange={(e) => setRemoveStep(e.target.value)}
+              aria-label={tr("要删除的步骤")}
+            >
+              <option value="">—</option>
               {removable.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.label}
+                  {gatewayMessage(s.label)}
                 </option>
               ))}
             </select>
           </label>
-          <button className="primary" disabled={busy || !title.trim()}>
+          {canVerify && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={verifyItems}
+                onChange={(e) => setVerifyItems(e.target.checked)}
+              />
+              {tr("增加逐件核验")}
+            </label>
+          )}
+          <button
+            className="primary"
+            disabled={
+              busy ||
+              !title.trim() ||
+              !(removeStep || (canVerify && verifyItems))
+            }
+          >
             {tr("提出改进")}
           </button>
           {problemText(error)}
         </form>
       )}
       <Load error={proposals.error} retry={refresh}>
-        {(proposals.data ?? []).length === 0 ? (
-          <p className="relayEmpty">{tr("还没有改进提案。从上方提出第一条。")}</p>
-        ) : (
-          <ul className="relayList">
-            {(proposals.data ?? []).map((p) => (
-              <ProposalCard
-                key={p.id}
-                classId={classId}
-                detail={detail}
-                role={role}
-                proposal={p}
-                version={version}
-                refresh={refresh}
-              />
-            ))}
-          </ul>
-        )}
+        {proposals.data &&
+          (proposals.data.length === 0 ? (
+            <p className="relayEmpty">{tr("暂无改进提案")}</p>
+          ) : (
+            <ul className="relayList">
+              {proposals.data.map((p) => (
+                <ProposalCard
+                  key={p.id}
+                  classId={classId}
+                  detail={detail}
+                  role={role}
+                  proposal={p}
+                  version={version}
+                  refresh={refresh}
+                />
+              ))}
+            </ul>
+          ))}
       </Load>
     </section>
   );
 }
-
 
 function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
   const { run, busy, error } = useWrite(refresh);
@@ -1241,44 +1249,58 @@ function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
   const [recipientType, setRecipientType] = useState("person");
   const [recipientId, setRecipientId] = useState("");
   const [reason, setReason] = useState("");
-  const [appealReason, setAppealReason] = useState("");
+  const [explanations, setExplanations] = useState<Record<string, string>>({});
+  const [result, setResult] = useState("");
+  const teacher = isTeacher(role);
+  const myId = detail.members.find((m) => m.id === detail.myMemberId)?.userId;
+  const person = (id: string) =>
+    memberName(detail, detail.members.find((m) => m.userId === id)?.id);
+  const noteFor = (id: string) => explanations[id]?.trim() ?? "";
+  const explain = (id: string, reason: string) =>
+    setExplanations((old) => ({ ...old, [id]: reason }));
   const [taskId, setTaskId] = useState("");
   const [proposalId, setProposalId] = useState("");
   const [ruleVersion, setRuleVersion] = useState("");
   const [trialId, setTrialId] = useState("");
   const [eventRef, setEventRef] = useState("");
-  const points = useData(
-    "relay-points:" + classId,
-    version,
-    (signal) =>
-      request("/classes/" + key(classId) + "/points", pointsSchema, undefined, "GET", signal),
+  const points = useData("relay-points:" + classId, version, (signal) =>
+    request(
+      "/classes/" + key(classId) + "/points",
+      pointsSchema,
+      undefined,
+      "GET",
+      signal,
+    ),
   );
   const pointTasks = useData(
-    "relay-point-tasks:" + classId,
+    "relay-point-tasks:" + classId + ":" + kind + ":" + teacher,
     version,
     (signal) =>
-      request(
-        "/classes/" + key(classId) + "/tasks?status=completed",
-        z.array(taskSchema),
-        undefined,
-        "GET",
-        signal,
-      ),
+      !teacher || kind !== "duty"
+        ? Promise.resolve([])
+        : request(
+            "/classes/" + key(classId) + "/tasks?status=completed",
+            z.array(taskSchema),
+            undefined,
+            "GET",
+            signal,
+          ),
   );
   const pointProposals = useData(
-    "relay-point-proposals:" + classId,
+    "relay-point-proposals:" + classId + ":" + kind + ":" + teacher,
     version,
     (signal) =>
-      request(
-        "/classes/" + key(classId) + "/proposals",
-        z.array(proposalSchema),
-        undefined,
-        "GET",
-        signal,
-      ),
+      !teacher || kind !== "improvement"
+        ? Promise.resolve([])
+        : request(
+            "/classes/" + key(classId) + "/proposals",
+            z.array(proposalSchema),
+            undefined,
+            "GET",
+            signal,
+          ),
   );
   const data: PointsData | undefined = points.data;
-  const teacher = isTeacher(role);
   // 按积分类型要求对应引用：履职需已完成班务；改进需提案；验证需试行与依据引用；公共积分需规则版本与目标引用。
   const refsReady =
     kind === "duty"
@@ -1311,6 +1333,7 @@ function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
         z.looseObject({ id: z.string() }),
         payload,
       );
+      setResult(tr("待审核积分已登记"));
       setReason("");
       setRecipientId("");
     });
@@ -1321,29 +1344,52 @@ function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
         z.looseObject({ id: z.string() }),
         { approve },
       );
+      setResult(tr("记录已更新"));
     });
   const appeal = (entryId: string) =>
     run(async () => {
       await request(
         "/classes/" + key(classId) + "/points/" + key(entryId) + "/appeal",
         z.looseObject({ id: z.string() }),
-        { reason: appealReason.trim() || tr("我对这条积分有异议") },
+        { reason: noteFor(entryId) },
       );
+      setResult(tr("申诉已提交"));
+      explain(entryId, "");
     });
   const decide = (appealId: string, decision: "upheld" | "rejected") =>
     run(async () => {
       await request(
-        "/classes/" + key(classId) + "/points/appeals/" + key(appealId) + "/decide",
+        "/classes/" +
+          key(classId) +
+          "/points/appeals/" +
+          key(appealId) +
+          "/decide",
         z.looseObject({ id: z.string() }),
-        { decision, reason: decision === "upheld" ? tr("申诉成立") : tr("申诉驳回") },
+        { decision, reason: noteFor(appealId) },
       );
+      setResult(tr("记录已更新"));
+      explain(appealId, "");
     });
   return (
-    <section className="relayPanel" aria-label={tr("班级积分")}>
+    <section
+      className="relayPanel"
+      aria-label={tr("班级积分")}
+      onChange={() => setResult("")}
+    >
       <h2>{tr("班级积分")}</h2>
       <p className="relayMeta">
-        {tr("班务协作积分单设账本，与德育分分开；已入账记录不可删除，纠错只做追加冲正。")}
+        {tr(
+          "班务协作积分单设账本，与德育分分开；已入账记录不可删除，纠错只做追加冲正。",
+        )}
       </p>
+      {result && !error && <div role="status">{result}</div>}
+      {problemText(error)}
+      {(pointTasks.error || pointProposals.error) && (
+        <Load
+          error={pointTasks.error || pointProposals.error}
+          retry={refresh}
+        />
+      )}
       <Load error={points.error} retry={refresh}>
         {data && (
           <>
@@ -1369,7 +1415,7 @@ function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
               <ul className="relayCandidates">
                 {data.persons.map((p) => (
                   <li key={p.id}>
-                    {memberName(detail, detail.members.find((m) => m.userId === p.id)?.id) || p.id}：{p.points} {tr("分")}
+                    {person(p.id)}：{p.points} {tr("分")}
                   </li>
                 ))}
               </ul>
@@ -1384,17 +1430,33 @@ function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
               >
                 <label>
                   {tr("积分类型")}
-                  <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label={tr("积分类型")}>
-                    {["duty", "improvement", "verification", "public"].map((k) => (
-                      <option key={k} value={k}>
-                        {kindLabel(k)}
-                      </option>
-                    ))}
+                  <select
+                    value={kind}
+                    onChange={(e) => {
+                      setKind(e.target.value);
+                      setEventRef("");
+                    }}
+                    aria-label={tr("积分类型")}
+                  >
+                    {["duty", "improvement", "verification", "public"].map(
+                      (k) => (
+                        <option key={k} value={k}>
+                          {kindLabel(k)}
+                        </option>
+                      ),
+                    )}
                   </select>
                 </label>
                 <label>
                   {tr("接收对象")}
-                  <select value={recipientType} onChange={(e) => setRecipientType(e.target.value)} aria-label={tr("接收对象")}>
+                  <select
+                    value={recipientType}
+                    onChange={(e) => {
+                      setRecipientType(e.target.value);
+                      setRecipientId("");
+                    }}
+                    aria-label={tr("接收对象")}
+                  >
                     <option value="person">{tr("个人")}</option>
                     <option value="group">{tr("小组")}</option>
                     <option value="class">{tr("班级")}</option>
@@ -1402,20 +1464,20 @@ function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
                 </label>
                 <label>
                   {tr("对象标识")}
-                  {recipientType === "class" ? <span>{detail.name}</span> : recipientType === "person" ? (
+                  {recipientType === "class" ? (
+                    <span>{detail.name}</span>
+                  ) : recipientType === "person" ? (
                     <select
                       value={recipientId}
                       onChange={(e) => setRecipientId(e.target.value)}
                       aria-label={tr("对象标识")}
                     >
                       <option value="">{tr("请选择")}</option>
-                      {detail.members
-                        .filter((m) => m.active)
-                        .map((m) => (
-                          <option key={m.id} value={m.userId}>
-                            {m.label || m.userId.slice(0, 6)} · {roleLabel(m.role)}
-                          </option>
-                        ))}
+                      {detail.members.filter(available).map((m) => (
+                        <option key={m.id} value={m.userId}>
+                          {memberName(detail, m.id)} · {roleLabel(m.role)}
+                        </option>
+                      ))}
                     </select>
                   ) : (
                     <input
@@ -1429,7 +1491,11 @@ function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
                 {kind === "duty" && (
                   <label>
                     {tr("关联班务")}
-                    <select value={taskId} onChange={(e) => setTaskId(e.target.value)} aria-label={tr("关联班务")}>
+                    <select
+                      value={taskId}
+                      onChange={(e) => setTaskId(e.target.value)}
+                      aria-label={tr("关联班务")}
+                    >
                       <option value="">{tr("请选择")}</option>
                       {(pointTasks.data ?? []).map((t) => (
                         <option key={t.id} value={t.id}>
@@ -1442,7 +1508,11 @@ function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
                 {kind === "improvement" && (
                   <label>
                     {tr("关联提案")}
-                    <select value={proposalId} onChange={(e) => setProposalId(e.target.value)} aria-label={tr("关联提案")}>
+                    <select
+                      value={proposalId}
+                      onChange={(e) => setProposalId(e.target.value)}
+                      aria-label={tr("关联提案")}
+                    >
                       <option value="">{tr("请选择")}</option>
                       {(pointProposals.data ?? []).map((p) => (
                         <option key={p.id} value={p.id}>
@@ -1478,25 +1548,42 @@ function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
                   <>
                     <label>
                       {tr("规则版本")}
-                      <input value={ruleVersion} onChange={(e) => setRuleVersion(e.target.value)} required />
+                      <input
+                        value={ruleVersion}
+                        onChange={(e) => setRuleVersion(e.target.value)}
+                        required
+                      />
                     </label>
                     <label>
                       {tr("公共目标引用")}
-                      <input value={eventRef} onChange={(e) => setEventRef(e.target.value)} required />
+                      <input
+                        value={eventRef}
+                        onChange={(e) => setEventRef(e.target.value)}
+                        required
+                      />
                     </label>
                   </>
                 )}
                 <label>
                   {tr("入账原因")}
-                  <input value={reason} onChange={(e) => setReason(e.target.value)} required placeholder={tr("例如：值日经核验完成")} />
+                  <input
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    required
+                    placeholder={tr("例如：值日经核验完成")}
+                  />
                 </label>
                 <button
                   className="primary"
-                  disabled={busy || (recipientType !== "class" && !recipientId.trim()) || !reason.trim() || !refsReady}
+                  disabled={
+                    busy ||
+                    (recipientType !== "class" && !recipientId.trim()) ||
+                    !reason.trim() ||
+                    !refsReady
+                  }
                 >
                   {tr("登记待审积分")}
                 </button>
-                {problemText(error)}
               </form>
             )}
             <h3>{tr("积分流水")}</h3>
@@ -1511,36 +1598,66 @@ function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
                         {kindLabel(e.kind)} {e.points >= 0 ? "+" : ""}
                         {e.points}
                       </strong>
-                      <span className={"relayStatus st-" + e.status}>{entryStatus(e.status)}</span>
+                      <span className={"relayStatus st-" + e.status}>
+                        {entryStatus(e.status)}
+                      </span>
                     </div>
                     <p className="relayMeta">
-                      {e.recipientType === "class" ? tr("班级") : e.recipientType === "group" ? tr("小组") : tr("个人")} · {e.recipientId} · {e.reason}
+                      {e.recipientType === "class"
+                        ? tr("班级")
+                        : e.recipientType === "group"
+                          ? tr("小组")
+                          : tr("个人")}{" "}
+                      ·{" "}
+                      {e.recipientType === "class"
+                        ? detail.name
+                        : e.recipientType === "person"
+                          ? person(e.recipientId)
+                          : e.recipientId}{" "}
+                      · {e.reason}
                     </p>
                     <div className="relayActions">
                       {teacher && e.status === "pending" && (
                         <>
-                          <button className="primary" disabled={busy} onClick={() => review(e.id, true)}>
+                          <button
+                            className="primary"
+                            disabled={busy}
+                            onClick={() => review(e.id, true)}
+                          >
                             {tr("审核通过")}
                           </button>
-                          <button className="outlined" disabled={busy} onClick={() => review(e.id, false)}>
+                          <button
+                            className="outlined"
+                            disabled={busy}
+                            onClick={() => review(e.id, false)}
+                          >
                             {tr("驳回")}
                           </button>
                         </>
                       )}
-                      {e.status === "approved" && !e.reversingOf && !points.data?.appeals.some(a => a.ledgerId === e.id) && (
-                        <>
-                          <input
-                            className="relayInlineInput"
-                            value={appealReason}
-                            onChange={(ev) => setAppealReason(ev.target.value)}
-                            placeholder={tr("申诉理由")}
-                            aria-label={tr("申诉理由")}
-                          />
-                          <button className="outlined" disabled={busy} onClick={() => appeal(e.id)}>
-                            {tr("申诉")}
-                          </button>
-                        </>
-                      )}
+                      {e.status === "approved" &&
+                        !e.reversingOf &&
+                        !points.data?.appeals.some(
+                          (a) => a.ledgerId === e.id,
+                        ) && (
+                          <>
+                            <input
+                              className="relayInlineInput"
+                              maxLength={4000}
+                              value={explanations[e.id] ?? ""}
+                              onChange={(ev) => explain(e.id, ev.target.value)}
+                              placeholder={tr("申诉理由")}
+                              aria-label={tr("申诉理由")}
+                            />
+                            <button
+                              className="outlined"
+                              disabled={busy || !noteFor(e.id)}
+                              onClick={() => appeal(e.id)}
+                            >
+                              {tr("申诉")}
+                            </button>
+                          </>
+                        )}
                     </div>
                   </li>
                 ))}
@@ -1553,18 +1670,41 @@ function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
                   {data.appeals.map((a) => (
                     <li key={a.id} className="relayEntry">
                       <p className="relayMeta">
-                        {a.reason} · {a.status === "open" ? tr("待处理") : a.decision === "upheld" ? tr("申诉成立") : tr("申诉驳回")}
+                        {a.reason} ·{" "}
+                        {a.status === "open"
+                          ? tr("待处理")
+                          : a.decision === "upheld"
+                            ? tr("申诉成立")
+                            : tr("申诉驳回")}
                       </p>
-                      {teacher && a.status === "open" && (
-                        <div className="relayActions">
-                          <button className="primary" disabled={busy} onClick={() => decide(a.id, "upheld")}>
-                            {tr("申诉成立")}
-                          </button>
-                          <button className="outlined" disabled={busy} onClick={() => decide(a.id, "rejected")}>
-                            {tr("申诉驳回")}
-                          </button>
-                        </div>
-                      )}
+                      {teacher &&
+                        a.claimantId !== myId &&
+                        a.status === "open" && (
+                          <div className="relayActions">
+                            <label>
+                              {tr("处理理由")}
+                              <input
+                                value={explanations[a.id] ?? ""}
+                                maxLength={4000}
+                                onChange={(e) => explain(a.id, e.target.value)}
+                              />
+                            </label>
+                            <button
+                              className="primary"
+                              disabled={busy || !noteFor(a.id)}
+                              onClick={() => decide(a.id, "upheld")}
+                            >
+                              {tr("申诉成立")}
+                            </button>
+                            <button
+                              className="outlined"
+                              disabled={busy || !noteFor(a.id)}
+                              onClick={() => decide(a.id, "rejected")}
+                            >
+                              {tr("申诉驳回")}
+                            </button>
+                          </div>
+                        )}
                     </li>
                   ))}
                 </ul>
@@ -1580,33 +1720,50 @@ function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
 type RelayTab = "tasks" | "rules" | "proposals" | "points";
 
 export function Relay({
-  initialTab = "tasks",
-  canCreateClass = false,
+  initialTab,
+  canCreateClass,
+  classId,
+  setClassId,
+  version,
+  refresh,
 }: {
-  initialTab?: RelayTab;
-  canCreateClass?: boolean;
+  initialTab: RelayTab;
+  canCreateClass: boolean;
+  classId: string;
+  setClassId: React.Dispatch<React.SetStateAction<string>>;
+  version: number;
+  refresh: () => void;
 }) {
-  const [version, bump] = useState(0);
-  const refresh = useCallback(() => bump((n) => n + 1), []);
-  const [classId, setClassId] = useState("");
   const [tab, setTab] = useState<RelayTab>(initialTab);
-  const [className, setClassName] = useState("");
-  const { run, busy, error } = useWrite(refresh);
   const classes = useData("relay-classes", version, (signal) =>
     request("/classes", z.array(classSchema), undefined, "GET", signal),
   );
+  const current: ClassInfo | undefined = classes.data?.find(
+    (c) => c.id === classId,
+  );
   useEffect(() => {
-    if (!classId && classes.data && classes.data.length) setClassId(classes.data[0].id);
-  }, [classes.data, classId]);
-  const detail = useData(
-    "relay-class:" + classId,
+    const rows = classes.data;
+    // Only a fresh list may invalidate a selection. During creation the old list
+    // will not contain the returned id until the subsequent request completes.
+    if (rows)
+      setClassId((selected) =>
+        rows.some((c) => c.id === selected) ? selected : (rows[0]?.id ?? ""),
+      );
+  }, [classes.data, setClassId]);
+  const detail = useData<Detail | null>(
+    "relay-class:" + (current?.id ?? ""),
     version,
     (signal) =>
-      classId
-        ? request("/classes/" + key(classId), detailSchema, undefined, "GET", signal)
-        : Promise.resolve({ id: "", name: "", members: [] }),
+      current
+        ? request(
+            "/classes/" + key(current.id),
+            detailSchema,
+            undefined,
+            "GET",
+            signal,
+          )
+        : Promise.resolve(null),
   );
-  const current: ClassInfo | undefined = classes.data?.find((c) => c.id === classId) ?? classes.data?.[0];
   const role = current?.myRole ?? "MEMBER";
   const tabs: { id: RelayTab; label: string }[] = [
     { id: "tasks", label: tr("今日班务") },
@@ -1614,15 +1771,37 @@ export function Relay({
     { id: "proposals", label: tr("改进与交接") },
     { id: "points", label: tr("班级积分") },
   ];
-  const props: TabProps | undefined =
-    classId && detail.data ? { classId, detail: detail.data, role, version, refresh } : undefined;
+  const props =
+    current && detail.data?.id === classId
+      ? { classId, detail: detail.data, role, version, refresh }
+      : undefined;
+  const controls = canCreateClass && !mock && (
+    <ClassTools
+      key={classId}
+      edit={isTeacher(role)}
+      detail={props?.detail}
+      refresh={refresh}
+      select={setClassId}
+    />
+  );
+  if (!classes.data) return <Load error={classes.error} retry={refresh} />;
+  if (!classes.data.length)
+    return (
+      <section className="relay relayEmpty">
+        <h2>{tr("还没有班级")}</h2>
+        <p>
+          {tr("由教师创建班级并加入成员，学生只接触获授权的班级任务与轮值。")}
+        </p>
+        {controls}
+      </section>
+    );
   return (
     <div className="relay">
       <div className="relayTop">
         <label>
-          {tr("当前班级")}
-          <select value={classId} onChange={(e) => setClassId(e.target.value)} aria-label={tr("当前班级")}>
-            {(classes.data ?? []).map((c) => (
+          <span className="visuallyHidden">{tr("当前班级")}</span>
+          <select value={classId} onChange={(e) => setClassId(e.target.value)}>
+            {classes.data.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name} · {roleLabel(c.myRole)}
               </option>
@@ -1631,83 +1810,62 @@ export function Relay({
         </label>
         {current && (
           <span className="relayMeta">
-            {tr("我的角色")}：{roleLabel(role)} · {tr("学校时区")} {current.timezone ?? "Asia/Shanghai"}
+            {current.timezone ?? "Asia/Shanghai"}
           </span>
         )}
+        {controls}
       </div>
-      <Load error={classes.error} retry={refresh}>
-        {classes.data && classes.data.length === 0 && (
-          <section className="relayPanel">
-            <h2>{tr("还没有班级")}</h2>
-            <p className="relayMeta">{tr("由教师创建班级并加入成员，学生只接触获授权的班级任务与轮值。")}</p>
-            {canCreateClass && (
-              <form
-                className="relayForm"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void run(async () => {
-                    const created = await request(
-                      "/classes",
-                      z.looseObject({ id: z.string() }),
-                      { name: className.trim() },
-                    );
-                    setClassName("");
-                    setClassId(created.id);
-                  });
-                }}
-              >
-                <label>
-                  {tr("班级名称")}
-                  <input value={className} onChange={(e) => setClassName(e.target.value)} required maxLength={80} placeholder={tr("例如：八年级二班")} />
-                </label>
-                <button className="primary" disabled={busy || !className.trim()}>
-                  {tr("创建班级")}
-                </button>
-                {problemText(error)}
-              </form>
-            )}
-          </section>
-        )}
-      </Load>
-      {classId && (
-        <>
-          <div className="relayTabs" role="tablist" aria-label={tr("班务与交棒")}>
-            {tabs.map((t) => (
-              <button
-                key={t.id}
-                role="tab"
-                id={"relay-tab-" + t.id}
-                aria-selected={tab === t.id}
-                aria-controls={"relay-panel-" + t.id}
-                className={tab === t.id ? "on" : ""}
-                onClick={() => setTab(t.id)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-          {tab !== "rules" && !props && <p role="status">{tr("加载中…")}</p>}
-          {tab !== "rules" && props && (
-            <div role="tabpanel" id={"relay-panel-" + tab} aria-labelledby={"relay-tab-" + tab}>
-              {tab === "tasks" && <TasksTab {...props} />}
-              {tab === "proposals" && <ProposalsTab {...props} />}
-              {tab === "points" && <PointsPanel {...props} />}
-            </div>
+      <div className="relayTabs" role="tablist" aria-label={tr("班务与交棒")}>
+        {tabs.map((t, index) => (
+          <button
+            key={t.id}
+            role="tab"
+            id={"relay-tab-" + t.id}
+            aria-selected={tab === t.id}
+            aria-controls={"relay-panel-" + t.id}
+            tabIndex={tab === t.id ? 0 : -1}
+            onKeyDown={(event) => {
+              const offset = {
+                ArrowRight: 1,
+                ArrowLeft: -1,
+                Home: -index,
+                End: tabs.length - 1 - index,
+              }[event.key];
+              if (offset === undefined) return;
+              event.preventDefault();
+              const id = tabs[(index + offset + tabs.length) % tabs.length].id;
+              setTab(id);
+              document.getElementById("relay-tab-" + id)?.focus();
+            }}
+            onClick={() => setTab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tabs.map((t) => (
+        <div
+          key={t.id}
+          role="tabpanel"
+          hidden={tab !== t.id}
+          id={"relay-panel-" + t.id}
+          aria-labelledby={"relay-tab-" + t.id}
+          tabIndex={0}
+        >
+          {tab === t.id && (
+            <Load error={detail.error} retry={refresh}>
+              {props && (
+                <div key={props.classId}>
+                  {tab === "tasks" && <TasksTab {...props} />}
+                  {tab === "proposals" && <ProposalsTab {...props} />}
+                  {tab === "points" && <PointsPanel {...props} />}
+                  {tab === "rules" && <RulesTab {...props} />}
+                </div>
+              )}
+            </Load>
           )}
-          {tab === "rules" && (
-            <div role="tabpanel" id="relay-panel-rules" aria-labelledby="relay-tab-rules">
-              <RulesTab
-                classId={classId}
-                detail={detail.data ?? { id: "", name: "", members: [] }}
-                role={role}
-                version={version}
-                refresh={refresh}
-              />
-            </div>
-          )}
-        </>
-      )}
+        </div>
+      ))}
     </div>
   );
 }
-

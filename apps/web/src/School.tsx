@@ -1,14 +1,8 @@
+import { Brand, Courtyard } from "./Campus";
 import { Language } from "./Language";
 import { tr, locale } from "./i18n";
 import { useEffect, useState } from "react";
-import {
-  BookOpen,
-  School,
-  GraduationCap,
-  KeyRound,
-  Copy,
-  Check,
-} from "lucide-react";
+import { School, KeyRound, Copy, Check } from "lucide-react";
 import { z } from "zod";
 import { request, GatewayError } from "./api";
 import { useData, useWrite, Load } from "./hooks";
@@ -20,29 +14,14 @@ export function Login({ refresh }: { refresh: () => void }) {
   return (
     <div className="access">
       <div className="blueprint">
-        <div className="wordmark">
-          <BookOpen /> CampusTalk
-        </div>
-        <div className="pitch">
-          <h1>
-            {tr("从课堂记录，")}
-            <br />
-            {tr("到下一次教学安排。")}
-          </h1>
-        </div>
-        <div className="campusLinks">
-          <button onClick={() => change("school")}>
-            <School />
-            {tr("注册学校")}
-          </button>
-          <button onClick={() => change("teacher")}>
-            <GraduationCap />
-            {tr("校园集成")}
-          </button>
-        </div>
+        <Brand />
+        <Courtyard />
       </div>
       <div className="accessBody">
-        <Language />
+        <header className="accessHeader">
+          <Brand />
+          <Language />
+        </header>
         <Credentials key={mode} mode={mode} change={change} refresh={refresh} />
       </div>
     </div>
@@ -95,13 +74,13 @@ function Credentials({
             ? tr("注册学校")
             : tr("注册教师账号")}
       </h1>
-      <p>
-        {login
-          ? ""
-          : school
+      {!login && (
+        <p>
+          {school
             ? tr("创建学校超级管理员账号，登录后可生成教师邀请码。")
             : tr("注册后，在校园集成中输入学校管理员提供的邀请码。")}
-      </p>
+        </p>
+      )}
       {school && (
         <label>
           {tr("学校名称")}

@@ -9,3 +9,7 @@
 - 从 v0.5.1 开始，提案保存提交时的目标集，试行和采纳时重用。核验界面同时显示候选搜索的覆盖范围。技术结果见[验证记录](../engineering/long-run/TEST_RESULTS.md)。
 - 真实用户反馈尚未收集。不得把技术测试解释成教学效果、节省的人时或学生行为预测。教师仍需确认班规、核查证据和裁决申诉。
 - Codex 辅助实现、撰写测试及复审。涉及模型的自动化测试使用本地替身。模型建议必须经过服务器授权和人工审批。相关历史披露见[披露](DISCLOSURE.md)。
+
+## v0.6.0 · observable collaboration
+
+[Two-group trial](../../apps/web/live/trials.spec.ts) records an independent review and two measured inputs through Chromium, the API and MySQL. The fixture changes 14 to 10 person-minutes twice. Reopening the page confirms adoption. This checks whether synthetic inputs reach the human decision and audit trail. It cannot measure actual learning or efficiency. [Duty regression](../../apps/web/live/duties.spec.ts) checks the alternative path through missing evidence and a reversed points award.

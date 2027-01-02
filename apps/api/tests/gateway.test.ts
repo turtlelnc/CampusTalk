@@ -1317,3 +1317,53 @@ test("school ownership, scoped proposals, revocation and connector secrets", asy
 	}).expect(403);
 	await apply(owner, 4, { op: "disconnect", kind: "Notion" }).expect(200);
 });
+
+test("document pages keep tie order, skip tombstones and scope every cursor", async () => {
+	const owner = teacher.id,
+		prefix = uid(),
+		created = new Date(Date.now() + 90_000);
+	const ids = Array.from({ length: 9 }, (_, i) => prefix + i);
+	await db.document.createMany({
+		data: ids.map((id, i) => ({
+			id,
+			owner,
+			kind: "session",
+			created,
+			body: i > 2 && i < 8 ? { deleted: true } : { title: "page" },
+		})),
+	});
+	const first = (await get("sessions?limit=2").expect(200)).body.data;
+	expect(first.items.map((i: { id: string }) => i.id)).toEqual([
+		ids[8],
+		ids[2],
+	]);
+	expect(first.next_cursor).toBe(ids[2]);
+	const next = (await get("sessions?limit=2&cursor=" + ids[2]).expect(200)).body
+		.data;
+	expect(next.items.map((i: { id: string }) => i.id)).toEqual([ids[1], ids[0]]);
+	await get("sessions?cursor=" + ids[7]).expect(400);
+	await get("sessions?cursor=" + ids[0], other).expect(400);
+	await get("tasks?cursor=" + ids[0]).expect(400);
+	const children = Array.from({ length: 4 }, (_, i) => uid() + i).sort();
+	await db.document.createMany({
+		data: children.map((id) => ({
+			id,
+			created,
+			kind: "message",
+			owner,
+			parent: ids[0],
+			body: { role: "user", content: "Hi" },
+		})),
+	});
+	const path = "sessions/" + ids[0] + "/messages?limit=2";
+	expect((await get(path)).body.data.next_cursor).toBe(children[1]);
+	const last = (await get(path + "&cursor=" + children[1]).expect(200)).body
+		.data;
+	expect(last.next_cursor).toBeNull();
+	expect(last.items.map((i: { id: string }) => i.id)).toEqual(
+		children.slice(2),
+	);
+	await get("sessions/" + ids[1] + "/messages?cursor=" + children[0]).expect(
+		400,
+	);
+});

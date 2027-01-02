@@ -1,5 +1,11 @@
 import { tr } from "./i18n";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { X } from "lucide-react";
 import { valid, type Field, type Value } from "./protocol";
 export function Modal({
@@ -11,16 +17,22 @@ export function Modal({
   close: () => void;
   children: ReactNode;
 }) {
+  const id = useId();
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current!;
+    const trigger = document.activeElement;
     el.showModal();
-    return () => el.close();
+    return () => {
+      el.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected)
+        trigger.focus({ preventScroll: true });
+    };
   }, []);
   return (
-    <dialog ref={ref} onCancel={close}>
+    <dialog aria-labelledby={id} ref={ref} onCancel={close}>
       <header>
-        <h2>{title}</h2>
+        <h2 id={id}>{title}</h2>
         <button aria-label={tr("关闭")} onClick={close}>
           <X />
         </button>

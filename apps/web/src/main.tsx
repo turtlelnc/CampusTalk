@@ -1,5 +1,7 @@
-import { loadTrace, Plugins, Settings } from "./Trace";
-import { useSyncExternalStore } from "react";
+import { traceView } from "../../../packages/contracts/src";
+import { Brand } from "./Campus";
+import "./tokens.css";
+import { useSyncExternalStore, useMemo } from "react";
 import { tr, subscribe, snapshot, locale } from "./i18n";
 import { Providers } from "./Providers";
 import { Settings2 } from "lucide-react";
@@ -48,10 +50,18 @@ function Preview({ children }: { children: import("react").ReactNode }) {
   );
 }
 const Space = lazy(async () => ({ default: (await import("./Space")).Space }));
-import { Workbench } from "./Workbench";
+const Workbench = lazy(async () => ({
+  default: (await import("./Workbench")).Workbench,
+}));
 import { Chat, type Draft } from "./Chat";
 import { TaskPanel } from "./Task";
-import { Relay } from "./Relay";
+const Relay = lazy(async () => ({ default: (await import("./Relay")).Relay }));
+const Plugins = lazy(async () => ({
+  default: (await import("./Trace")).Plugins,
+}));
+const Settings = lazy(async () => ({
+  default: (await import("./Trace")).Settings,
+}));
 import "./style.css";
 import { Login, SchoolPanel } from "./School";
 import "./school.css";
@@ -71,22 +81,64 @@ type Route = {
   id?: string;
   sourceId?: string;
 };
+const paths: Record<Route["page"], string> = {
+  空间: "#spaces",
+  "AI 会话": "",
+  班务与交棒: "#relay",
+  班级积分: "#points",
+  插件: "#plugins",
+  任务中心: "#tasks",
+  "MSH 作业": "#msh",
+  "MC 德育": "#mc",
+  校园集成: "#campus",
+  模型提供商: "#models",
+};
+function routeHash(r: Route) {
+  if (r.page === "AI 会话" && r.id) return "#sessions/" + key(r.id);
+  if (r.page === "空间" && r.id) return "#spaces/" + key(r.id);
+  return paths[r.page];
+}
 function initialRoute(): Route {
   if (sessionStorage.getItem("openCampus")) return { page: "校园集成" };
-  if (location.hash === "#plugins") return { page: "插件" };
-  if (location.hash === "#tasks") return { page: "任务中心" };
-  if (location.hash === "#spaces") return { page: "空间" };
-  if (location.hash === "#relay") return { page: "班务与交棒" };
-  if (location.hash === "#points") return { page: "班级积分" };
-  if (location.hash === "#msh") return { page: "MSH 作业" };
-  if (location.hash === "#mc") return { page: "MC 德育" };
   const target = /^#(spaces|sessions)\/([a-zA-Z0-9_-]{1,100})$/.exec(
     location.hash,
   );
-  return target
-    ? { page: target[1] === "spaces" ? "空间" : "AI 会话", id: target[2] }
-    : { page: "AI 会话" };
+  if (target)
+    return { page: target[1] === "spaces" ? "空间" : "AI 会话", id: target[2] };
+  return {
+    page:
+      (Object.keys(paths) as Route["page"][]).find(
+        (p) => paths[p] === location.hash,
+      ) ?? "AI 会话",
+  };
 }
+const normalized = (name: string) =>
+  name.trim().normalize("NFKC").toLowerCase();
+function spaceLabels(spaces: { id: string; name: string }[]) {
+  const byName = new Map<string, string[]>();
+  const labels = new Map<string, string>();
+  for (const { id, name } of spaces) {
+    const slug = normalized(name);
+    const ids = byName.get(slug) ?? [];
+    ids.push(id);
+    byName.set(slug, ids);
+  }
+  for (const ids of byName.values()) {
+    if (ids.length > 1)
+      ids.sort().forEach((id, i) => labels.set(id, " · " + (i + 1)));
+  }
+  return labels;
+}
+function narrow() {
+  return window.matchMedia("(max-width:800px)");
+}
+function onResize(update: () => void) {
+  const query = narrow();
+  query.addEventListener("change", update);
+  return () => query.removeEventListener("change", update);
+}
+const isNarrow = () => narrow().matches;
+const pageSize = 20;
 function App() {
   const language = useSyncExternalStore(subscribe, snapshot);
   useEffect(() => {
@@ -171,6 +223,7 @@ function Workspace({
   const integrations = useData("links", version, (signal) =>
     list("/integrations", integration, signal),
   );
+  const [classId, setClassId] = useState("");
   const [modelId, choose] = useState("");
   const [nonce, next] = useState(0);
   const { data, error } = useData("home", version, async (signal) => {
@@ -185,10 +238,22 @@ function Workspace({
     window.addEventListener("conflict", changed);
     return () => window.removeEventListener("conflict", changed);
   }, []);
+  const mobile = useSyncExternalStore(onResize, isNarrow);
+  const drawer = mobile && menu;
+  const control = useRef<HTMLButtonElement>(null);
+  const content = useRef<HTMLElement>(null);
+  const [visible, showMore] = useState(pageSize);
+  const labels = useMemo(() => spaceLabels(data?.spaces ?? []), [data]);
   useEffect(() => {
-    if (menu && matchMedia("(max-width:800px)").matches)
-      menuRef.current?.querySelector("button")?.focus();
-  }, [menu]);
+    toggle(false);
+  }, [mobile]);
+  useEffect(() => {
+    if (drawer) menuRef.current?.querySelector("button")?.focus();
+  }, [drawer]);
+  function dismiss() {
+    toggle(false);
+    if (mobile) requestAnimationFrame(() => control.current?.focus());
+  }
   const tasks = useData("tasks", version, (signal) =>
     list("/tasks", task, signal),
   );
@@ -201,39 +266,31 @@ function Workspace({
       window.removeEventListener("online", refresh);
     };
   }, [refresh, reset]);
-  const trace = useData("trace", version, loadTrace);
+  const trace = useData("trace", version, (signal) =>
+    request("/trace", traceView, undefined, "GET", signal),
+  );
   const [settings, showSettings] = useState("");
-  function go(r: Route) {
+  const navigate = useCallback((r: Route) => {
     showSettings("");
+    prompt("");
     notify(false);
     if (r.page === "AI 会话") remember(r);
-    history.replaceState(
-      null,
-      "",
-      location.pathname +
-        location.search +
-        (r.page === "班务与交棒"
-          ? "#relay"
-          : r.page === "班级积分"
-            ? "#points"
-            : r.page === "插件"
-              ? "#plugins"
-          : r.page === "任务中心"
-            ? "#tasks"
-            : r.page === "MSH 作业"
-              ? "#msh"
-              : r.page === "MC 德育"
-                ? "#mc"
-                : r.id && (r.page === "空间" || r.page === "AI 会话")
-                  ? "#" +
-                    (r.page === "空间" ? "spaces" : "sessions") +
-                    "/" +
-                    key(r.id)
-                  : ""),
-    );
     select(r);
     toggle(false);
+    showMore(pageSize);
     next((n) => n + 1);
+    requestAnimationFrame(() => content.current?.focus());
+  }, []);
+  useEffect(() => {
+    const back = () => navigate(initialRoute());
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, [navigate]);
+  function go(r: Route) {
+    const hash = routeHash(r);
+    if (location.hash !== hash)
+      history.pushState(null, "", location.pathname + location.search + hash);
+    navigate(r);
   }
   if (!data) return <Load error={error} retry={refresh} />;
   const space =
@@ -242,16 +299,8 @@ function Workspace({
       : undefined;
   const chat = route.page === "AI 会话",
     current = chat ? data.sessions.find((s) => s.id === route.id) : undefined;
-  const normalized = (name: string) =>
-    name.trim().normalize("NFKC").toLowerCase();
-  const spaceLabel = (s: { name: string; id: string }) => {
-    const matches = data.spaces.filter(
-      (item) => normalized(item.name) === normalized(s.name),
-    );
-    if (matches.length < 2) return s.name;
-    const ids = matches.map((item) => item.id).sort();
-    return s.name + " · " + (ids.indexOf(s.id) + 1);
-  };
+  const spaceLabel = (s: { name: string; id: string }) =>
+    s.name + (labels.get(s.id) ?? "");
   const source = data.spaces.find((s) => s.id === route.sourceId);
   const ask = () => {
     if (space) go({ page: "AI 会话", sourceId: space.id });
@@ -285,6 +334,14 @@ function Workspace({
       "cancelling",
     ].includes(t.status),
   );
+  const inTasks = route.page === "任务中心";
+  const matches = inTasks
+    ? queue.filter(
+        (t) =>
+          normalized(t.summary ?? "").includes(normalized(filter)) &&
+          (!stateFilter || stateFilter === t.status),
+      )
+    : active;
   const panel = (t: Task) => (
     <div className="turnResult" key={t.id}>
       {!chat &&
@@ -324,36 +381,54 @@ function Workspace({
     <div
       className={"shell " + (menu ? "flip" : "")}
       onKeyDown={(e) => {
-        if (e.key === "Escape" && !dialog) toggle(false);
+        if (
+          e.key === "Escape" &&
+          drawer &&
+          !dialog &&
+          !settings &&
+          !document.querySelector("dialog[open]")
+        )
+          dismiss();
       }}
     >
-      {menu && (
+      <button
+        className="skip"
+        onClick={() => content.current?.focus()}
+        hidden={drawer}
+      >
+        {tr("跳至正文")}
+      </button>
+      {drawer && (
         <button
           className="shade"
+          tabIndex={-1}
           aria-label={tr("关闭导航")}
-          onClick={() => toggle(false)}
+          onClick={dismiss}
         />
       )}
-      <aside ref={menuRef}>
-        <div className="brand">
-          <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-            <path fill="#08796b" d="M1 5Q9 4 15 10V30Q9 24 1 24Z" />
-            <path fill="#12ad92" d="M17 10Q23 4 31 5V24Q23 24 17 30Z" />
-            <path fill="#08796b" d="M12 2L16 0L20 2L16 7Z" />
-          </svg>
-          CampusTalk
+      <aside id="navigation" ref={menuRef}>
+        <div className="brandRow">
+          <Brand />
+          {drawer && (
+            <button aria-label={tr("关闭导航")} onClick={dismiss}>
+              <PanelLeft />
+            </button>
+          )}
         </div>
         <button className="primary new" onClick={() => go({ page: "AI 会话" })}>
           <SquarePen />
           {tr("新会话")}
         </button>
         <nav>
-          <button className={chat ? "on" : ""} onClick={() => go(lastChat)}>
+          <button
+            hidden={chat && !route.id && !lastChat.id && !route.sourceId}
+            onClick={() => go(lastChat)}
+          >
             <MessagesSquare />
             {tr("AI 会话")}
           </button>
           <button
-            className={route.page === "任务中心" ? "on" : ""}
+            aria-current={route.page === "任务中心" ? "page" : undefined}
             onClick={() => go({ page: "任务中心" })}
           >
             <Workflow />
@@ -361,21 +436,21 @@ function Workspace({
             {!!active.length && <small>{active.length}</small>}
           </button>
           <button
-            className={route.page === "班务与交棒" ? "on" : ""}
+            aria-current={route.page === "班务与交棒" ? "page" : undefined}
             onClick={() => go({ page: "班务与交棒" })}
           >
             <Handshake />
             {tr("班务与交棒")}
           </button>
           <button
-            className={route.page === "班级积分" ? "on" : ""}
+            aria-current={route.page === "班级积分" ? "page" : undefined}
             onClick={() => go({ page: "班级积分" })}
           >
             <Award />
             {tr("班级积分")}
           </button>
           <button
-            className={route.page === "插件" ? "on" : ""}
+            aria-current={route.page === "插件" ? "page" : undefined}
             onClick={() => go({ page: "插件" })}
           >
             <Puzzle />
@@ -404,11 +479,11 @@ function Workspace({
             </button>
           </h4>
           {data.spaces
-            .filter((s) => s.name.includes(search))
+            .filter((s) => normalized(s.name).includes(normalized(search)))
             .map((s) => (
               <button
                 key={s.id}
-                className={space?.id === s.id ? "on" : ""}
+                aria-current={space?.id === s.id ? "page" : undefined}
                 onClick={() => go({ page: "空间", id: s.id })}
               >
                 <Folder />
@@ -422,10 +497,11 @@ function Workspace({
           )}
           <h4>{tr("最近会话")}</h4>
           {data.sessions
-            .filter((s) => s.title.includes(search))
+            .filter((s) => normalized(s.title).includes(normalized(search)))
             .map((s) => (
               <button
                 key={s.id}
+                aria-current={current?.id === s.id ? "page" : undefined}
                 onClick={() => go({ page: "AI 会话", id: s.id })}
               >
                 <MessageCircle />
@@ -433,17 +509,14 @@ function Workspace({
               </button>
             ))}
         </nav>
-        <details className="settings">
-          <summary
-            onClick={(e) => {
-              e.preventDefault();
-              showSettings("account");
-            }}
-          >
-            <Settings2 />
-            {tr("设置")}
-          </summary>
-        </details>
+        <button
+          className="settings"
+          data-settings
+          onClick={() => showSettings("account")}
+        >
+          <Settings2 />
+          {tr("设置")}
+        </button>
         <footer>
           <b>{user.slice(0, 1)}</b>
           <span>{user}</span>
@@ -466,20 +539,34 @@ function Workspace({
         </footer>
       </aside>
       {settings && (
-        <Settings
-          initial={settings}
-          user={user}
-          student={student}
-          data={trace.data}
-          error={trace.error}
-          refresh={refresh}
-          close={() => showSettings("")}
-          go={(page) => go({ page })}
-        />
+        <Suspense
+          fallback={
+            <p className="visuallyHidden" role="status">
+              {tr("加载中…")}
+            </p>
+          }
+        >
+          <Settings
+            initial={settings}
+            user={user}
+            student={student}
+            data={trace.data}
+            error={trace.error}
+            refresh={refresh}
+            close={() => showSettings("")}
+            go={(page) => go({ page })}
+          />
+        </Suspense>
       )}
-      <main>
+      <main ref={content} tabIndex={-1} inert={drawer} aria-label={title}>
         <header className="bar">
-          <button aria-label={tr("切换导航")} onClick={() => toggle(!menu)}>
+          <button
+            ref={control}
+            aria-controls="navigation"
+            aria-expanded={mobile ? menu : !menu}
+            aria-label={tr("切换导航")}
+            onClick={() => toggle(!menu)}
+          >
             <PanelLeft />
           </button>
           {!chat && title !== tr(route.page) && (
@@ -519,7 +606,11 @@ function Workspace({
           className={chat ? "thread" : ""}
           key={route.page + String(route.id)}
         >
-          <header className="heading">
+          <header
+            className="heading"
+            hidden={chat}
+            data-compact={mobile && !space}
+          >
             <h1>
               {space && <Layers />}
               {title}
@@ -530,128 +621,118 @@ function Workspace({
                 {tr("询问 AI")}
               </button>
             )}
-            {current && (
-              <div>
-                <button
-                  aria-label={tr("重命名")}
-                  onClick={() => prompt("重命名")}
-                >
-                  <SquarePen />
-                </button>
-                <button
-                  aria-label={tr("删除会话")}
-                  onClick={() => prompt("删除会话")}
-                >
-                  <Trash2 />
-                </button>
-              </div>
-            )}
           </header>
           {problem && !dialog && <p role="alert">{problem}</p>}
-          {space ? (
-            <Space
-              sessionId={
-                queue.find((t) =>
-                  t.artifacts?.some(
-                    (a) => a.type === "text" && a.id === space.id,
-                  ),
-                )?.session_id
-              }
-              key={space.id}
-              id={space.id}
-              ask={ask}
-              {...live}
-            />
-          ) : route.page === "空间" ? (
-            <button className="primary" onClick={() => prompt("创建空间")}>
-              {tr("创建第一个空间")}
-            </button>
-          ) : route.page === "插件" ? (
-            <Load error={trace.error} retry={refresh}>
-              {trace.data && <Plugins data={trace.data} refresh={refresh} />}
-            </Load>
-          ) : chat ? (
-            <Chat
-              guide={() => showSettings("guide")}
-              plugins={trace.data?.personal.plugins ?? []}
-              student={student}
-              links={integrations.data ?? []}
-              tasks={queue.filter((t) => route.id && t.session_id === route.id)}
-              panel={panel}
-              campus={() => go({ page: "校园集成" })}
-              modelId={modelId}
-              choose={choose}
-              drafts={drafts}
-              source={
-                source && {
-                  id: source.id,
-                  name: spaceLabel(source),
-                  back: () => go({ page: "空间", id: source.id }),
+          <Suspense fallback={<p role="status">{tr("加载中…")}</p>}>
+            {space ? (
+              <Space
+                sessionId={
+                  queue.find((t) =>
+                    t.artifacts?.some(
+                      (a) => a.type === "text" && a.id === space.id,
+                    ),
+                  )?.session_id
                 }
-              }
-              key={nonce}
-              sid={route.id}
-              seed={
-                source ? tr("关于「") + spaceLabel(source) + tr("」，") : ""
-              }
-              open={(id) => {
-                if (id !== route.id) go({ page: "AI 会话", id });
-              }}
-              {...live}
-            />
-          ) : route.page === "班务与交棒" ? (
-            <Relay initialTab="tasks" canCreateClass={!student} />
-          ) : route.page === "班级积分" ? (
-            <Relay initialTab="points" canCreateClass={!student} />
-          ) : route.page === "MSH 作业" || route.page === "MC 德育" ? (
-            <>
-              <div className="segments">
-                {(["MSH 作业", "MC 德育"] as const).map((page) => (
-                  <button
-                    key={page}
-                    aria-pressed={route.page === page}
-                    onClick={() => go({ page })}
-                  >
-                    {tr(page)}
-                  </button>
-                ))}
-              </div>
-              <Workbench msh={route.page === "MSH 作业"} />
-            </>
-          ) : route.page === "模型提供商" ? (
-            <Providers {...live} onChat={() => go(lastChat)} />
-          ) : route.page === "校园集成" ? (
-            <div className="campusGrid">
-              <SchoolPanel {...live} />
-              <section className="panel">
-                <h2>{tr("校园服务")}</h2>
-                {integrations.data?.map((link) => (
-                  <p key={link.id}>
-                    {link.name}　
-                    {link.status === "configured"
-                      ? tr("已授权")
-                      : link.reason === "unconfigured"
-                        ? tr("学校尚未接入，请联系管理员配置服务")
-                        : tr("请联系管理员授权班级和作业")}
-                  </p>
-                ))}
-              </section>
-            </div>
-          ) : !tasks.data && !tasks.error ? (
-            <p>{tr("正在加载任务…")}</p>
-          ) : !queue.length && tasks.data ? (
-            <section className="panel">
-              <h2>{tr("暂无任务")}</h2>
-              <p>
-                {tr(
-                  "在 AI 会话中发送消息后，可以在这里跟踪执行进度、审批工具调用和补充信息。",
-                )}
-              </p>
-              <button className="outlined" onClick={() => go(lastChat)}>
-                {tr("前往 AI 会话")}
+                key={space.id}
+                id={space.id}
+                ask={ask}
+                {...live}
+              />
+            ) : route.page === "空间" ? (
+              <button className="primary" onClick={() => prompt("创建空间")}>
+                {tr("创建第一个空间")}
               </button>
-            </section>
-          ) : null}
+            ) : route.page === "插件" ? (
+              <Load error={trace.error} retry={refresh}>
+                {trace.data && <Plugins data={trace.data} refresh={refresh} />}
+              </Load>
+            ) : chat ? (
+              <Chat
+                guide={() => showSettings("guide")}
+                plugins={trace.data?.personal.plugins ?? []}
+                student={student}
+                links={integrations.data ?? []}
+                tasks={queue.filter(
+                  (t) => route.id && t.session_id === route.id,
+                )}
+                panel={panel}
+                campus={() => go({ page: "校园集成" })}
+                modelId={modelId}
+                choose={choose}
+                drafts={drafts}
+                source={
+                  source && {
+                    id: source.id,
+                    name: spaceLabel(source),
+                    back: () => go({ page: "空间", id: source.id }),
+                  }
+                }
+                key={nonce}
+                sid={route.id}
+                seed={
+                  source ? tr("关于「") + spaceLabel(source) + tr("」，") : ""
+                }
+                open={(id) => {
+                  if (id !== route.id) go({ page: "AI 会话", id });
+                }}
+                {...live}
+              />
+            ) : route.page === "班务与交棒" || route.page === "班级积分" ? (
+              <Relay
+                initialTab={route.page === "班级积分" ? "points" : "tasks"}
+                canCreateClass={!student}
+                {...{ classId, setClassId, version, refresh }}
+              />
+            ) : route.page === "MSH 作业" || route.page === "MC 德育" ? (
+              <>
+                <div className="segments">
+                  {(["MSH 作业", "MC 德育"] as const).map((page) => (
+                    <button
+                      key={page}
+                      aria-pressed={route.page === page}
+                      onClick={() => go({ page })}
+                    >
+                      {tr(page)}
+                    </button>
+                  ))}
+                </div>
+                <Workbench msh={route.page === "MSH 作业"} />
+              </>
+            ) : route.page === "模型提供商" ? (
+              <Providers {...live} onChat={() => go(lastChat)} />
+            ) : route.page === "校园集成" ? (
+              <div className="campusGrid">
+                <SchoolPanel {...live} />
+                <section className="panel">
+                  <h2>{tr("校园服务")}</h2>
+                  {integrations.data?.map((link) => (
+                    <p key={link.id}>
+                      {link.name}　
+                      {link.status === "configured"
+                        ? tr("已授权")
+                        : link.reason === "unconfigured"
+                          ? tr("学校尚未接入，请联系管理员配置服务")
+                          : tr("请联系管理员授权班级和作业")}
+                    </p>
+                  ))}
+                </section>
+              </div>
+            ) : !tasks.data && !tasks.error ? (
+              <p>{tr("正在加载任务…")}</p>
+            ) : !queue.length && tasks.data ? (
+              <section className="panel">
+                <h2>{tr("暂无任务")}</h2>
+                <p>
+                  {tr(
+                    "在 AI 会话中发送消息后，可以在这里跟踪执行进度、审批工具调用和补充信息。",
+                  )}
+                </p>
+                <button className="outlined" onClick={() => go(lastChat)}>
+                  {tr("前往 AI 会话")}
+                </button>
+              </section>
+            ) : null}
+          </Suspense>
         </article>
         <div className="tasks">
           {route.page === "任务中心" && (
@@ -659,14 +740,20 @@ function Workspace({
               <input
                 type="search"
                 value={filter}
-                onChange={(e) => filterBy(e.target.value)}
+                onChange={(e) => {
+                  filterBy(e.target.value);
+                  showMore(pageSize);
+                }}
                 placeholder={tr("搜索任务")}
                 aria-label={tr("搜索任务")}
               />
               <select
                 aria-label={tr("按状态筛选")}
                 value={stateFilter}
-                onChange={(e) => filterState(e.target.value)}
+                onChange={(e) => {
+                  filterState(e.target.value);
+                  showMore(pageSize);
+                }}
               >
                 <option value="">{tr("全部状态")}</option>
                 {Object.entries(states)
@@ -681,18 +768,22 @@ function Workspace({
           )}
           {tasks.error && <Load error={tasks.error} retry={refresh} />}
           {!chat &&
-            queue
-              .filter((t) =>
-                route.page === "任务中心"
-                  ? (t.summary ?? "").includes(filter) &&
-                    (!stateFilter || stateFilter === t.status)
-                  : active.includes(t),
-              )
-              .map((t) => (
-                <div key={t.id} hidden={route.page !== "任务中心"}>
-                  {panel(t)}
-                </div>
-              ))}{" "}
+            matches.slice(0, inTasks ? visible : undefined).map((t) => (
+              <div key={t.id} hidden={!inTasks}>
+                {panel(t)}
+              </div>
+            ))}
+          {inTasks && queue.length > 0 && !matches.length && (
+            <p role="status">{tr("没有匹配的任务")}</p>
+          )}
+          {inTasks && visible < matches.length && (
+            <button
+              className="outlined"
+              onClick={() => showMore((n) => n + pageSize)}
+            >
+              {tr("加载更多")}
+            </button>
+          )}
         </div>
       </main>
       {dialog && (
