@@ -57,7 +57,7 @@ test("incomparable periods, missing people, missing measures, quality loss and a
 	});
 	s.candidate.quality = 85;
 	expect(evaluate(s).report.blocked).toContain("QUALITY");
-	s.baseline.runs[0].rows.forEach((r) => (r.kind = "wait"));
+	for (const row of s.baseline.runs[0].rows) row.kind = "wait";
 	expect(evaluate(s).report).toMatchObject({
 		rate: null,
 		paybackTasks: null,

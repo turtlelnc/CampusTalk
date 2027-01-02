@@ -112,6 +112,7 @@ export async function authenticate(username: string, raw: string) {
 }
 const basic = ["tasks:create", "tasks:read:own", "reports:read"];
 const staff = [
+	"economy:read",
 	...basic,
 	"homework:read",
 	"homework:draft",

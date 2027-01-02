@@ -1,11 +1,18 @@
 import { type Routes } from "./routes.js";
+import * as economy from "../economy/service.js";
 import * as relay from "../relay/service.js";
 import { check, db } from "../core.js";
 import { z } from "zod";
 
 // CampusRelay 路由：班级、成员、班务任务、规则版本、改进提案、试行、积分与收益。
 export function relayRoutes({ route }: Routes) {
-	route("get", "/classes", (u) => relay.listClasses(u));
+ route("get","/classes/:id/economy",(u,id,r)=>economy.overview(u,id,r.query));
+ route("post","/classes/:id/economy/compare",(u,id,r)=>economy.simulateCosts(u,id,r.body));
+ route("post","/classes/:id/economy/records",(u,id,r)=>economy.record(u,id,r.body));
+ route("get","/classes/:id/economy/records",(u,id,r)=>economy.history(u,id,r.query));
+ route("post","/classes/:id/economy/experiments",(u,id,r)=>economy.experiment(u,id,r.body));
+ route("get","/classes/:id/economy/experiments",(u,id)=>economy.exportStudies(u,id));
+ route("get", "/classes", (u) => relay.listClasses(u));
 	route("post", "/classes", (u, _id, req) => relay.createClass(u, req.body));
 	route("get", "/classes/:id", (u, id) => relay.classView(u, id));
 	route("patch", "/classes/:id", (u, id, req) => relay.updateClass(u, id, req.body));

@@ -1,6 +1,8 @@
 import { beforeAll, afterAll, expect, test } from "vitest";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
+import {execute} from "../src/tools.js";
+import {verifyEconomy} from "./economy-fixture.js";
 import request from "supertest";
 import { app } from "../src/app.js";
 import { db, json, password, uid } from "../src/core.js";
@@ -131,6 +133,8 @@ test("draft, verified proposal, independent trials, adoption, replay and rollbac
 		await post(complete,evidence,teacher,422);
 		await post(complete,{...evidence,observations:[{note:"独立核对"}]});
 	}
+	await move("pending_settlement",409);
+	await verifyEconomy(api,classId,proposed.id,teacher);
 	await move("pending_settlement");
 	await move("adopted");
 	const adopted = ruleHistory.parse((await get(history)).body.data);
@@ -200,17 +204,39 @@ test("improvement point approval shares the active-membership and rule gate with
 			observations: [{ note: "独立核对" }],
 		});
 	}
-	await post(url + "/transition", { status: "pending_settlement" });
+	await get(path+"/economy",student,403);
+ await get(path+"/economy",otherSchool,403);
+ const {input:obs,save}=await verifyEconomy(api,classId,proposed.id,teacher);
+ const call=async(role:string,room=classId)=>execute(await db.user.findFirstOrThrow({where:{schoolId,role}}),"get_economic_evidence",{classId:room},new AbortController().signal,uid(),"");
+ await expect(call("STUDENT")).rejects.toMatchObject({status:403});
+ await expect(call("TEACHER",uid())).rejects.toMatchObject({status:403});
+ const answer=await call("TEACHER");
+ expect(answer.result).toMatchObject({items:[{sample:{net:120}}]});
+ expect(JSON.stringify(answer.result)).not.toContain(members[0]);
+ await post(url + "/transition", { status: "pending_settlement" });
 	await post(url + "/transition", { status: "adopted" });
 	const pending = (await post(path + "/points/settle", {
 		kind: "improvement", recipientType: "group", recipientId: "G1", proposalId: proposed.id, reason: "独立试行完成",
 	})).body.data;
-	await db.classMember.update({ where: { id: members[0] }, data: { active: false } });
+	await post(path+"/points/settle",{kind:"improvement",recipientType:"group",recipientId:"another",proposalId:proposed.id,reason:"duplicate"},teacher,409);
+ await db.classMember.update({ where: { id: members[0] }, data: { active: false } });
 	const blocked = await post(path + "/points/" + pending.id + "/review", { approve: true }, teacher, 409);
 	expect(blocked.body.error.code).toBe("INACTIVE_MEMBER");
 	await db.classMember.update({ where: { id: members[0] }, data: { active: true } });
 	const approved = await post(path + "/points/" + pending.id + "/review", { approve: true }, teacher);
 	expect(approved.body.data.status).toBe("approved");
+ const correction={...obs,expected_revision:2,client_request_id:uid(),reason:"supervision omitted"};
+ correction.action.scenario.candidate.runs[0].rows[0].end=130;
+ const corrected=(await save(correction)).body.data;
+ expect(corrected.report.blocked).toContain("TRANSFER");
+ expect(corrected.recomputed).toBe(1);
+ await save({...correction,expected_revision:3,client_request_id:uid(),action:{kind:"confirm",digest:corrected.digest}},409);
+ const info=(await get(path+"/economy")).body.data;
+ expect(info.verified).toBeNull();
+ expect(info.plans[0].review).toEqual([pending.id]);
+ expect((await get(path+"/economy/records?proposalId="+proposed.id)).body.data.items).toHaveLength(3);
+ await post(path+"/points/settle",{kind:"improvement",recipientType:"group",recipientId:"G1",proposalId:proposed.id,reason:"retry"},teacher,409);
+ expect(await db.pointLedger.count({where:{classId,status:"approved"}})).toBe(1);
 });
 
 test("rollback rejects an unsafe stored target, keeps the default baseline exception and replays actual status", async () => {

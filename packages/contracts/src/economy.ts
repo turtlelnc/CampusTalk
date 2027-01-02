@@ -145,7 +145,7 @@ export const analysis = o({
 });
 export type Analysis = z.infer<typeof analysis>;
 export const comparison = o({ results: z.array(analysis) });
-export const evidence = o({ id, revision: rev, field: z.string(), digest: id });
+export const evidence = o({ id, revision: z.int().nonnegative(), field: z.string(), digest: id });
 const line = o({
 	id,
 	version: rev,
