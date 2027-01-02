@@ -67,12 +67,9 @@ GATEWAY=http://127.0.0.1:3001 pnpm dev:web --host 127.0.0.1 --port 5173 --strict
 
 ## 2026.12.27 V0.1.0 最初版本的路演
 
-<details>
-<summary>点击展开查看嵌入视频 (可能在 GitHub 上无法播放)</summary>
-
-<iframe src="//player.bilibili.com/player.html?isOutside=true&aid=117890124615052&bvid=BV1azmTz1EGi&cid=44994396222&p=1" scrolling="no" border="0" frameborder="no" framespacing="0" allowfullscreen="true"></iframe>
-
-</details>
+<a href="https://www.bilibili.com/video/BV1azmTz1EGi">
+  <img src="https://i1.hdslb.com/bfs/archive/7741350d8bef0ba5061e6a8ee844bb709ca042e2.jpg@472w_264h_1c_!web-dynamic.webp" alt="【AIY Hack League 校园站 中山梅沙专场】Group11-智行学社（turtlelnc）路演 —— 校语CampusTalk" width="480">
+</a>
 
 ## 许可证
 
