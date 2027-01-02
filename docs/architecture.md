@@ -121,3 +121,9 @@ V0.5.0 adds shared class tables (`ClassRoom`, `ClassMember`, `RelayTask`, `Relay
 - HTTP routes: [http/relay.ts](../apps/api/src/http/relay.ts) under `/api/v1`; the web UI lives in [Relay.tsx](../apps/web/src/Relay.tsx) and calls the same `/relay/verify` and `/relay/demo` endpoints as the tests.
 - Agent tools `list_classes`, `list_class_tasks`, `get_class_task`, `run_rule_verification` and `propose_relay_improvement` are read/draft only; a proposal never changes the active rule. `create_lesson_plan` shares one schema between its declared tool definition and its runtime parser (`duration` is required, 5–120 minutes).
 - Security matrix and review-fix record: [docs/aiy/SECURITY.md](aiy/SECURITY.md) and [docs/aiy/STATUS.md](aiy/STATUS.md).
+
+## Learning publications and class simulation
+
+The learning domain uses the shared session and class membership checks. A publication stores one versioned event and one recipient record per selected student. The class transaction commits the preview-bound publication, delivery records and audit entry together. A correction records both versions and supersedes the former event. The teacher, student and parent views construct their fields from role-specific allowlists. The parent resolves a still-active family link and the child's current class membership for every feed, question and read receipt.
+
+CampusTwin uses the same governance rules and deterministic case verifier as CampusRelay. It reads an authorized baseline and runs on a fictional, bounded assignment plan. Publishing rules still requires the teacher workflow. The independent counterexample ranking worker can run TypeScript or the pinned Rust/Wasm module with bounded execution and TypeScript fallback. See [Rust execution](rust.md) and [the version notes](aiy/RELEASE_v0.7.0.md).

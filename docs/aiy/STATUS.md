@@ -106,3 +106,7 @@ PR #20 的静态审查提出 4 项 P1、6 项 P2；已逐项修复并补回归�
 
 - 继续开发：`pnpm install --frozen-lockfile` → 复制 `apps/api/.env.example` → `pnpm generate && pnpm migrate` → `pnpm contract` → `pnpm lint && pnpm typecheck && pnpm test && pnpm build`。
 - 回退：功能开关为纯新增字段/表/路由；旧客户端可忽略新字段。删除新表需另行评审，本次迁移可通过回滚应用版本并按发布说明禁用 relay 路由实现降级。
+
+## v0.7.0 · build 27010203
+
+[草稿 PR #25](https://github.com/turtlelnc/CampusTalk/pull/25) 保留原交接代码，补齐教师预览发布、家长绑定与孩子看板、学生复习，以及班级实验场入口。虚构学校的三端浏览器流程、测试和性能证据见[验证记录](../engineering/long-run/TEST_RESULTS.md)。正式发布门禁见[版本说明](RELEASE_v0.7.0.md)。

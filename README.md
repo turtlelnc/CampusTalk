@@ -8,7 +8,7 @@ English | [简体中文](README_zh.md)
 
 Class changes are serialized and audited. A student can open assigned duties, personal and class points and their own appeals. Uncertain external writes require manual verification after restart. See [v0.5.0 history](docs/aiy/RELEASE_v0.5.0.md) for the difference between the original tag and the fixes merged through #21.
 
-CampusTalk is a school workspace for teachers, students and administrators.
+CampusTalk is a school workspace for teachers, students, parents and administrators.
 A teacher can follow homework accuracy over time, inspect the evidence behind a
 suggested review topic and decide whether to add it to a study plan.
 
@@ -83,6 +83,9 @@ testing, see [Development](docs/development.md).
 - **Discovery reports.** Every version, review finding and test number in this release is
   recorded in [docs/aiy/STATUS.md](docs/aiy/STATUS.md), with fictional screenshots in
   [docs/assets/relay](docs/assets/relay/).
+
+- **Learning feedback.** At `#learning`, the teacher previews each role's feedback before publication. Students work through their own retry and review activities. Authorized parents see a child's progress, teacher notices and evidence. See [v0.7.0 release notes](docs/aiy/RELEASE_v0.7.0.md).
+- **Class simulator.** Open **Duties and handover → Class simulator** to compare fictional workloads and counterexamples before proposing a rule change.
 
 ![CampusRelay comparison view: one scan record with two cabinet outcomes, highlighting that A07 became B01. Fictional data.](docs/assets/relay/compare-181.png)
 
