@@ -1,3 +1,4 @@
+import { Economy } from "./Economy";
 import { Twin } from "./Twin";
 import { tr, gatewayMessage } from "./i18n";
 import { useEffect, useState } from "react";
@@ -752,6 +753,7 @@ function ProposalCard({
         )}
         {proposal.status === "trial" && teacher && (
           <>
+            <button className="outlined" onClick={()=>{const tab=document.getElementById("relay-tab-economy");tab?.click();tab?.focus()}}>{tr("核验组织成本")}</button>
             <button
               className="primary"
               disabled={busy}
@@ -853,7 +855,7 @@ function ProposalCard({
           <h3>{tr("净收益核算")}</h3>
           {benefit.status === "complete" ? (
             <p>
-              {tr("原流程")} {benefit.originalMinutes} − {tr("新流程")}{" "}
+              {tr("试行原始工时，含更正的结果见组织效率")} · {tr("原流程")} {benefit.originalMinutes} − {tr("新流程")}{" "}
               {benefit.revisedMinutes} − {tr("一次性改造")}{" "}
               {benefit.oneTimeMinutes} ={" "}
               <strong>
@@ -1718,7 +1720,7 @@ function PointsPanel({ classId, detail, role, version, refresh }: TabProps) {
   );
 }
 
-type RelayTab = "tasks" | "rules" | "proposals" | "points" | "twin";
+type RelayTab = "tasks" | "rules" | "proposals" | "points" | "economy" | "twin";
 
 export function Relay({
   initialTab,
@@ -1771,6 +1773,7 @@ export function Relay({
     { id: "rules", label: tr("规则与反例") },
     { id: "proposals", label: tr("改进与交接") },
     { id: "points", label: tr("班级积分") },
+    ...(isTeacher(role)||mock ? [{id:"economy" as const,label:tr("组织效率")}] : []),
     { id: "twin", label: tr("班级实验场") },
   ];
   const props =
@@ -1802,7 +1805,7 @@ export function Relay({
       <div className="relayTop">
         <label>
           <span className="visuallyHidden">{tr("当前班级")}</span>
-          <select value={classId} onChange={(e) => setClassId(e.target.value)}>
+          <select value={classId} onChange={(e) => {setClassId(e.target.value); if(tab==="economy")setTab("tasks")}}>
             {classes.data.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name} · {roleLabel(c.myRole)}
@@ -1862,6 +1865,10 @@ export function Relay({
                   {tab === "proposals" && <ProposalsTab {...props} />}
                   {tab === "points" && <PointsPanel {...props} />}
                   {tab === "rules" && <RulesTab {...props} />}
+                  {tab === "economy" && <Economy {...props} status={proposalStatus} go={id=>{
+                    setTab(id);
+                    document.getElementById("relay-tab-"+id)?.focus();
+                  }} />}
                   {tab === "twin" && <Twin {...props} proposals={() => {
                     setTab("proposals");
                     document.getElementById("relay-tab-proposals")?.focus();

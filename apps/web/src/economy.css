@@ -1,0 +1,159 @@
+.economy {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  max-width: 58rem;
+  margin-inline: auto;
+  inline-size: 100%;
+  padding-block: 0.6rem;
+}
+.economy :is(h2, h3, h4, p) {
+  margin: 0.65rem 0;
+  line-height: 1.5;
+}
+.economy h2 {
+  font-size: 1.45rem;
+}
+.economy h3 {
+  font-size: 1.12rem;
+}
+.economy :is(button, select, input, summary, .check) {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+}
+.economy :is(input, select, fieldset, label, form, .ecFields > *) {
+  min-inline-size: 0;
+}
+.economy label:not(.check) {
+  display: grid;
+  gap: 0.35rem;
+  margin-block: 0.6rem;
+}
+.economy :is(input:not([type="checkbox"]), select) {
+  width: 100%;
+  font-size: 1rem;
+}
+.economy summary {
+  cursor: pointer;
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--line);
+  font-weight: 550;
+}
+.economy fieldset {
+  margin: 0.7rem 0;
+  border: 1px solid var(--line);
+  padding: 0.75rem;
+}
+.economy fieldset legend {
+  padding-inline: 0.5rem;
+}
+.ecLine,
+.ecFields,
+.ecChooser,
+.ecRow,
+.ecBalance,
+.economy dl > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+.ecFields {
+  align-items: end;
+}
+.ecFields > label {
+  flex: 1 1 9rem;
+}
+.ecDemo,
+.ecPlan {
+  border-block-start: 2px solid var(--ink);
+  margin-block: 1.25rem;
+  padding-block: 0.25rem;
+}
+.ecChooser {
+  background: var(--wash);
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: var(--radius-control);
+  margin-block: 1rem;
+}
+.ecChooser button {
+  flex: 1 1 8rem;
+  padding: 0.4rem;
+  border-radius: var(--radius-control);
+  font-weight: 550;
+}
+.ecChooser button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--surface);
+}
+.ecBalance {
+  margin-top: 0.85rem;
+  border-block: 1px solid var(--line);
+  padding-block: 0.95rem;
+  align-items: start;
+}
+.ecBalance > div {
+  flex: 1 1 6rem;
+  color: var(--muted);
+}
+.ecBalance strong {
+  display: block;
+  font-size: clamp(1.35rem, 4vw, 1.9rem);
+  color: var(--ink);
+  font-weight: 550;
+  letter-spacing: -0.02em;
+}
+.ecBalance > div:first-child strong,
+.ecReport .ecBalance > div:last-child strong {
+  color: var(--green);
+}
+.ecReport .ecBalance > div:first-child strong {
+  color: var(--ink);
+}
+.ecRow {
+  padding-block: 0.6rem;
+  border-top: 1px solid var(--line);
+}
+.ecRow > span:first-child {
+  flex: 0 1 8rem;
+}
+.ecRow > .twinBars {
+  flex: 1 1 8rem;
+}
+.ecRow > span:last-child {
+  text-align: end;
+  flex: 0 1 12rem;
+}
+.ecRisk {
+  border-inline-start: 3px solid currentColor;
+  padding: 0.5rem 0.8rem;
+  background: var(--wash);
+}
+.ecDelta,
+.ecRisk {
+  color: var(--bad);
+  font-weight: 600;
+}
+.economy dl > div {
+  padding-block: 0.4rem;
+}
+.economy dd {
+  margin: 0;
+}
+.economy :focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+@media (max-width: 38rem) {
+  .ecRow > span:last-child {
+    flex: 1 1 100%;
+  }
+  .ecLine > label {
+    width: 100%;
+  }
+  .ecFields > label {
+    flex-basis: 100%;
+  }
+}

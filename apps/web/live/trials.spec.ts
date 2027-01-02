@@ -42,11 +42,44 @@ test("review a proposal, inspect handover, record two independent trial groups a
   }
   await button(page, "核算净收益").click();
   await expect(proposal).toContainText("8 人分钟");
+  await button(page, "核验组织成本").click();
+  await expect(tab(page, "组织效率")).toBeFocused();
+  await expect(page.locator(".ecPlan")).toContainText("181");
+  for (const [name, value] of [
+    ["验收标准", "12/12"],
+    ["观测来源", "虚构交接单"],
+    ["可比条件", "同班同套教具"],
+    ["观察周数", "1"],
+    ["原流程质量 (0–100)", "100"],
+    ["新流程质量 (0–100)", "100"],
+    ["原流程风险 (0–100)", "1"],
+    ["新流程风险 (0–100)", "1"],
+    ["登记或更正理由", "首次登记"],
+  ])
+    await field(page.locator(".ecPlan"), name).fill(value);
+  await button(page, "登记并核算").click();
+  await expect(page.locator(".ecReport .ecBalance strong").last()).toHaveText(
+    "8",
+  );
+  await button(page, "确认本版证据").click();
+  await expect(page.locator(".ecPlan")).toContainText("已签认");
+  await button(page, "证据与历史").click();
+  await expect(page.locator(".ecPlan")).toContainText("历史记录");
+  await tab(page, "改进与交接").click();
   await button(page, "提交结算").click();
   await button(page, "采纳").click();
   await expect(proposal.locator(".relayStatus")).toContainText("已采纳");
   await page.reload();
   await tab(page, "改进与交接").click();
   await expect(proposal.locator(".relayStatus")).toContainText("已采纳");
+  await tab(page, "组织效率").click();
+  await expect(page.locator(".ecBalance strong").first()).toHaveText("8");
+  await button(page, "更正工时").click();
+  await page.getByLabel("结束秒数").last().fill("1200");
+  await field(page, "登记或更正理由").fill("遗漏复核时间");
+  await button(page, "提交更正").click();
+  await expect(page.locator(".ecReport")).toContainText("负担转嫁");
+  await expect(page.locator(".ecBalance strong").first()).toHaveText("—");
+  await expect(button(page, "确认本版证据")).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
 });

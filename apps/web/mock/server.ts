@@ -1,4 +1,5 @@
 import type { Plugin } from "vite";
+import {compare} from "../../../packages/contracts/src/economy-engine";
 import { simulate } from "../../api/src/relay/twin-engine";
 import { templates } from "../../api/src/relay/templates";
 import { twinInput, twinReport } from "../../../packages/contracts/src/twin";
@@ -307,6 +308,11 @@ export function mock(): Plugin {
             timezone: "Asia/Shanghai",
             myRole: "MEMBER",
           };
+          if (id===room.id && sub==="economy") {
+            if (!post) return send({plans:[],opportunities:[],verified:null,estimated:null,truncated:false});
+            if(req.url?.endsWith("/compare")) return send(compare(b));
+            return send({},403);
+          }
           if (id === room.id && sub === "twin" && post) {
             const body = twinInput.safeParse(b);
             if (!body.success) return send({}, 422);
