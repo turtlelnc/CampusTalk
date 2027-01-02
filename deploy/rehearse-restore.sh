@@ -24,6 +24,13 @@ dump() {
   mysqldump --defaults-file=/tmp/client.cnf --single-transaction --hex-blob --skip-comments \
     --no-tablespaces --set-gtid-purged=OFF --skip-add-drop-table --order-by-primary campustalk_test
 }
+# MySQL can print an explicit character set after restoring a column with
+# this collation. The collation already specifies utf8mb4. Normalize only
+# that spelling in column declarations and keep every data row.
+fingerprint() {
+  sed -E 's/^([[:blank:]]+`[^`]+` [a-z]+(\([0-9]+\))?) CHARACTER SET utf8mb4 (COLLATE utf8mb4_unicode_ci)([ ,])/\1 \3\4/' "$1" |
+    sha256sum
+}
 start_database original
 mysql --defaults-file=/tmp/client.cnf campustalk_test <<'SQL'
 SETUP
@@ -48,9 +55,12 @@ mysqladmin --defaults-file=/tmp/client.cnf shutdown
 start_database restored
 mysql --defaults-file=/tmp/client.cnf campustalk_test < /tmp/snapshot.sql
 dump > /tmp/restored.sql
-original=$(sha256sum /tmp/snapshot.sql)
-restored=$(sha256sum /tmp/restored.sql)
-test "${original%% *}" = "${restored%% *}"
+original=$(fingerprint /tmp/snapshot.sql)
+restored=$(fingerprint /tmp/restored.sql)
+if [[ "$original" != "$restored" ]]; then
+  echo "Restored schema or data differs from the source dump." >&2
+  exit 1
+fi
 mysql --defaults-file=/tmp/client.cnf campustalk_test <<'SQL'
 SELECT VERSION() AS mysql, COUNT(*) AS tables_restored FROM information_schema.tables WHERE table_schema = DATABASE();
 SELECT COUNT(*) AS events, HEX(MAX(d.bytes)) AS attachment FROM TaskEvent t JOIN Document d ON d.id = t.taskId;
@@ -58,6 +68,6 @@ SELECT COUNT(*) AS recipients FROM LearningRecipient r JOIN LearningEvent e ON e
 SELECT SUM(points) AS points FROM PointLedger;
 SQL
 mysqladmin --defaults-file=/tmp/client.cnf shutdown
-echo "Fresh data directory restore matched the source dump."
+echo "Fresh data directory restore matched the normalized source schema and data."
 CHECK
 } | docker run --rm -i --pull=never --network none --user mysql --entrypoint /bin/bash mysql:8.4 -s
