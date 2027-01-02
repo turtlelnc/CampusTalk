@@ -167,6 +167,30 @@ test("teacher previews one publication, student retries, and linked parent sees 
         .locator("main")
         .evaluate((el) => el.scrollWidth <= el.clientWidth),
     ).toBe(true);
+    const targets = await parent.locator(".familyBar").evaluate((bar) => {
+      const select = bar.querySelector(".language select") as HTMLElement;
+      const toggle = bar.querySelector("button") as HTMLElement;
+      return { select: select.getBoundingClientRect().height, toggle: toggle.getBoundingClientRect().width };
+    });
+    expect(targets.select).toBeGreaterThanOrEqual(44);
+    expect(targets.toggle).toBeGreaterThanOrEqual(44);
+    await parent.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+    });
+    await expect.poll(() => parent.locator("main").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    const bar = await parent.locator(".familyBar").evaluate((node) => {
+      const brand = node.querySelector(".brand") as HTMLElement;
+      const language = node.querySelector(".language") as HTMLElement;
+      const a = brand.getBoundingClientRect(), b = language.getBoundingClientRect();
+      return {
+        fits: brand.scrollWidth <= brand.clientWidth + 1,
+        separate: a.right <= b.left || b.bottom <= a.top || b.right <= a.left || a.bottom <= b.top,
+      };
+    });
+    expect(bar).toEqual({ fits: true, separate: true });
+    await parent.evaluate(() => {
+      document.documentElement.style.fontSize = "";
+    });
     await parent
       .getByRole("combobox", { name: "Language" })
       .selectOption("zh-TW");

@@ -9,9 +9,17 @@ const body = { rule: binaryRule3(targetIds()) };
 const sent: string[] = [];
 const stopped = vi.fn();
 let failure: "hang" | "exit" | "error" | "none";
+let spawnFailures = 0;
 
 vi.mock("node:worker_threads", () => ({
 	Worker: class extends EventEmitter {
+		constructor() {
+			super();
+			if (spawnFailures > 0) {
+				spawnFailures--;
+				throw new Error("spawn failed");
+			}
+		}
 		ref() {}
 		unref() {}
 		terminate = stopped;
@@ -32,6 +40,7 @@ vi.mock("node:worker_threads", () => ({
 afterEach(() => {
 	sent.length = 0;
 	stopped.mockClear();
+	spawnFailures = 0;
 	vi.unstubAllEnvs();
 	vi.useRealTimers();
 });
@@ -64,4 +73,22 @@ test("worker failure in TS mode is a bounded service error, with no synchronous 
 	vi.stubEnv("RELAY_COMPUTE", "ts");
 	await expect(verificationAsync(body)).rejects.toMatchObject({ status: 503, code: "SERVICE_UNAVAILABLE" });
 	expect(sent).toEqual(["ts"]);
+});
+
+test("worker construction failure returns a sanitized 503 and retries TS once", async () => {
+	vi.useFakeTimers();
+	failure = "none";
+	vi.stubEnv("RELAY_COMPUTE", "rust");
+	spawnFailures = 1;
+	expect(await verificationAsync(body)).toEqual(verification(body));
+	expect(sent).toEqual(["ts"]);
+	await vi.advanceTimersByTimeAsync(15_001);
+	sent.length = 0;
+	spawnFailures = 2;
+	await expect(verificationAsync(body)).rejects.toMatchObject({ status: 503, code: "SERVICE_UNAVAILABLE" });
+	expect(sent).toEqual([]);
+	spawnFailures = 1;
+	vi.stubEnv("RELAY_COMPUTE", "ts");
+	await expect(verificationAsync(body)).rejects.toMatchObject({ status: 503, code: "SERVICE_UNAVAILABLE" });
+	expect(sent).toEqual([]);
 });

@@ -1,5 +1,6 @@
 import { type User } from "@prisma/client";
 import { db, check, audit } from "../core.js";
+import { revokeFamilyLinks } from "../learning/revoke.js";
 import { isTeacherRole, membership, effectiveRole, writeClass, type RelayRole } from "./access.js";
 import * as c from "./contracts.js";
 
@@ -102,11 +103,30 @@ export async function addMember(user: User, classId: string, input: unknown) {
 		check(target && target.role !== "PARENT", 404);
 		check(effectiveRole(target.role, body.role) === body.role, 403);
 		check(target.role !== "SCHOOL_ADMIN" || user.role === "SCHOOL_ADMIN", 403);
+		const now = new Date();
+		const prior = await tx.classMember.findUnique({
+			where: { classId_userId: { classId, userId: target.id } },
+		});
 		const values = {
 			role: body.role,
 			label: body.label ?? target.username,
 			untilAt: body.untilAt ? new Date(body.untilAt) : undefined,
 		};
+		const priorValid = !!prior && prior.active && (!prior.untilAt || prior.untilAt > now);
+		const nextUntil = values.untilAt ?? prior?.untilAt ?? null;
+		const nextValid = !nextUntil || nextUntil > now;
+		if (!prior || !priorValid || !nextValid)
+			await revokeFamilyLinks(
+				tx,
+				user.id,
+				classId,
+				target.id,
+				!prior
+					? "membership_added"
+					: !nextValid
+						? "membership_expired"
+						: "membership_reactivated",
+			);
 		const member = await tx.classMember.upsert({
 			where: { classId_userId: { classId, userId: target.id } },
 			create: { classId, userId: target.id, ...values },
@@ -134,13 +154,9 @@ export async function updateMember(user: User, classId: string, memberId: string
 			active: body.active,
 		});
 		if (body.active === false) {
-      const links = await tx.familyLink.updateMany({
-        where: { classId, studentId: member.userId, state: { in: ["active","invited"] } },
-        data: { state: "revoked", tokenHash: null, revision: {increment: 1} }
-      });
-      if(links.count) await audit(tx,user.id,member.id,"family.membership.revoked",{classId,count:links.count});
-    }
-    return tx.classMember.update({ where: { id: memberId }, data: body });
+			await revokeFamilyLinks(tx, user.id, classId, member.userId, "membership_deactivated");
+		}
+		return tx.classMember.update({ where: { id: memberId }, data: body });
 	});
 }
 

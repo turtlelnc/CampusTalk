@@ -262,7 +262,7 @@ function Binding({ link, refresh }: { link?: Family; refresh: () => void }) {
         )}
       </form>
       {confirming && link && (
-        <Modal title={tr("解除绑定")} close={() => confirm(false)}>
+		<Modal title={tr("解除绑定")} close={() => { if (!action.busy) confirm(false); }}>
           <p>
             {link.studentName} · {link.className}
           </p>
@@ -529,15 +529,19 @@ function TeacherItem({
         <summary>{tr("查看学习证据")}</summary>
         {v.recipients.map((s) => (
           <section className="learnPerson" key={s.id}>
-            <h4>
+			<h4 id={"learning-step-" + s.id} tabIndex={-1}>
               {s.name} · {tr(stages[s.stage])}
             </h4>
             <Trail entries={s.entries} />
             {s.pending && v.state === "published" && (
               <form
                 className="learnLine"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") e.preventDefault();
+                }}
                 onSubmit={(e) => {
                   e.preventDefault();
+                  if (action.busy) return;
                   const fields = new FormData(
                     e.currentTarget,
                     (e.nativeEvent as SubmitEvent).submitter,
@@ -553,6 +557,7 @@ function TeacherItem({
                         reason: String(fields.get("reason")),
                       },
                     });
+                    document.getElementById("learning-step-" + s.id)?.focus();
                   });
                 }}
               >
@@ -570,11 +575,11 @@ function TeacherItem({
                   className="primary"
                   name="result"
                   value="yes"
-                  disabled={action.busy}
+                  aria-disabled={action.busy}
                 >
                   {tr("核验正确")}
                 </button>
-                <button name="result" value="no" disabled={action.busy}>
+                <button name="result" value="no" aria-disabled={action.busy}>
                   {tr("请再试一次")}
                 </button>
               </form>
@@ -615,6 +620,7 @@ function LearningItem({ v, ctx }: { v: Detail; ctx: Context }) {
     [days, plan] = useState(1);
   const path = ctx.base + "/" + key(v.id);
   function apply(command: c.LearningAction) {
+    if (action.busy) return;
     void action.run(async () => {
       await create(path + "/actions", {
         action: command,
@@ -671,7 +677,7 @@ function LearningItem({ v, ctx }: { v: Detail; ctx: Context }) {
                     className="learnLine"
                     onSubmit={(e) => {
                       e.preventDefault();
-                      if (answer.trim())
+                      if (!action.busy && answer.trim())
                         apply(
                           explaining
                             ? { kind: "explain", reason: answer }
@@ -695,14 +701,14 @@ function LearningItem({ v, ctx }: { v: Detail; ctx: Context }) {
                     </label>
                     <button
                       className="primary"
-                      disabled={action.busy || !answer.trim()}
+                      aria-disabled={action.busy || !answer.trim()}
                     >
                       {tr(explaining ? "记录思路" : "提交答案")}
                     </button>
                     {v.hints.length < 2 && (
                       <button
                         type="button"
-                        disabled={action.busy}
+                        aria-disabled={action.busy}
                         onClick={() => apply({ kind: "hint" })}
                       >
                         {tr(v.hints.length ? "再提示一步" : "给我提示")}
@@ -743,7 +749,7 @@ function LearningItem({ v, ctx }: { v: Detail; ctx: Context }) {
           </label>
           <button
             onClick={() => apply({ kind: "schedule", days })}
-            disabled={action.busy}
+            aria-disabled={action.busy}
           >
             {tr("调整复习")}
           </button>
@@ -751,14 +757,15 @@ function LearningItem({ v, ctx }: { v: Detail; ctx: Context }) {
       )}
       {!p.read && (
         <button
-          disabled={action.busy}
-          onClick={() =>
+          aria-disabled={action.busy}
+          onClick={() => {
+            if (action.busy) return;
             void action.run(async () => {
               await request(path + "/read", z.object({ id: z.string() }), {
                 childId: ctx.childId,
               });
-            })
-          }
+            });
+          }}
         >
           <Check />
           {tr("标为已读")}

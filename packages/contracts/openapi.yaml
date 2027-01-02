@@ -11180,7 +11180,9 @@ paths:
                         maximum: 2147483647
                       status:
                         type: string
-                        const: active
+                        enum:
+                          - active
+                          - superseded
                     required:
                       - id
                       - version

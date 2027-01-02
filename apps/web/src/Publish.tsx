@@ -36,7 +36,7 @@ export function Provision({
 }) {
   const action = useWrite(refresh);
   return (
-    <Modal title={tr("添加校园账号")} close={close}>
+    <Modal title={tr("添加校园账号")} close={() => { if (!action.busy) close(); }}>
       <form
         className="learningForm"
         onSubmit={(event) => {
@@ -102,7 +102,7 @@ export function Relationships({
   const [target, setTarget] = useState<z.infer<typeof c.familyLink>>();
   const action = useWrite(refresh);
   return (
-    <Modal title={tr("家长绑定")} close={close}>
+    <Modal title={tr("家长绑定")} close={() => { if (!action.busy) close(); }}>
       {target ? (
         <div className="learningForm">
           <p>
@@ -353,10 +353,18 @@ export function Composer({
   const create = useCreation();
   const previewTitle = useRef<HTMLHeadingElement>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
+  const alert = useRef<HTMLParagraphElement>(null);
+  const publishAlert = useRef<HTMLParagraphElement>(null);
+  const reloadSource = useWrite(() => {});
   useLayoutEffect(() => {
     if (confirm) previewTitle.current?.focus();
   }, [confirm]);
-  const reloadSource = useWrite(() => {});
+  useLayoutEffect(() => {
+    if (validation || preview.error || reloadSource.error) alert.current?.focus();
+  }, [validation, preview.error, reloadSource.error]);
+  useLayoutEffect(() => {
+    if (publish.error) publishAlert.current?.focus();
+  }, [publish.error]);
   const busy = preview.busy || publish.busy || reloadSource.busy;
   const source = imported?.source ?? original?.source;
 
@@ -595,7 +603,7 @@ export function Composer({
           </footer>
         </fieldset>
         {(validation || preview.error || reloadSource.error) && (
-          <p role="alert">
+          <p role="alert" tabIndex={-1} ref={alert}>
             {validation || preview.error || reloadSource.error}
           </p>
         )}
@@ -657,7 +665,7 @@ export function Composer({
               {tr("确认发布")}
             </button>
           </footer>
-          {publish.error && <p role="alert">{publish.error}</p>}
+          {publish.error && <p role="alert" tabIndex={-1} ref={publishAlert}>{publish.error}</p>}
         </section>
       )}
     </Modal>

@@ -27,7 +27,7 @@
 | 需求 | 状态 | 实现位置 | 证据 | 未完成/风险 |
 | --- | --- | --- | --- | --- |
 | V4-01 统一入口、准确取数 | 部分完成 | 既有 `apps/web/src/Chat.tsx`、`apps/api/src/campus.ts`；首页推荐与自然语言入口沿用 v0.3.0 | 全量 API 测试 96 通过（含既有 44） | 未新增「按学校/班级/学科/作业选择器」的前端重设计；仍使用既有授权映射与对话方式 |
-| V4-02 模型拿到完成任务所需的证据 | 部分完成 | `apps/api/src/tools.ts`：`get_common_mistakes`/`get_assignment_stats` 不再截取前三题，返回全部复核错题；新增 `run_rule_verification`、`list_class_tasks` 等只读/草稿工具 | `tests/gateway.test.ts` 等回归通过 | 未接入 DeepSeek V4-Pro thinking 模式的连续工具轮次；未做上游 MSH/MC 真实联调 |
+| V4-02 模型拿到完成任务所需的证据 | 部分完成 | `apps/api/src/tools.ts`：`get_common_mistakes` 返回全部复核错题的题号与去重错误人数并附班级知识点/错因，界面题表仍展示前 20 题；`get_assignment_stats` 保留完整统计；新增 `run_rule_verification`、`list_class_tasks` 等只读/草稿工具 | `tests/gateway.test.ts` 等回归通过 | 未接入 DeepSeek V4-Pro thinking 模式的连续工具轮次；未做上游 MSH/MC 真实联调 |
 | V4-03 生成、审批、执行、复盘 | 部分完成 | `apps/api/src/lesson.ts`（`buildLessonPlan` 按时长精确分配、可选题、明确取舍）；`tools.ts` `create_lesson_plan` 接受 `duration`/`focus`；既有审批/草稿/源变更复核逻辑保留 | `tests/lesson.test.ts` 6 例通过 | 复盘提醒、AI 生成新题与原题重练的完整 UI 未做成；前端方案编辑器未扩展 |
 | V4-04 事实修订与可观测性 | 沿用既有 | `apps/api/src/space.ts`、`memory.ts`、`intelligence.ts` | 既有 `gateway.test.ts` 中「跨会话更正 70%→82% 后依赖失效」等用例通过 | 本次未新增跨会话 UI 改动 |
 
@@ -110,3 +110,10 @@ PR #20 的静态审查提出 4 项 P1、6 项 P2；已逐项修复并补回归�
 ## v0.7.0 · build 27010203
 
 [草稿 PR #25](https://github.com/turtlelnc/CampusTalk/pull/25) 保留原交接代码，补齐教师预览发布、家长绑定与孩子看板、学生复习，以及班级实验场入口。虚构学校的三端浏览器流程、测试和性能证据见[验证记录](../engineering/long-run/TEST_RESULTS.md)。正式发布门禁见[版本说明](RELEASE_v0.7.0.md)。
+
+### 独立审查与复跑（2027-01-02，基线 `dae99af`）
+
+- 审查范围与发现：[PR25_AUDIT](../engineering/reviews/PR25_AUDIT.md)、[PR25_FIXES](../engineering/reviews/PR25_FIXES.md)、[PR25_TEST_RESULTS](../engineering/reviews/PR25_TEST_RESULTS.md)、[PR25_RELEASE_GATES](../engineering/reviews/PR25_RELEASE_GATES.md)。
+- 本地复跑：Node 24.22.3 / pnpm 10.34.10 / 隔离 MySQL 8.4.0；API 19 个文件 163 项通过（`RELAY_REQUIRE_WASM=1`），Web 3 个文件 16 项通过，Mock E2E 27 项通过，Express/MySQL E2E 5 项通过；Rust 1.101.0 fmt、双目标 Clippy、3 项单测与离线 Wasm 构建通过；`pnpm audit --audit-level high` 无已知漏洞。
+- 运行验证：未限定 cgroup 的 Windows 开发宿主上，60 秒合成容量 40,416 次请求 / 0 失败 / P95 19.95 ms；60 tick soak 交付 480 个有序事件、118 次重连、优雅排空 349 ms、两次重启恢复通过。该结果只描述开发宿主，不代表 1x1、2x2 或 2x4 档位。
+- 真实环境缺口保持不变：真实学校监护核验、真实 MSH/MC、付费模型质量与安全验收、目标资源档位、生产恢复流程、读屏真机与真实师生 UAT 均未执行；正式发布仍为 NO-GO。

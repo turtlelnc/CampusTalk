@@ -66,10 +66,16 @@ export function serverSettings(env: NodeJS.ProcessEnv) {
 			env.APP_SECRET.toLowerCase() !== env.ENCRYPTION_KEY.toLowerCase(),
 			"APP_SECRET and ENCRYPTION_KEY",
 		);
+		let databaseUser = "";
+		try {
+			databaseUser = decodeURIComponent(database.username ?? "");
+		} catch {
+			databaseUser = "";
+		}
 		requireSetting(
-			database.username &&
+			databaseUser &&
 				database.password &&
-				database.username.toLowerCase() !== "root",
+				databaseUser.toLowerCase() !== "root",
 			"DATABASE_URL",
 		);
 		const pool = {

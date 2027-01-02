@@ -1,4 +1,5 @@
 import { channel } from "node:diagnostics_channel";
+import { tmpdir } from "node:os";
 import { Worker } from "node:worker_threads";
 import { Failure } from "../core.js";
 import { verifyInput } from "./contracts.js";
@@ -17,19 +18,26 @@ let pending = 0;
 let tail = Promise.resolve();
 
 function createWorker() {
-	const source = import.meta.url.endsWith(".ts");
-	const url = new URL(source ? "./compute-worker.ts" : "./compute-worker.js", import.meta.url);
-	const thread = new Worker(url, {
-		execArgv: source ? ["--import", import.meta.resolve("tsx/esm")] : [],
-		env: {},
-		resourceLimits: { maxOldGenerationSizeMb: 128 },
-	});
-	const forget = () => {
-		if (worker === thread) worker = undefined;
-	};
-	thread.on("error", forget);
-	thread.on("exit", forget);
-	return thread;
+	try {
+		const source = import.meta.url.endsWith(".ts");
+		const url = new URL(source ? "./compute-worker.ts" : "./compute-worker.js", import.meta.url);
+		// The source-mode tsx loader needs a real temporary directory for its
+		// cache. Production compiled workers keep a completely empty environment.
+		const temp = tmpdir();
+		const thread = new Worker(url, {
+			execArgv: source ? ["--import", import.meta.resolve("tsx/esm")] : [],
+			env: source ? { TEMP: temp, TMP: temp } : {},
+			resourceLimits: { maxOldGenerationSizeMb: 128 },
+		});
+		const forget = () => {
+			if (worker === thread) worker = undefined;
+		};
+		thread.on("error", forget);
+		thread.on("exit", forget);
+		return thread;
+	} catch {
+		throw new Failure(503, "SERVICE_UNAVAILABLE");
+	}
 }
 
 function stop() {

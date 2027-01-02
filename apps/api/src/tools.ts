@@ -144,7 +144,7 @@ export const registry = [
 	tool("get_assignment_stats", "已复核学情、知识点及错因", assignment, hw),
 	tool(
 		"get_common_mistakes",
-		"按去重错误人数降序返回全部复核错题（不限于前三题），附知识点与错因，供选讲评范围与出卷参考",
+		"按去重错误人数降序返回全部复核错题（不限于前三题）的题号与去重错误人数，并附班级知识点与错因统计；界面题表最多展示前20题，供选讲评范围与出卷参考",
 		assignment,
 		hw,
 	),
@@ -628,7 +628,8 @@ export async function execute(
 				...d.overview,
 				top: d.questions.map(({ number, students }) => ({ number, students })),
 			};
-			if (name === "get_common_mistakes")
+			if (name === "get_common_mistakes") {
+				result = { ...result, knowledge: d.knowledge, reasons: d.reasons ?? [] };
 				add(
 					"table",
 					"高频错题",
@@ -640,6 +641,7 @@ export async function execute(
 					},
 					[d.source],
 				);
+			}
 			if (name === "get_assignment_stats") {
 				result = {
 					...result,

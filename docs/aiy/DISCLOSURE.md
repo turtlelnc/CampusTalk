@@ -1,5 +1,7 @@
 # 披露与贡献（docs/aiy/DISCLOSURE.md）
 
+> 版本说明：本页保留 v0.5.0 时的披露与待办；v0.7.0 中 Relay/Twin 新界面已纳入 `pnpm e2e`，最新结果见 [TEST_RESULTS](../engineering/long-run/TEST_RESULTS.md)。
+
 ## 开发 AI 与产品 AI 分列
 
 - 开发 AI：DeepSeek Harness 中的 DeepSeek V4-Pro（前半段）与 DeepSeek Flash（后半段）单代理执行；无其他开发 AI 参与。PR #20 的静态审查意见（4 P1 + 6 P2）来自外部代码审查，已逐项修复并补测试后重新提交 PR #21（已合并为 `ed7e7a6`）。

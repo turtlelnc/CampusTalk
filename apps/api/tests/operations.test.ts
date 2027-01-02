@@ -41,6 +41,7 @@ test.each([
 	["PORT", "0"],
 	["DATABASE_URL", "mysql://invalid:private-value@["],
 	["DATABASE_URL", env.DATABASE_URL.replace("campus:", "root:")],
+	["DATABASE_URL", env.DATABASE_URL.replace("campus:", "%72oot:")],
 	["DATABASE_URL", env.DATABASE_URL + "?connection_limit=0"],
 	["DATABASE_URL", env.DATABASE_URL + "?pool_timeout=1&pool_timeout=0"],
 	["FRONTEND_ORIGIN", "https://campus.example/login"],

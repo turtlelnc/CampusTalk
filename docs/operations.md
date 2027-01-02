@@ -11,7 +11,7 @@
 3. 批量导入使用无公式的 `.xlsx` 文件。第一张表首行为表头，最多 26 列、50 名教师和 1 MiB。使用「账号」「姓名」两列，省略姓名列时默认使用账号。启用模型辅助匹配时只发送表头。
 4. 创建预览的管理员应在十分钟内核对并确认。初始密码只显示一次，请私下分发。若 `pending` 列出了工作台，先检查对应服务，再尝试进入工作台，无需重复导入。
 
-命令行创建用户时，清除 `CT_SYSTEM`，临时设置 `CT_USERNAME`、`CT_PASSWORD`（12 至 256 字符）、`CT_SCHOOL` 和 `CT_ROLE`。角色可选 `TEACHER`、`STUDENT`、`SCHOOL_ADMIN` 或 `SYSTEM_ADMIN`。运行 `pnpm --filter @campustalk/api provision` 后清除临时变量。这条命令只创建用户。需要建立学校及其管理员关系时，请走学校注册流程。权限定义见 [core.ts](../apps/api/src/core.ts)。
+命令行创建用户时，清除 `CT_SYSTEM`，临时设置 `CT_USERNAME`、`CT_PASSWORD`（12 至 256 字符）、`CT_SCHOOL` 和 `CT_ROLE`。角色可选 `TEACHER`、`STUDENT`、`PARENT`、`SCHOOL_ADMIN` 或 `SYSTEM_ADMIN`。运行 `pnpm --filter @campustalk/api provision` 后清除临时变量。这条命令只创建用户。需要建立学校及其管理员关系时，请走学校注册流程。权限定义见 [core.ts](../apps/api/src/core.ts)。
 
 ## 模型提供商
 
@@ -74,6 +74,8 @@ API 启动时会为已注册学校的活跃管理员和教师尝试开通账号�
 ## 班务与交棒（CampusRelay）
 
 V0.5.0 的迁移 `20270101192550_relay_v05` 新增 10 张表：`ClassRoom`、`ClassMember`、`RelayTask`、`RelayEvent`、`WorkflowRule`、`ImprovementProposal`、`TrialRun`、`PointLedger`、`PointAppeal`、`CounterExample`。升级前按上文保存快照并验证恢复；新表纳入备份、访问控制与保留策略（当前无自动到期清理任务）。
+
+V0.7.0 的迁移 `202701020715_learning` 新增 `FamilyLink`、`LearningEvent`、`LearningRecipient` 三张学习与监护表，同样只新增表、索引和外键。`PARENT` 账号只可访问 `/learning/*` 中被授权的绑定、看板和问答范围；邀请码仅保存 HMAC 摘要、30 分钟过期、由绑定的家长账号单次接受。班级成员停用、任期届满或被重新加入时会撤销旧监护绑定并逐链接写审计；恢复访问必须由教师重新邀请并由家长接受新码。上述三表纳入备份、访问控制与保留策略，当前无自动到期清理任务。
 
 - 权限：每条班级路由在服务端校验学校归属、班级成员在岗与任期；同校 `SCHOOL_ADMIN` 缺少成员记录也按班主任解析并可在 `GET /classes` 中看到本班。外校与非成员返回 403。学生只见获授权任务。
 - 反例样例：`classId` 为空是公开样例（教师/管理员可写，登录用户可读）；带 `classId` 的班级记录仅本班成员可读、仅该班教师可写。迁移与巡检时不要把班级记录当作公开数据导出。

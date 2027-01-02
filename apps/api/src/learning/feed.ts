@@ -211,7 +211,7 @@ export async function activity(
 		const row = await recipient(tx, classId, eventId, studentId);
 		const req = await creation(tx, u, classId, "learn:" + eventId, input);
 		if (req.replay)
-			return { id: row.id, revision: input.expected_revision + 1 };
+			return { id: row.id, revision: row.revision };
 		check(row.event.state === "published", 409, "SOURCE_CHANGED");
 		check(row.revision === input.expected_revision, 409, "PROGRESS_CHANGED");
 		if (action.kind === "assess")

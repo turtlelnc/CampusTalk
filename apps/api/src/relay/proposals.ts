@@ -1,13 +1,100 @@
 import { type User, Prisma } from "@prisma/client";
 import { db, check, json, audit } from "../core.js";
 import { targetIds } from "./cases.js";
-import { appendVersion, currentRule } from "./governance-store.js";
+import { appendVersion, currentRule, origin, storedRule } from "./governance-store.js";
 import { diffRules, proposalRule, reviewRule } from "./governance.js";
 import { simulate } from "./twin-engine.js";
 import { governedRule, twinPlan } from "../../../../packages/contracts/src/twin.js";
 import { isTeacherRole, role, writeClass, creation, userIdsOf } from "./access.js";
 import { templateById, activeRule } from "./rule-store.js";
 import * as c from "./contracts.js";
+
+async function ruleGate(
+	tx: Prisma.TransactionClient,
+	classId: string,
+	proposal: { id: string; template: string; candidate: unknown; originalVersion: number; diff: unknown; expectedBenefit: unknown },
+	mode: "pending" | "adopted",
+) {
+	const active = await currentRule(tx, classId, proposal.template);
+	if (mode === "pending") check(active.version === proposal.originalVersion, 409, "RULE_CHANGED");
+	else check(!!active.saved && origin(active.saved)?.proposalId === proposal.id, 409, "RULE_CHANGED");
+	const inputRule = storedRule(proposal.candidate);
+	const candidate = mode === "adopted"
+		? active.rule
+		: !(proposal.diff as { review?: unknown }).review
+			? proposalRule(active.rule, inputRule)
+			: inputRule;
+	check(candidate.template === proposal.template, 422);
+	const targets = (proposal.diff as { targetItems?: string[] }).targetItems;
+	const review = reviewRule(candidate, active.rule, targets);
+	check(!review.issues.length, 409, "UNSAFE_RULE");
+	const plan = twinPlan.optional().parse((proposal.expectedBenefit as { twin?: unknown } | null)?.twin);
+	if (plan) {
+		const report = simulate(active.rule, active.version, candidate, plan, targets);
+		check(report.netMinutes !== null, 409, "INCOMPLETE_PLAN");
+	}
+	return { active, candidate };
+}
+
+// Shared by proposal transitions and improvement-point review so a proposal
+// cannot earn points when it could no longer be adopted.
+export async function assertProposalEligible(
+	tx: Prisma.TransactionClient,
+	user: User,
+	classId: string,
+	proposal: { id: string; template: string; candidate: unknown; originalVersion: number; diff: unknown; expectedBenefit: unknown; createdBy: string },
+	mode: "pending" | "adopted",
+) {
+	const rule = await ruleGate(tx, classId, proposal, mode);
+	const trials = await tx.trialRun.findMany({
+		where: { proposalId: proposal.id, status: "completed" },
+		orderBy: { version: "asc" },
+	});
+	check(trials.length >= 2, 409, "INSUFFICIENT_TRIALS");
+	const groups = new Set(trials.map((t) => t.groupLabel));
+	check(groups.size >= 2, 409, "SAME_GROUP_REPEATED");
+	const roster = await tx.classMember.findMany({
+		where: {
+			classId,
+			active: true,
+			user: { active: true, schoolId: user.schoolId },
+			OR: [{ untilAt: null }, { untilAt: { gt: new Date() } }],
+		},
+		select: { id: true, userId: true },
+	});
+	const memberSets = trials.map((t) => userIdsOf(roster, t.memberIds as string[]));
+	check(!memberSets.flat().includes(proposal.createdBy), 409, "SELF_VERIFICATION");
+	check(!memberSets.flat().some((id) => id.startsWith("removed:")), 409, "INACTIVE_MEMBER");
+	check(
+		memberSets.some((set, i) => memberSets.some((other, j) =>
+			trials[i].groupLabel !== trials[j].groupLabel && other.every((id) => !set.includes(id)),
+		)),
+		409,
+		"SAME_MEMBERS",
+	);
+	for (const trial of trials) {
+		const evidence = trial.evidence as { efforts?: c.EffortBody[]; original?: c.EffortBody[] };
+		const independence = trial.independent as { valid?: boolean; helpRequested?: boolean; teacherInvolvement?: boolean; substitutions?: string[] };
+		check(
+			independence.valid && !independence.helpRequested && !independence.teacherInvolvement &&
+				!independence.substitutions?.length,
+			409,
+			"NOT_INDEPENDENT",
+		);
+		check(
+			[evidence.original, evidence.efforts].every((rows) =>
+				rows?.length && rows.every((r) => r.end > r.start && r.person.trim())),
+			409,
+			"MISSING_EVIDENCE",
+		);
+	}
+	check(
+		!(await tx.trialRun.count({ where: { proposalId: proposal.id, status: { in: ["running", "assigned"] } } })),
+		409,
+		"OPEN_TRIALS",
+	);
+	return { ...rule, trials, roster };
+}
 
 // ---- 改进提案与交接 ----
 export async function proposeImprovement(user: User, classId: string, input: unknown) {
@@ -140,57 +227,12 @@ export async function proposalTransition(
 		if (body.expected_revision !== undefined) check(body.expected_revision === p.revision);
 		check(transitions[p.status].includes(body.status), 409, "INVALID_TRANSITION");
 		const gate = ["trial", "pending_settlement", "adopted"].includes(body.status);
-		const active = gate ? await currentRule(tx, classId, p.template) : undefined;
-		const inputRule = active ? governedRule.parse(p.candidate) : undefined;
-		const candidate = active && inputRule && !(p.diff as {review?:unknown}).review
-			? proposalRule(active.rule, inputRule) : inputRule;
-		if (active && candidate) {
-			check(active.version === p.originalVersion, 409, "RULE_CHANGED");
-			check(candidate.template === p.template, 422);
-			const targets = (p.diff as { targetItems?: string[] }).targetItems;
-			const review = reviewRule(candidate, active.rule, targets);
-			check(!review.issues.length, 409, "UNSAFE_RULE");
-			const plan = twinPlan.optional().parse((p.expectedBenefit as {twin?: unknown} | null)?.twin);
-			if (plan) {
-				const report = simulate(active.rule, active.version, candidate, plan, targets);
-				check(report.netMinutes !== null, 409, "INCOMPLETE_PLAN");
-			}
-		}
-		if (body.status === "pending_settlement" || body.status === "adopted") {
-			const trials = await tx.trialRun.findMany({
-				where: { proposalId, status: "completed" },
-				orderBy: { version: "asc" },
-			});
-			check(trials.length >= 2, 409, "INSUFFICIENT_TRIALS");
-			const groups = new Set(trials.map((t) => t.groupLabel));
-			check(groups.size >= 2, 409, "SAME_GROUP_REPEATED");
-			const roster = await tx.classMember.findMany({
-				where: { classId, active: true, user: {active:true, schoolId:user.schoolId},
-					OR:[{untilAt:null},{untilAt:{gt:new Date()}}] },
-				select: { id: true, userId: true },
-			});
-			const memberSets = trials.map((t) => userIdsOf(roster, t.memberIds as string[]));
-			check(!memberSets.flat().includes(p.createdBy), 409, "SELF_VERIFICATION");
-			check(!memberSets.flat().some((id) => id.startsWith("removed:")), 409, "INACTIVE_MEMBER");
-			check(memberSets.some((set, i) => memberSets.some((other,j) =>
-				trials[i].groupLabel !== trials[j].groupLabel && other.every((id) => !set.includes(id))
-			)), 409, "SAME_MEMBERS");
-			for (const trial of trials) {
-				const evidence = trial.evidence as { efforts?: c.EffortBody[]; original?: c.EffortBody[] };
-				const independence = trial.independent as { valid?: boolean; helpRequested?: boolean; teacherInvolvement?: boolean; substitutions?: string[] };
-				check(independence.valid && !independence.helpRequested && !independence.teacherInvolvement &&
-					!independence.substitutions?.length, 409, "NOT_INDEPENDENT");
-				check([evidence.original, evidence.efforts].every((rows) =>
-					rows?.length && rows.every((r) => r.end > r.start && r.person.trim())), 409, "MISSING_EVIDENCE");
-			}
-			check(
-				!(await tx.trialRun.count({ where: { proposalId, status: { in: ["running", "assigned"] } } })),
-				409,
-				"OPEN_TRIALS",
-			);
-		}
-		if (body.status === "adopted" && active && candidate)
-			await appendVersion(tx, user, classId, active.saved, candidate, { proposalId: p.id });
+		if (body.status === "trial") await ruleGate(tx, classId, p, "pending");
+		const adoption = gate && body.status !== "trial"
+			? await assertProposalEligible(tx, user, classId, p, "pending")
+			: undefined;
+		if (body.status === "adopted" && adoption)
+			await appendVersion(tx, user, classId, adoption.active.saved, adoption.candidate, { proposalId: p.id });
 		const updated = await tx.improvementProposal.update({
 			where: { id: proposalId },
 			data: { status: body.status, revision: { increment: 1 } },

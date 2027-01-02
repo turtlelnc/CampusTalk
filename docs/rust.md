@@ -64,7 +64,8 @@ Only shadow comparison checks whether a valid pair was incorrectly omitted.
 - The API checks the session and existing Zod contract before queuing a job.
   JSON requests have a 128 KiB limit. The contract allows up to 400 custom
   scenarios or 64 unique target items and limits the rule tree and steps.
-- The API starts one worker lazily, with an empty environment and a 128 MiB
+- The API starts one worker lazily, with an empty environment (source-mode
+  development passes only `TEMP`/`TMP` for the tsx loader cache) and a 128 MiB
   V8 old-generation limit. It runs scenario generation, metrics, candidate
   evaluation, pair selection and any TypeScript fallback. The limit covers
   neither total RSS nor Wasm memory. The worker exits after 15 idle seconds.

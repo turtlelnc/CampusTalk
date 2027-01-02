@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { ruleSchema, type Rule } from "../../../packages/contracts/src";
 import { twinInput, twinReport, type TwinReport } from "../../../packages/contracts/src/twin";
@@ -34,6 +34,9 @@ function Workspace({classId,role,version,refresh,proposals,active,roles,restored
   const template = active.rule.template;
   const busy = simulation.busy || write.busy;
   const changed = JSON.stringify(rule)!==JSON.stringify(active.rule);
+  useEffect(() => {
+    if (report) resultRef.current?.focus();
+  }, [report]);
   const input = { template, expected_version:active.version, candidate:rule, plan, targetItems:scanTargets(active.rule) };
   const allRoles = [...new Set([...roles,...active.rule.steps.map(s=>s.role),...rule.steps.map(s=>s.role),...plan.members.map(m=>m.role)])];
   function clear() {
@@ -48,6 +51,7 @@ function Workspace({classId,role,version,refresh,proposals,active,roles,restored
     editor.current?.focus();
   }
   const run = () => simulation.run(async()=>{
+    if (busy || !rule.title.trim()) return;
     clear();
     if(!twinInput.safeParse(input).success) {
       setNote(tr("请检查名称、成员、时间和依赖。"));
@@ -55,23 +59,23 @@ function Workspace({classId,role,version,refresh,proposals,active,roles,restored
     }
     const data = await request(path+"/twin",twinReport,input);
     setReport(data);
-    requestAnimationFrame(()=>resultRef.current?.focus());
   });
   return <>
     <form onSubmit={e=>{e.preventDefault();void run();}}>
-      <fieldset disabled={busy} className="twinSetup">
+      <fieldset aria-busy={busy} className="twinSetup">
         <legend className="visuallyHidden">{tr("实验设置")}</legend>
         <input ref={editor} readOnly className="visuallyHidden" tabIndex={-1} aria-label={tr("候选规则已载入")} value={"v"+active.version}/>
         <div className="twinLine">
           <h3>{tr("当前生效")} · v{active.version}</h3>
-          <button type="button" className="inline" onClick={()=>{load(active.rule);setPlan(initialPlan(active.rule));}}>{tr("重置实验")}</button>
+          <button type="button" className="inline" aria-disabled={busy} onClick={()=>{if(busy)return;load(active.rule);setPlan(initialPlan(active.rule));}}>{tr("重置实验")}</button>
         </div>
-        <RuleEditor rule={rule} roles={allRoles} change={r=>{clear();setRule(r);}}/>
-        <PlanEditor plan={plan} roles={allRoles} change={p=>{clear();setPlan(p);}}/>
+        <RuleEditor rule={rule} roles={allRoles} change={r=>{if(busy)return;clear();setRule(r);}}/>
+        <PlanEditor plan={plan} roles={allRoles} change={p=>{if(busy)return;clear();setPlan(p);}}/>
         <div className="relayActions">
-          <button className="primary" disabled={busy||!rule.title.trim()}>{simulation.busy ? tr("正在核验…") : tr("运行模拟")}</button>
-          {teacher && !mock && <button type="button" className="outlined" disabled={!changed||!rule.title.trim()||busy}
+          <button className="primary" aria-disabled={busy||!rule.title.trim()}>{simulation.busy ? tr("正在核验…") : tr("运行模拟")}</button>
+          {teacher && !mock && <button type="button" className="outlined" aria-disabled={busy||!changed||!rule.title.trim()}
             onClick={()=>write.run(async()=>{
+              if (busy || !changed || !rule.title.trim()) return;
               await create(path+"/rules",{template,rule,status:"draft",expected_version:active.version});
               setNote(tr("规则草稿已保存，当前版本未改变。"));
             })}>{tr("保存规则草稿")}</button>}
@@ -80,12 +84,13 @@ function Workspace({classId,role,version,refresh,proposals,active,roles,restored
     </form>
     {note && <p role="status">{note}</p>}
     {(simulation.error||write.error) && <p role="alert">{simulation.error||write.error} <button className="inline" onClick={refresh}>{tr("刷新版本")}</button></p>}
-    {report && <div ref={resultRef} tabIndex={-1} aria-label={tr("模拟结果")}>
+    {report && <div ref={resultRef} tabIndex={-1} role="region" aria-label={tr("模拟结果")}>
       <TwinResults report={report}/>
       {!mock && <div className="relayActions twinSubmit">
         <button className="primary"
-          disabled={busy||!changed||!!report.after.review.issues.length||report.netMinutes===null}
+          aria-disabled={busy||!changed||!!report.after.review.issues.length||report.netMinutes===null}
           onClick={()=>write.run(async()=>{
+            if (busy || !changed || report.after.review.issues.length || report.netMinutes===null) return;
             await create(path+"/proposals",{
               template,title:rule.title.trim(),candidate:rule,expected_version:active.version,
               targetItems:report.targetItems,expectedBenefit:{twin:plan},

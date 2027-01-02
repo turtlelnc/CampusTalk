@@ -3,11 +3,11 @@ import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import request from "supertest";
 import { app } from "../src/app.js";
-import { db, password, uid } from "../src/core.js";
+import { db, json, password, uid } from "../src/core.js";
 import { templates } from "../src/relay/templates.js";
 import { binaryRule4, targetIds } from "../src/relay/cases.js";
 import { proposalRule } from "../src/relay/governance.js";
-import { ruleHistory, twinReport } from "../../../packages/contracts/src/twin.js";
+import { governedRule, ruleHistory, twinReport } from "../../../packages/contracts/src/twin.js";
 
 const origin = "http://127.0.0.1:5173";
 const headers = { Origin: origin, "X-CampusTalk": "1" };
@@ -159,4 +159,73 @@ test("draft, verified proposal, independent trials, adoption, replay and rollbac
 	await post(path+"/twin",{...simulation,expected_version:3,replay_version:2},student,403);
 	expect(await db.relayTask.count({where:{classId}})).toBe(0);
 	expect(await db.pointLedger.count({where:{classId}})).toBe(0);
+});
+
+test("a rule saved by v0.6 remains readable after the stricter v0.7 governance limits", async () => {
+	const { path, classId } = await room();
+	const legacy = {
+		...templates.find((t) => t.id === "cleaning-duty")!.defaultRule,
+		title: "旧版规则".repeat(40),
+		steps: templates.find((t) => t.id === "cleaning-duty")!.defaultRule.steps.map((step) => ({
+			...step,
+			role: step.role + " ".repeat(90),
+			manualMinutes: 2000,
+		})),
+	};
+	await db.workflowRule.create({
+		data: { classId, template: "cleaning-duty", version: 1, title: legacy.title, body: json(legacy), status: "active", createdBy: "legacy" },
+	});
+	const history = ruleHistory.parse((await get(path + "/rules/history?template=cleaning-duty")).body.data);
+	expect(history.activeVersion).toBe(1);
+	expect(history.active.title).toBe(legacy.title);
+	expect((await get(path + "/rules?template=cleaning-duty")).body.data.version).toBe(1);
+	const cleaned = governedRule.parse(templates.find((t) => t.id === "cleaning-duty")!.defaultRule);
+	const saved = await post(path + "/rules", { template: "cleaning-duty", rule: cleaned, status: "active", expected_version: 1, client_request_id: uid() });
+	expect(saved.body.data.version).toBe(2);
+});
+
+test("improvement point approval shares the active-membership and rule gate with adoption", async () => {
+	const { path, classId, members } = await room();
+	const input = { template, candidate, title: candidate.title, expected_version: 0, client_request_id: uid() };
+	const proposed = (await post(path + "/proposals", input)).body.data;
+	const url = path + "/proposals/" + proposed.id;
+	await post(url + "/transition", { status: "pending_approval" });
+	await post(url + "/transition", { status: "trial" });
+	for (const [i, id] of members.entries()) {
+		const trial = (await post(url + "/trials", { groupLabel: "G" + i, memberIds: [id] })).body.data;
+		await post(url + "/trials/" + trial.id + "/complete", {
+			efforts: [{ person: "M", start: 0, end: 60000 }],
+			original: [{ person: "M", start: 0, end: 120000 }],
+			independent: { valid: true },
+			observations: [{ note: "独立核对" }],
+		});
+	}
+	await post(url + "/transition", { status: "pending_settlement" });
+	await post(url + "/transition", { status: "adopted" });
+	const pending = (await post(path + "/points/settle", {
+		kind: "improvement", recipientType: "group", recipientId: "G1", proposalId: proposed.id, reason: "独立试行完成",
+	})).body.data;
+	await db.classMember.update({ where: { id: members[0] }, data: { active: false } });
+	const blocked = await post(path + "/points/" + pending.id + "/review", { approve: true }, teacher, 409);
+	expect(blocked.body.error.code).toBe("INACTIVE_MEMBER");
+	await db.classMember.update({ where: { id: members[0] }, data: { active: true } });
+	const approved = await post(path + "/points/" + pending.id + "/review", { approve: true }, teacher);
+	expect(approved.body.data.status).toBe("approved");
+});
+
+test("rollback rejects an unsafe stored target, keeps the default baseline exception and replays actual status", async () => {
+	const { path, classId } = await room();
+	const unsafe = { ...base, title: "旧的不安全规则", checks: [{ op: "required" as const, key: "unobserved" }] };
+	await db.workflowRule.createMany({ data: [
+		{ classId, template, version: 1, title: unsafe.title, body: json(unsafe), status: "superseded", createdBy: "legacy" },
+		{ classId, template, version: 2, title: candidate.title, body: json(candidate), status: "active", createdBy: "legacy" },
+	] });
+	const blocked = await post(path + "/rules/rollback", { template, expected_version: 2, target_version: 1, reason: "恢复旧版", client_request_id: uid() }, teacher, 409);
+	expect(blocked.body.error.code).toBe("UNSAFE_RULE");
+	const baseline = { template, expected_version: 2, target_version: 0, reason: "恢复默认基线", client_request_id: uid() };
+	const restored = await post(path + "/rules/rollback", baseline);
+	expect(restored.body.data).toMatchObject({ version: 3, status: "active" });
+	await post(path + "/rules", { template, rule: candidate, status: "active", expected_version: 3, client_request_id: uid() });
+	const replay = await post(path + "/rules/rollback", baseline);
+	expect(replay.body.data).toMatchObject({ id: restored.body.data.id, version: 3, status: "superseded" });
 });
