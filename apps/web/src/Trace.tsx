@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { createElement, useState } from "react";
 import { z } from "zod";
 import {
   Puzzle,
@@ -12,6 +12,9 @@ import {
   UserRound,
   GraduationCap,
   Plug,
+  School,
+  NotebookPen,
+  Award,
   Blocks,
   WandSparkles,
   X,
@@ -36,9 +39,6 @@ type Action = z.infer<typeof traceAction>["action"];
 type Plugin = z.infer<typeof extension>;
 type Kind = z.infer<typeof connectorKind>;
 type Props = { data: Trace; refresh: () => void };
-export function loadTrace(signal: AbortSignal) {
-  return request("/trace", traceView, undefined, "GET", signal);
-}
 function useTrace({ data, refresh }: Props) {
   const w = useWrite(refresh);
   function act(action: Action) {
@@ -247,6 +247,13 @@ export function Settings({
       ? [["management", tr("学校管理"), GraduationCap] as const]
       : []),
   ] as const;
+  const icons = {
+    模型提供商: Plug,
+    校园集成: School,
+    "MSH 作业": NotebookPen,
+    "MC 德育": Award,
+    插件: Puzzle,
+  };
   const links = student
     ? (["模型提供商", "插件"] as const)
     : (["模型提供商", "插件", "校园集成", "MSH 作业", "MC 德育"] as const);
@@ -260,13 +267,14 @@ export function Settings({
           </button>
           <input
             type="search"
+            aria-label={tr("搜索设置")}
             placeholder={tr("搜索设置")}
             value={filter}
             onChange={(e) => search(e.target.value)}
           />
           {pages.map(
             ([id, label, Icon]) =>
-              label.includes(filter) && (
+              label.toLowerCase().includes(filter.toLowerCase()) && (
                 <button
                   key={id}
                   aria-pressed={tab === id}
@@ -279,9 +287,9 @@ export function Settings({
           )}
           {links.map(
             (l) =>
-              tr(l).includes(filter) && (
+              tr(l).toLowerCase().includes(filter.toLowerCase()) && (
                 <button key={l} onClick={() => go(l)}>
-                  <Plug />
+                  {createElement(icons[l])}
                   {tr(l)}
                 </button>
               ),
@@ -318,7 +326,8 @@ export function Settings({
                 <Language />
               </div>
               <div className="traceRow">
-                <span>CampusTalk</span>{__CAMPUS_VERSION__}
+                <span>CampusTalk</span>
+                {__CAMPUS_VERSION__}
               </div>
               <h3>CampusTrace Harness / 校迹明鉴</h3>
             </>

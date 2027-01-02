@@ -219,12 +219,18 @@ export async function taskAction(user: User, classId: string, taskId: string, in
 					where: { id: taskId },
 					data: {
 						status: next,
-						payload: json({ ...payload, verifiedBy: user.id, verifiedAt: new Date().toISOString() }),
+						payload: json({
+							...payload,
+							reviewNote: body.note?.trim() ?? "",
+							verifiedBy: user.id,
+							verifiedAt: new Date().toISOString(),
+						}),
 					},
 				});
 				await emit(next === "completed" ? "task.completed" : "task.needs_evidence", {
 					by: user.id,
 					pass: body.pass,
+					note: body.note?.trim() ?? "",
 				});
 				break;
 			}

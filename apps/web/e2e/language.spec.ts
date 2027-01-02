@@ -7,7 +7,7 @@ test("switching language keeps the draft and survives reload", async ({
   await page.goto("/");
   const draft = "张三 90 分";
   await page.getByLabel("Message", { exact: true }).fill(draft);
-  await page.locator(".settings summary").click();
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByLabel("Language", { exact: true }).selectOption("zh-TW");
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-TW");
   await page.getByRole("button", { name: "返回應用" }).click();
@@ -15,7 +15,7 @@ test("switching language keeps the draft and survives reload", async ({
   await expect(page.getByText("新會話", { exact: true }).first()).toBeVisible();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-TW");
-  await page.locator(".settings summary").click();
+  await page.getByRole("button", { name: "設定", exact: true }).click();
   await page.getByLabel("語言", { exact: true }).selectOption("auto");
   await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
   await page.getByRole("button", { name: "Back to app" }).click();
