@@ -314,6 +314,18 @@ test("one publication yields three scoped projections, one delivery per recipien
 	await post(path, attempt, "student");
 	await post(path, attempt, "student");
 	await post(path, { ...attempt, client_request_id: uid() }, "student", 409);
+	const completed = await post(
+		base + "/ask",
+		{
+			childId: users.student.id,
+			question: "Which questions have been retried successfully?",
+		},
+		"parent",
+	);
+	expect(c.reply.parse(completed.body.data)).toMatchObject({
+		intent: "completed",
+		items: [{ id, note: "family_only" }],
+	});
 	const correction = await payload({
 		...draft,
 		replaces: id,

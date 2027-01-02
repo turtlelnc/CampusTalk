@@ -290,17 +290,18 @@ export async function ask(u: User, classId: string, raw: unknown) {
 	check(u.role === "PARENT" || u.role === "STUDENT", 403);
 	const { question: q, childId } = c.askInput.parse(raw);
 	const data = await loadFeed(u, classId, { childId });
-	const intent = /完成|重做过|已做|done|finish|complete/i.test(q)
-		? "completed"
-		: /帮助|幫助|支持|配合|support|help/i.test(q)
-			? "support"
-			: /复习|複習|复盤|review|revise/i.test(q)
-				? "review"
-				: /关注|關注|处理|處理|错题|錯題|focus|attention|mistake/i.test(q)
-					? "focus"
-					: /今日|今天|进度|進度|下一步|today|progress|next/i.test(q)
-						? "next"
-						: "unknown";
+	const intent =
+		/完成|重做过|已做|done|finish|complete|retried successfully/i.test(q)
+			? "completed"
+			: /帮助|幫助|支持|配合|support|help/i.test(q)
+				? "support"
+				: /复习|複習|复盤|review|revise/i.test(q)
+					? "review"
+					: /关注|關注|处理|處理|错题|錯題|focus|attention|mistake/i.test(q)
+						? "focus"
+						: /今日|今天|进度|進度|下一步|today|progress|next/i.test(q)
+							? "next"
+							: "unknown";
 	const items = data.items.flatMap((v) => {
 		if ((v.role !== "student" && v.role !== "parent") || intent === "unknown")
 			return [];
