@@ -34,5 +34,6 @@ jobs:
       - run: pnpm lint && pnpm typecheck && pnpm test && pnpm build
       - run: pnpm --filter @campustalk/web exec playwright install --with-deps chromium
       - run: pnpm e2e
+      - run: pnpm e2e:live
       - run: pnpm audit --audit-level high
       - run: docker build -f apps/api/Dockerfile .
