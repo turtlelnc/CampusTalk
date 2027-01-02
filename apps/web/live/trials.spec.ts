@@ -77,7 +77,11 @@ test("review a proposal, inspect handover, record two independent trial groups a
   await button(page, "更正工时").click();
   await page.getByLabel("结束秒数").last().fill("1200");
   await field(page, "登记或更正理由").fill("遗漏复核时间");
+  await button(page, "仅比较，不更正").click();
+  await expect(page.locator(".ecPlan form")).toContainText("备选方案");
+  await expect(page.locator(".ecBalance strong").first()).toHaveText("8");
   await button(page, "提交更正").click();
+  await expect(page.locator(".ecPlan form")).toHaveCount(0);
   await expect(page.locator(".ecReport")).toContainText("负担转嫁");
   await expect(page.locator(".ecBalance strong").first()).toHaveText("—");
   await expect(button(page, "确认本版证据")).toHaveCount(0);

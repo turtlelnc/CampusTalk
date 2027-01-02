@@ -159,14 +159,19 @@ function Timeline({
 }
 function Observation({
   plan,
+  url,
   save,
   busy,
 }: {
   plan: c.Plan;
+  url: string;
   save: (s: c.Scenario, note: string) => void;
   busy: boolean;
 }) {
   const old = plan.current?.scenario;
+  const [alternatives, compare] = useState<c.Analysis[]>([]);
+  const comparison = useWrite(() => {});
+  const target = useRef<HTMLDivElement>(null);
   const [runs, setRuns] = useState(() =>
     Object.fromEntries(
       sides.map((k) => [
@@ -196,6 +201,7 @@ function Observation({
   }
   return (
     <form
+      onChange={() => compare([])}
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
@@ -261,6 +267,32 @@ function Observation({
         )
           return invalid(tr("请核对必填项，文本不接受尖括号。"));
         setIssue("");
+        if (
+          old &&
+          (e.nativeEvent as SubmitEvent).submitter?.id === "compare-alternative"
+        ) {
+          const candidate = parsed.data;
+          if (
+            JSON.stringify(candidate.baseline) !== JSON.stringify(old.baseline)
+          )
+            return invalid(reason("SCOPE"));
+          comparison.run(async () => {
+            const response = await request(url + "/compare", c.comparison, {
+              scenarios: [
+                { ...old, origin: "estimate", title: tr("当前方案") },
+                {
+                  ...candidate,
+                  origin: "estimate",
+                  title: tr("备选方案"),
+                  maxIncrease: old.maxIncrease,
+                },
+              ],
+            });
+            compare(response.results);
+            requestAnimationFrame(() => target.current?.focus());
+          });
+          return;
+        }
         save(parsed.data, value("reason"));
       }}
     >
@@ -382,9 +414,35 @@ function Observation({
       <p tabIndex={-1} ref={error} role={issue ? "alert" : undefined}>
         {issue}
       </p>
-      <button className="primary" disabled={busy}>
+      {old && (
+        <button
+          className="outlined"
+          id="compare-alternative"
+          disabled={busy || comparison.busy}
+        >
+          {tr("仅比较，不更正")}
+        </button>
+      )}
+      <button className="primary" disabled={busy || comparison.busy}>
         {old ? tr("提交更正") : tr("登记并核算")}
       </button>
+      {comparison.error && <p role="alert">{comparison.error}</p>}
+      {alternatives.length > 0 && (
+        <div tabIndex={-1} ref={target}>
+          <h4>{tr("待验证预期")}</h4>
+          {alternatives.map((r) => (
+            <section key={r.title}>
+              <h4>
+                {r.title} ·{" "}
+                {r.frontier
+                  ? tr("非支配方案")
+                  : r.dominatedBy.join(" / ") || tr("未入选")}
+              </h4>
+              <Report plan={plan} r={r} />
+            </section>
+          ))}
+        </div>
+      )}
     </form>
   );
 }
@@ -507,6 +565,9 @@ export function Editor(props: Props) {
             {tr("负担增量上限（秒）")} {current.scenario.maxIncrease}
           </p>
           <Report r={current.report} plan={plan} />
+          {!current.confirmed && !editing && (
+            <p>{tr("签认前请核对原流程、改造、监督及返工，确认没有遗漏。")}</p>
+          )}
           <div className="ecLine">
             <button
               className="outlined"
@@ -533,7 +594,11 @@ export function Editor(props: Props) {
                   className="primary"
                   onClick={() =>
                     save(
-                      { kind: "confirm", digest: current.digest },
+                      {
+                        kind: "confirm",
+                        digest: current.digest,
+                        completeLabor: true,
+                      },
                       tr("核验组织成本"),
                     )
                   }
@@ -549,6 +614,7 @@ export function Editor(props: Props) {
         <Observation
           key={current?.revision ?? 0}
           plan={plan}
+          url={url}
           save={(scenario, note) => save({ kind: "observe", scenario }, note)}
           busy={busy}
         />

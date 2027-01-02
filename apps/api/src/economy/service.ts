@@ -130,6 +130,7 @@ export async function record(user: User, classId: string, raw: unknown) {
 				revision,
 				digest,
 				prior: prior?.id,
+				completeLabor: confirming,
 				recordId: req.id,
 				recomputed,
 			},
@@ -375,13 +376,14 @@ export async function overview(
 					},
 				},
 			});
+			const opportunities = rank(tasks.slice(0, 200), plans, priority);
 			const sum = (x: (number | null)[]) =>
 				x.some((n) => n !== null)
 					? x.reduce<number>((a, n) => a + (n ?? 0), 0)
 					: null;
 			return c.dashboard.parse({
 				plans,
-				opportunities: rank(tasks.slice(0, 200), plans, priority),
+				opportunities,
 				truncated:
 					tasks.length > 200 ||
 					proposals.length > 24 ||
@@ -391,14 +393,8 @@ export async function overview(
 						.filter((p) => p.verified)
 						.map((p) => p.current?.report.net ?? null),
 				),
-				estimated: sum(
-					plans
-						.filter(
-							(p) =>
-								!p.verified && !["superseded", "rejected"].includes(p.status),
-						)
-						.map((p) => p.estimated),
-				),
+				// Alternatives for one workflow cannot all be adopted.
+				estimated: sum(opportunities.map((o) => o.potential)),
 			});
 		},
 		{ timeout: 12000 },

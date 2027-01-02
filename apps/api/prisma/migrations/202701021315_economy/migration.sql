@@ -24,4 +24,3 @@ ALTER TABLE `EconomyRecord` ADD CONSTRAINT `EconomyRecord_ownerId_fkey` FOREIGN 
 
 -- AddForeignKey
 ALTER TABLE `EconomyRecord` ADD CONSTRAINT `EconomyRecord_proposalId_fkey` FOREIGN KEY (`proposalId`) REFERENCES `ImprovementProposal`(`id`) ON DELETE RESTRICT ON UPDATE CASCADE;
-

@@ -106,3 +106,15 @@ test("incremental calculation touches only a changed observation", () => {
 	expect(next.report).toEqual(evaluate(s).report);
 	expect(next.report.net).toBe(901);
 });
+
+test("rank only the best available alternative per workflow, keep unknowns last",async()=>{
+ const {rank}=await import("../src/economy/rank.js");
+ const {plan}=await import("../../../packages/contracts/src/economy.js");
+ const proposal=(id:string,template:string,estimated:number|null,status="trial")=>plan.parse({id,title:id,template,estimated,status,
+ version:0,trials:[],revision:1,checks:null,current:null,blocker:null,verified:false,pending:[],review:[]});
+ const rows=rank([],[
+ proposal("a","one",40),proposal("b","one",60),proposal("c","one",120,"rejected"),
+ proposal("d","two",null),proposal("e","three",-20)
+ ],"potential");
+ expect(rows.map(x=>x.potential)).toEqual([60,-20,null]);
+});

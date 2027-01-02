@@ -52,7 +52,11 @@ export const command = o({
 	reason: label,
 	action: z.discriminatedUnion("kind", [
 		o({ kind: z.literal("observe"), scenario }),
-		o({ kind: z.literal("confirm"), digest: id }),
+		o({
+			kind: z.literal("confirm"),
+			digest: id,
+			completeLabor: z.literal(true),
+		}),
 	]),
 });
 export const experiment = o({
@@ -81,6 +85,7 @@ export const experiment = o({
 			(Date.parse(x.end) - Date.parse(x.start)) * x.people,
 );
 export const priority = z.enum([
+	"potential",
 	"labor",
 	"rework",
 	"supervision",
@@ -145,7 +150,12 @@ export const analysis = o({
 });
 export type Analysis = z.infer<typeof analysis>;
 export const comparison = o({ results: z.array(analysis) });
-export const evidence = o({ id, revision: z.int().nonnegative(), field: z.string(), digest: id });
+export const evidence = o({
+	id,
+	revision: z.int().nonnegative(),
+	field: z.string(),
+	digest: id,
+});
 const line = o({
 	id,
 	version: rev,

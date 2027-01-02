@@ -84,9 +84,13 @@ export async function verifyEconomy(
 		...input,
 		expected_revision: 1,
 		client_request_id: uid(),
-		action: { kind: "confirm", digest: observed.digest },
+		action: { kind: "confirm", digest: observed.digest, completeLabor: true },
 	};
-	await save({ ...sign, action: { kind: "confirm", digest: uid() } }, 409);
+	await save(
+		{ ...sign, action: { ...sign.action, completeLabor: false } },
+		422,
+	);
+	await save({ ...sign, action: { ...sign.action, digest: uid() } }, 409);
 	const [a, b] = await Promise.all([save(sign), save(sign)]);
 	expect(a.body.data.id).toBe(b.body.data.id);
 	expect(record.parse(a.body.data)).toMatchObject({

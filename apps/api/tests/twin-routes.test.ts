@@ -230,7 +230,7 @@ test("improvement point approval shares the active-membership and rule gate with
  const corrected=(await save(correction)).body.data;
  expect(corrected.report.blocked).toContain("TRANSFER");
  expect(corrected.recomputed).toBe(1);
- await save({...correction,expected_revision:3,client_request_id:uid(),action:{kind:"confirm",digest:corrected.digest}},409);
+ await save({...correction,expected_revision:3,client_request_id:uid(),action:{kind:"confirm",digest:corrected.digest,completeLabor:true}},409);
  const info=(await get(path+"/economy")).body.data;
  expect(info.verified).toBeNull();
  expect(info.plans[0].review).toEqual([pending.id]);
@@ -254,4 +254,22 @@ test("rollback rejects an unsafe stored target, keeps the default baseline excep
 	await post(path + "/rules", { template, rule: candidate, status: "active", expected_version: 3, client_request_id: uid() });
 	const replay = await post(path + "/rules/rollback", baseline);
 	expect(replay.body.data).toMatchObject({ id: restored.body.data.id, version: 3, status: "superseded" });
+});
+
+test("study exports are scoped, idempotent and isolated from trial economics", async () => {
+ const {path}=await room();
+ const url=path+"/economy/experiments";
+ const input={client_request_id:uid(),synthetic:true,group:"D",task:"T1",scope:"12 kits",standard:"physical",
+  people:2,start:"2027-01-01T08:00:00Z",end:"2027-01-01T08:01:00Z",
+  personSeconds:110,operations:4,rework:0,quality:"12/12",completed:true,ai:false,
+  modelCents:null,feedback:"fictional",source:"synthetic"};
+ await post(url,input,student,403);
+ await post(url,{...input,personSeconds:121},teacher,422);
+ const [a,b]=await Promise.all([post(url,input),post(url,input)]);
+ expect(a.body.data.id).toBe(b.body.data.id);
+ await post(url,{...input,group:"C"},teacher,409);
+ await get(url,student,403);
+ await get(url,otherSchool,403);
+ expect((await get(url)).body.data.items).toMatchObject([{data:input}]);
+ expect((await get(path+"/economy")).body.data.verified).toBeNull();
 });

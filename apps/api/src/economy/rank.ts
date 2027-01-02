@@ -26,10 +26,15 @@ export function rank(
 		const count = (type: string) =>
 			events.filter((e) => e.type === type).length;
 		const source = options.find(
-			(p) => p.current && p.blocker !== "STALE_EVIDENCE",
+			(p) => p.current && (!p.blocker || p.blocker === "ECONOMY_UNCONFIRMED"),
 		)?.current;
 		const available = options.flatMap((p) =>
-			p.estimated === null ? [] : [p.estimated],
+			p.estimated === null ||
+			p.verified ||
+			["rejected", "superseded", "adopted"].includes(p.status) ||
+			p.current?.report.blocked.length
+				? []
+				: [p.estimated],
 		);
 		const baseline = source?.report.baseline;
 		const byStep = new Map<string, number>();
@@ -73,6 +78,8 @@ export function rank(
 	const key = order === "frequency" ? "count" : order;
 	return rows.sort(
 		(a, b) =>
-			(b[key] ?? -1) - (a[key] ?? -1) || b.open - a.open || b.count - a.count,
+			(b[key] ?? -Infinity) - (a[key] ?? -Infinity) ||
+			b.open - a.open ||
+			b.count - a.count,
 	);
 }

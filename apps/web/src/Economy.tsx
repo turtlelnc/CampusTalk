@@ -83,6 +83,7 @@ export function Economy({ classId, version, refresh, go, status }: Props) {
   const d = load.data,
     p = d?.plans.find((item) => item.id === selected) ?? d?.plans[0];
   const names = {
+    potential: tr("待验证预期"),
     frequency: tr("频次"),
     labor: reason("labor"),
     rework: reason("rework"),
@@ -177,10 +178,10 @@ export function Economy({ classId, version, refresh, go, status }: Props) {
                     ? tr("数学教具交接")
                     : gatewayMessage(o.template)}{" "}
                   · {names[priority.parse(sort)]}{" "}
-                  {sort === "labor" || sort === "supervision"
-                    ? minutes(sort === "labor" ? o.labor : o.supervision) +
-                      " " +
-                      tr("人分钟")
+                  {sort === "labor" ||
+                  sort === "supervision" ||
+                  sort === "potential"
+                    ? minutes(o[sort]) + " " + tr("人分钟")
                     : sort === "frequency"
                       ? o.count
                       : o[sort as "missing" | "handover" | "rework"]}

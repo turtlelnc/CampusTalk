@@ -193,4 +193,11 @@ export const economyMessages = {
   匿名反馈: ["Anonymous feedback", "匿名回饋"],
   保存实验记录: ["Save study record", "儲存實驗記錄"],
   "导出最近 200 条 JSON": ["Export latest 200 as JSON", "匯出最近 200 筆 JSON"],
+  "签认前请核对原流程、改造、监督及返工，确认没有遗漏。": [
+    "Confirm all baseline, setup, supervision and rework time is included.",
+    "簽認前請核對原流程、改造、監督及返工，確認沒有遺漏。",
+  ],
+  当前方案: ["Current plan", "目前方案"],
+  备选方案: ["Alternative", "備選方案"],
+  "仅比较，不更正": ["Compare without saving", "僅比較，不更正"],
 } as const;
